@@ -5,7 +5,7 @@ import {districtFrame} from '../exploration-areas.js';
 import {placePos,placeById} from '../../data/places.js';
 import {siteToWorld} from '../mahatma-layout.js';
 import {polygonIndex,buildingBlocks,insideWithMargin} from '../geographic-polygons.js';
-import {swarnimWorld,underpassAt,underpassHeight,fromCivic} from '../swarnim-layout.js';
+import {swarnimWorld,underpassAt,underpassOpenAt,underpassHeight,underpassLaneAt,underpassBlocked,underpassWalkHeight,underpassCuts,roadElevation,SURFACE_SIDE_ROAD_IDS,fromCivic} from '../swarnim-layout.js';
 import {buildParkDetails,planParkActivityAreas} from './swarnim-details.js';
 import {planParkBorder} from './swarnim-border.js';
 
@@ -49,20 +49,26 @@ export function buildSwarnim(scene,map,origin){
   }}
   const details=buildParkDetails(g,f,{solids,inPark,onPath,free,grass,pavers,activityAreas,border});
   K.mergeStatic(g);
+  // Flat lawns and paving receive shadows; casting them causes broad patches
+  // of self-shadowing where the park crosses the desktop shadow-map bounds.
+  g.traverse(o=>{if(o.isMesh&&(o.material===grass||o.material===pavers))o.castShadow=false;});
+  details.underpass.installLights();
   const points=plots.flatMap(p=>p.pts),minU=Math.min(...points.map(p=>p[0])),maxU=Math.max(...points.map(p=>p[0])),minV=Math.min(...points.map(p=>p[1])),maxV=Math.max(...points.map(p=>p[1]));
   const area=[[minU,minV],[maxU,minV],[maxU,maxV],[minU,maxV]];
   const zone=K.createSiteZone({id:'swarnim-park',f,area,solids,groundY:(u,v)=>details.height(u,v),vehicleFree:plots.map(p=>p.pts)});
-  zone.activityAreas=activityAreas;zone.border=border;
+  zone.activityAreas=activityAreas;zone.border=border;zone.underpass=details.underpass;
   const baseHeights=zone.heights,baseBlocks=zone.blocksMovement;
-  zone.blocksMovement=(x,z,r,y=0)=>y<-1&&underpassAt(x,z,r)?false:baseBlocks(x,z,r);
-  zone.heights=(x,z,r=.38,y=0)=>{const h=baseHeights(x,z,r);if(underpassAt(x,z)&&y<-.2)return[underpassHeight(x,z)+.008];return h;};
-  zone.roadHeight=(x,z,y=0)=>y<-.2&&underpassAt(x,z)?underpassHeight(x,z):null;
-  zone.forbidsVehicles=(x,z,r,type,y=0)=>!(y<-.2&&underpassAt(x,z,r))&&plots.some(p=>{const q=f.toLocal(x,z);return K.nearPolygon(q.u,q.v,p.pts,r);});
-  zone.seatAt=(position,yaw)=>{if(!zone.contains(position.x,position.z)||position.y<-1)return null;const bench=seats.filter(s=>Math.hypot(s.x-position.x,s.z-position.z)<2.1).sort((a,b)=>Math.hypot(a.x-position.x,a.z-position.z)-Math.hypot(b.x-position.x,b.z-position.z))[0];if(bench)return bench;const p=f.toLocal(position.x,position.z);if(zone.blocked(p.u,p.v,.55))return null;return{id:'swarnim-grass-ground',x:position.x,y:details.height(p.u,p.v),z:position.z,yaw,kind:'ground'};};
-  zone.contains=(x,z)=>{const p=f.toLocal(x,z);return inPark(p.u,p.v);};
-  const world=points.map(p=>f.toWorld(...p));
-  zone.clearing={contains:zone.contains,replacesParkPolygon:p=>geography.swarnim.plots.some(q=>q.id===p.id||q.pts.length===p.pts.length&&Math.hypot(q.pts[0][0]-p.pts[0][0],q.pts[0][1]-p.pts[0][1])<2),replacesBuilding:()=>false,replacesPark:(x,z)=>{const p=f.toLocal(x,z);return plots.some(plot=>K.nearPolygon(p.u,p.v,plot.pts,.15));},roadBounds:{minX:Math.min(...world.map(p=>p.x)),maxX:Math.max(...world.map(p=>p.x)),minZ:Math.min(...world.map(p=>p.z)),maxZ:Math.max(...world.map(p=>p.z))},replacesRoad:(x,z,road)=>!road?.underpass&&zone.contains(x,z),replacesWalk:(x,z)=>zone.contains(x,z)};
+  const onLawn=(x,z)=>{const p=f.toLocal(x,z);return inPark(p.u,p.v);},below=(x,z,y)=>underpassOpenAt(x,z)||y<-.2&&underpassAt(x,z);
+  const crossingRoads=map.roads.filter(r=>SURFACE_SIDE_ROAD_IDS.has(r.id)),deckHeight=(x,z)=>{let h=-.042;for(const road of crossingRoads){const width=road.width||10,d=Math.min(...road.pts.slice(1).map((b,i)=>K.segDist(x,z,road.pts[i],b)));if(d<width/2)h=Math.max(h,roadElevation(road,x,z)+.008);else if(d<width/2+2.6)h=Math.max(h,roadElevation(road,x,z)+.108);}return h;};
+  zone.blocksMovement=(x,z,r,y=0)=>below(x,z,y)?underpassBlocked(x,z,r):baseBlocks(x,z,r);
+  zone.heights=(x,z,r=.38,y=0)=>below(x,z,y)?underpassBlocked(x,z,r)?[]:[underpassWalkHeight(x,z)]:onLawn(x,z)?baseHeights(x,z,r):[deckHeight(x,z)];
+  zone.roadHeight=(x,z,y=0)=>below(x,z,y)&&underpassLaneAt(x,z,.12)?underpassHeight(x,z):null;
+  zone.forbidsVehicles=(x,z,r,type,y=0)=>below(x,z,y)?!underpassLaneAt(x,z,r):plots.some(p=>{const q=f.toLocal(x,z);return K.nearPolygon(q.u,q.v,p.pts,r);});
+  zone.seatAt=(position,yaw)=>{if(!onLawn(position.x,position.z)||position.y<-1)return null;const bench=seats.filter(s=>Math.hypot(s.x-position.x,s.z-position.z)<2.1).sort((a,b)=>Math.hypot(a.x-position.x,a.z-position.z)-Math.hypot(b.x-position.x,b.z-position.z))[0];if(bench)return bench;const p=f.toLocal(position.x,position.z);if(zone.blocked(p.u,p.v,.55))return null;return{id:'swarnim-grass-ground',x:position.x,y:details.height(p.u,p.v),z:position.z,yaw,kind:'ground'};};
+  zone.contains=(x,z)=>onLawn(x,z)||underpassAt(x,z);
+  const world=[...points.map(p=>f.toWorld(...p)),...underpassCuts.flat().map(([x,z])=>({x,z}))];
+  zone.clearing={contains:onLawn,replacesParkPolygon:p=>geography.swarnim.plots.some(q=>q.id===p.id||q.pts.length===p.pts.length&&Math.hypot(q.pts[0][0]-p.pts[0][0],q.pts[0][1]-p.pts[0][1])<2),replacesBuilding:()=>false,replacesPark:(x,z)=>{const p=f.toLocal(x,z);return plots.some(plot=>K.nearPolygon(p.u,p.v,plot.pts,.15));},roadBounds:{minX:Math.min(...world.map(p=>p.x)),maxX:Math.max(...world.map(p=>p.x)),minZ:Math.min(...world.map(p=>p.z)),maxZ:Math.max(...world.map(p=>p.z))},replacesRoad:(x,z,road)=>!road?.underpass&&(onLawn(x,z)||underpassOpenAt(x,z)),replacesWalk:(x,z)=>onLawn(x,z)||underpassOpenAt(x,z)};
   const civicOrigin=placePos(placeById('dandi'));
   const residents=[[0,780],[0,860],[0,1100],[0,1360],[0,1600],[0,2020],[0,2400],[0,2750]].map(([u,v])=>({...siteToWorld(civicOrigin,u,v),r:3}));
-  return {group:g,zone,frame:f,plots,paths,seats,details,border,counts:{trees,benches,lights,...details.counts},spawn:{...siteToWorld(civicOrigin,0,780),yaw:f.yaw+Math.PI,residents},setNight(on){for(const p of pools)p.visible=on;},update(){}};
+  return {group:g,zone,frame:f,plots,paths,seats,details,border,counts:{trees,benches,lights,...details.counts},spawn:{...siteToWorld(civicOrigin,0,780),yaw:f.yaw+Math.PI,residents},setNight(on){for(const p of pools)p.visible=on;},update(t,p){details.underpass.update(t,p);}};
 }

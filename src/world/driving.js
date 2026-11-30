@@ -17,7 +17,7 @@ export function createDrivingSurface(roads,zones=[],boundary=null){
     return top;
   }
   function pose(x,z,yaw,type,referenceY=0){
-    const spec=VEHICLES[type];if(!spec.width)return null;const c=Math.cos(yaw),s=Math.sin(yaw),y=height(x,z,referenceY);if(y===null)return null;
+    const spec=VEHICLES[type];if(!spec.width||zones.some(q=>q.forbidsVehicles?.(x,z,.14,type,referenceY)))return null;const c=Math.cos(yaw),s=Math.sin(yaw),y=height(x,z,referenceY);if(y===null)return null;
     for(const side of [-1,0,1])for(const front of [-1,-.5,0,.5,1]){
       const px=x+c*side*spec.width/2+s*front*spec.length/2,pz=z-s*side*spec.width/2+c*front*spec.length/2,h=height(px,pz,y);
       if(boundary&&!boundary(px,pz)||h===null||Math.abs(h-y)>.65||zones.some(q=>q.forbidsVehicles?.(px,pz,.14,type,h)))return null;

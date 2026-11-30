@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import * as K from './kit.js';
-import {fromCivic,underpassHeight,UNDERPASS,underpassApproaches} from '../swarnim-layout.js';
+import {fromCivic} from '../swarnim-layout.js';
 import {buildParkBorder} from './swarnim-border.js';
+import {buildSwarnimUnderpass} from './swarnim-underpass.js';
 
 const screenHalfX=11.6,screenHalfZ=17.6;
 
@@ -98,34 +99,6 @@ export function buildParkDetails(g,f,{solids,onPath,free,grass,pavers,activityAr
     const seat=K.box(area,1,.12,2.2,red,-1,.45,12);seat.rotation.x=-.16;
     for(const [x,z,w,d] of [[-1,0,7,4],[5,-5.5,2,6],[-6,8,2.2,2],[-2,8,2.5,1],[3,10,2.5,3],[-1,12,1.2,2.4]])solids.push({rect:[u+x*Math.cos(yaw)+z*Math.sin(yaw),v-x*Math.sin(yaw)+z*Math.cos(yaw),w,d,yaw]});
   }
-  // Smooth trench walls follow the same height profile as both carriageways.
-  // Bury the roof under the ground: no bare concrete rectangle in the aerial view.
-  const {leftPortal,rightPortal,centreV,halfWidth,roofTop,roofThickness}=UNDERPASS;
-  const floorAt=u=>{const w=fromCivic(u,centreV);return underpassHeight(w.x,w.z);};
-  const point=(u,y,v)=>{const [x,z]=local(u,v);return[x,y,z];};
-  const surface=(vertices,material,name)=>{const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,material);mesh.name=name;mesh.receiveShadow=true;g.add(mesh);};
-  const start=underpassApproaches[0][0],end=underpassApproaches[1][1],floorVertices=[];
-  for(let u=start;u<end;u+=2){const b=Math.min(end,u+2),a0=point(u,floorAt(u)-.025,centreV-halfWidth),a1=point(u,floorAt(u)-.025,centreV+halfWidth),b0=point(b,floorAt(b)-.025,centreV-halfWidth),b1=point(b,floorAt(b)-.025,centreV+halfWidth);floorVertices.push(...a0,...a1,...b0,...a1,...b1,...b0);}
-  surface(floorVertices,K.mat(0x73766d),'Underpass shoulders and drainage bed');
-  for(const side of [-1,1]){
-    const v=centreV+side*halfWidth,vertices=[];
-    for(let u=start;u<end;u+=2){const b=Math.min(end,u+2),a0=point(u,Math.min(.08,floorAt(u)-.1),v),b0=point(b,Math.min(.08,floorAt(b)-.1),v),a1=point(u,.12,v),b1=point(b,.12,v);vertices.push(...a0,...b0,...a1,...a1,...b0,...b1);}
-    surface(vertices,concrete,'Continuous underpass retaining wall');
-    for(const [a,b] of underpassApproaches){
-      const path=[local(a,v),local(b,v)];K.strip(g,path,.5,.12,concrete,{height:.14});
-      for(const h of [.65,1.05])K.strip(g,path,.055,h,metal,{height:.045});
-      for(let u=a;u<=b;u+=5){const [x,z]=local(u,v);K.box(g,.07,1.05,.07,metal,x,.12,z);}
-      const [x,z]=local((a+b)/2,v);solids.push({rect:[x,z,b-a,.5]});
-    }
-  }
-  const [roofU,roofV]=local((leftPortal+rightPortal)/2,centreV);
-  K.box(g,rightPortal-leftPortal,roofThickness,halfWidth*2,concrete,roofU,roofTop-roofThickness,roofV);
-  for(const u of [leftPortal,rightPortal]){
-    const [x,z]=local(u,centreV);K.box(g,.6,roofThickness,halfWidth*2+.6,concrete,x,roofTop-roofThickness,z);
-    const path=[local(u,centreV-halfWidth),local(u,centreV+halfWidth)];
-    for(const h of [.65,1.05])K.strip(g,path,.055,h,metal,{height:.045});
-    for(let v=centreV-halfWidth;v<=centreV+halfWidth;v+=3){const [x,z]=local(u,v);K.box(g,.07,1.05,.07,metal,x,.12,z);}
-    solids.push({rect:[x,z,.4,halfWidth*2]});
-  }
-  return{mounds,activityAreas,gates,walls,counts:{fencePanels:panels,mounds:mounds.length,playAreas:activityAreas.length,gyms:activityAreas.length,screenTrees},height(u,v){let h=onPath(u,v)||activityAreas.some(a=>K.segDist(u,v,a.entrance.inner,a.entrance.outer)<a.entrance.width/2)?.133:.073;for(const m of mounds){const d=Math.hypot(u-m.u,v-m.v);if(d<m.r)h=Math.max(h,.073+m.h*(1-(d/m.r)**2)**2);}return h;}};
+  const underpass=buildSwarnimUnderpass(g,f,solids);
+  return{mounds,activityAreas,gates,walls,underpass,counts:{fencePanels:panels,mounds:mounds.length,playAreas:activityAreas.length,gyms:activityAreas.length,screenTrees},height(u,v){let h=onPath(u,v)||activityAreas.some(a=>K.segDist(u,v,a.entrance.inner,a.entrance.outer)<a.entrance.width/2)?.133:.073;for(const m of mounds){const d=Math.hypot(u-m.u,v-m.v);if(d<m.r)h=Math.max(h,.073+m.h*(1-(d/m.r)**2)**2);}return h;}};
 }

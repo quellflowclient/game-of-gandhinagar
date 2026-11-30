@@ -750,6 +750,13 @@ if (new URLSearchParams(location.search).has("tour")) {
     const cp=isClub?clubPoint(from[0],from[2]):entertainmentPoint(ARENA.u+72,128),tp=isClub?clubPoint(to[0],to[2]):entertainmentPoint(ARENA.u,-30);
     tourCamera={position:new THREE.Vector3(cp.x,isClub?from[1]:36,cp.z),target:new THREE.Vector3(tp.x,isClub?to[1]:8,tp.z)};
   }
+  if(params.get('place')==='swarnim'&&params.get('view')?.startsWith('underpass-')){
+    const {fromCivic,underpassHeight,underpassLaneV,UNDERPASS_ID}=await import('./world/swarnim-layout.js'),view=params.get('view');
+    const poses={'underpass-west':{camera:[-105,1.7,underpassLaneV(UNDERPASS_ID)],target:[-35,2.2,1777]},'underpass-east':{camera:[129,1.7,1772.15],target:[55,2.2,1777]},'underpass-inside':{camera:[0,1.7,underpassLaneV(UNDERPASS_ID)],target:[105,2.0,underpassLaneV(UNDERPASS_ID)]},'underpass-aerial':{camera:[-145,110,1650],target:[10,0,1777]}};
+    const pose=poses[view]||poses['underpass-west'],cp=fromCivic(pose.camera[0],pose.camera[2]),tp=fromCivic(pose.target[0],pose.target[2]),aerial=view==='underpass-aerial',sp=aerial?fromCivic(5,1777):fromCivic(pose.camera[0]+(view==='underpass-east'?3:-3),pose.camera[2]);
+    player.teleport(sp.x,sp.z,1.04+Math.PI/2,aerial?.133:underpassHeight(sp.x,sp.z));
+    tourCamera={position:new THREE.Vector3(cp.x,pose.camera[1]+(aerial?0:underpassHeight(cp.x,cp.z)),cp.z),target:new THREE.Vector3(tp.x,pose.target[1]+(aerial?0:underpassHeight(tp.x,tp.z)),tp.z)};
+  }
   if(params.get('place')==='ldrp') {
     if(params.get('night')==='1')clock.setPreset('Night');else if(params.get('day')==='1')clock.setPreset('Day');
     const at=placePos(placeById('ldrp')),spawn=world.spawns.ldrp;

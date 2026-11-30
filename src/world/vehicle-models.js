@@ -5,7 +5,7 @@ import * as T from './textures.js';
 
 // Detailed, metre-scaled vehicles with independent paint, glazing, rubber,
 // chrome, lamps and plates. Fixed parts never inherit a car's paint colour.
-export function createVehicleModel(type) {
+export function createVehicleModel(type,{occupied=true}={}) {
   const paint=new THREE.MeshStandardMaterial({color:0xffffff,metalness:0.58,roughness:0.3});
   const glass=new THREE.MeshStandardMaterial({color:0x2c4450,metalness:0.4,roughness:0.12,side:THREE.DoubleSide,transparent:true,opacity:0.42,depthWrite:false});
   const rubber=new THREE.MeshStandardMaterial({color:0x171b1c,roughness:0.92});
@@ -33,6 +33,7 @@ export function createVehicleModel(type) {
   let who=0;
   const sphere=(r,m,x,y,z,sy=1)=>{const g=new THREE.SphereGeometry(r,14,10);g.scale(1,sy,1);emit(g,m,x,y,z);};
   const person=(x,hip,z,{hands=null,astride=false,feet=null,helmet=false,arms=true}={})=>{
+    if(!occupied)return;
     const shirt=shirts[who++%shirts.length];
     for(const side of [-1,1]){
       const knee=astride?[x+side*0.21,hip-0.08,z+0.36]:[x+side*0.11,hip+0.04,z+0.42];

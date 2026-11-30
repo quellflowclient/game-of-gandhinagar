@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import {solve,orient,aim} from './cycling-pose.js';
 
 export function createActivityPose(root,model,bones) {
-  const b=n=>bones[`mixamorig${n}`],feet={};
+  const b=n=>bones[`mixamorig${n}`],feet={},ankles={};
   root.updateWorldMatrix(true,true);
   const inverse=root.getWorldQuaternion(new THREE.Quaternion()).invert();
-  for(const side of ['Left','Right'])feet[side]=inverse.clone().multiply(b(`${side}Foot`).getWorldQuaternion(new THREE.Quaternion()));
+  for(const side of ['Left','Right']){feet[side]=inverse.clone().multiply(b(`${side}Foot`).getWorldQuaternion(new THREE.Quaternion()));ankles[side]=root.worldToLocal(b(`${side}Foot`).getWorldPosition(new THREE.Vector3())).y+.006;}
   function arm(side,target) {
     const sign=side==='Left'?1:-1,hand=b(`${side}Hand`),middle=b(`${side}HandMiddle1`);
     solve(b(`${side}Arm`),b(`${side}ForeArm`),hand,root.localToWorld(target),new THREE.Vector3(sign*0.7,-0.3,0).transformDirection(root.matrixWorld));
@@ -17,15 +17,23 @@ export function createActivityPose(root,model,bones) {
     root.updateWorldMatrix(true,true);
     if(seated) {
       const hip=root.worldToLocal(b('Hips').getWorldPosition(new THREE.Vector3()));
-      model.position.add(new THREE.Vector3(0,ground?.3:.57,-0.05).sub(hip));root.updateWorldMatrix(true,true);
+      model.position.add(new THREE.Vector3(0,ground?.12:.57,-0.05).sub(hip));root.updateWorldMatrix(true,true);
       const q=root.getWorldQuaternion(new THREE.Quaternion());
       for(const [side,sign] of [['Left',1],['Right',-1]]) {
-        solve(b(`${side}UpLeg`),b(`${side}Leg`),b(`${side}Foot`),root.localToWorld(new THREE.Vector3(sign*(ground?.25:.12),0.09,ground?.62:.43)),new THREE.Vector3(sign*0.1,0,1).transformDirection(root.matrixWorld));
-        orient(b(`${side}Foot`),q.clone().multiply(feet[side]));
+        const thigh=b(`${side}UpLeg`),knee=b(`${side}Leg`),foot=b(`${side}Foot`),start=root.worldToLocal(thigh.getWorldPosition(new THREE.Vector3())),joint=root.worldToLocal(knee.getWorldPosition(new THREE.Vector3())),end=root.worldToLocal(foot.getWorldPosition(new THREE.Vector3())),target=new THREE.Vector3(sign*(ground?-.04:.12),ankles[side],.20);
+        if(!ground){
+          // Fit the real rig's leg lengths to a relaxed 97-degree knee bend.
+          // The earlier fixed forward reach left both knees almost straight.
+          const upper=start.distanceTo(joint),lower=joint.distanceTo(end),reach2=upper*upper+lower*lower-2*upper*lower*Math.cos(97*Math.PI/180),dy=start.y-target.y,dx=start.x-target.x;
+          target.z=start.z+Math.sqrt(Math.max(.01,reach2-dy*dy-dx*dx));
+        }
+        solve(thigh,knee,foot,root.localToWorld(target),new THREE.Vector3(sign*(ground?1:.07),0,ground?.20:1).transformDirection(root.matrixWorld));
+        const turn=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),ground?-sign:0);orient(b(`${side}Foot`),q.clone().multiply(turn).multiply(feet[side]));
       }
     }
     const head=root.worldToLocal(b('Head').getWorldPosition(new THREE.Vector3()));
     let left=new THREE.Vector3(0.19,seated?0.88:1.02,0.3),right=new THREE.Vector3(-0.18,seated?0.88:1.02,0.3);
+    if(kind==='sit'||ground){left.set(ground?.22:.15,ground?.26:.61,.20);right.set(ground?-.22:-.15,ground?.26:.61,.20);}
     if(kind==='jump'){
       model.rotation.x=-.06;left.set(.36,1.0,.15);right.set(-.36,1.0,.15);
       for(const [side,sign]of [['Left',1],['Right',-1]])solve(b(`${side}UpLeg`),b(`${side}Leg`),b(`${side}Foot`),root.localToWorld(new THREE.Vector3(sign*.13,.13,.16)),new THREE.Vector3(sign*.1,0,1).transformDirection(root.matrixWorld));

@@ -108,66 +108,81 @@ export function buildReferenceCampus(scene,map,origin){
   solids.push({poly:ring});const [u,v]=P((x0+x1)/2,y0);K.textPlane(g,[block.label],{bg:'#d6d5c7',fg:'#344b4b',h:180},Math.min(24,(x1-x0)*.5),1.0,u,3.2,v-.05,Math.PI);
   const [cu,cv]=K.centroid(ring);for(let j=0;j<2;j++)K.cyl(g,.65,.7,1.1,0x313c39,cu+j*1.8,block.h+.3,cv,12);
  }
+ for(const p of [P(125,160),P(325,200),P(425,133),P(571,131),P(85,240),P(250,17)]){K.streetLight(g,...p,0,{h:6});solids.push({circle:[...p,.2]});}
+ const parkingApron=[[...INSIDE_PARKING[3]],[...INSIDE_PARKING[2]],[INSIDE_PARKING[2][0],INSIDE_PARKING[2][1]+3],[INSIDE_PARKING[3][0],INSIDE_PARKING[3][1]+3]];
+ D.concreteSlab(g,parkingApron,.159);
  // Parking relocated to annotation 2, below the separate academic block.
  K.slab(g,INSIDE_PARKING,.16,floor);parking.push({id:'inside',label:'Academic block · Inside two-wheeler parking',polys:[INSIDE_PARKING],inside:true,slots:[]});
  const outside=[OUTSIDE_PARKING,[[243,-2],[610,-5],[610,12],[243,15]].map(p=>P(...p))];
  for(const poly of outside)K.slab(g,poly,.02,K.mat(K.dryGround(),{color:0xb6ad96,roughness:1}),0,4);
  parking.push({id:'outside',label:'Road No. 5 · Outside parking',polys:outside,inside:false,slots:[]});
- // Roadside footpath stays raised, with one six-metre flush driveway per lot.
- const parkingWalks=[],parkingAccess=[];
- for(const [lotIndex,poly]of outside.entries()){
-  const edge=poly.slice(0,lotIndex===0?3:2),centre=K.centroid(poly);
-  const lengths=edge.slice(1).map((b,i)=>Math.hypot(b[0]-edge[i][0],b[1]-edge[i][1]));
+ // Raised roadside pavement, interrupted only by one driveway per lot.
+ // Two short sloped ends meet each flush opening. Geometry and navigation
+ // share the same quads, so wheels cannot disappear into the pavement.
+ const parkingWalks=[],parkingAccess=[],parkingRamps=[],driveways=[];
+ for(const [lotIndex,poly] of outside.entries()){
+  const edge=poly.slice(0,lotIndex===0?3:2),centre=K.centroid(poly),lengths=edge.slice(1).map((b,i)=>Math.hypot(b[0]-edge[i][0],b[1]-edge[i][1]));
   const total=lengths.reduce((a,b)=>a+b,0),entryAt=total/2;let travelled=0;
+  const clearPoint=([u,v])=>{const w=f.toWorld(u,v);return pointIn(u,v,poly)&&offRoad(w.x,w.z,.3)&&!K.nearPolygon(u,v,OUTSIDE_APRON,1)&&!K.nearPolygon(u,v,ENTRY_APRON,.65)&&!K.nearPolygon(u,v,CAMPUS_BOUNDARY,.12);};
   for(let i=0;i<lengths.length;i++){
-   const a=edge[i],b=edge[i+1],len=lengths[i],dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;
-   const sign=Math.sign(-dz*(centre[0]-a[0])+dx*(centre[1]-a[1]))||1,nx=-dz*sign,nz=dx*sign;
-   const at=(d,w)=>[a[0]+dx*d+nx*w,a[1]+dz*d+nz*w];
-   const lo=Math.max(0,entryAt-3-travelled),hi=Math.min(len,entryAt+3-travelled);
-   const spans=hi>lo?[[0,lo],[hi,len]]:[[0,len]];
-   if(hi>lo){const access=[at(lo,0),at(hi,0),at(hi,3),at(lo,3)];parkingAccess.push(access);D.concreteSlab(g,access,.025);}
-   // The sketch's lot edge is not the asphalt edge. Move the whole path
-   // footprint into the lot until it clears actual widened road geometry.
-   const clearPoint=([u,v])=>{const w=f.toWorld(u,v);return pointIn(u,v,poly)&&offRoad(w.x,w.z,.3)&&!K.nearPolygon(u,v,OUTSIDE_APRON,1)&&!K.nearPolygon(u,v,ENTRY_APRON,.65)&&!K.nearPolygon(u,v,CAMPUS_BOUNDARY,.12);};
-   for(const [start,end]of spans){if(end-start<.2)continue;
-    let run=[];
-    const flush=()=>{
-     if(run.length>1){const left=D.offsetPoints(run,.7),right=D.offsetPoints(run,-.7),ring=[...left,...right.slice().reverse()];
-      if(ring.every(clearPoint)){parkingWalks.push(ring);const walk=K.slab(g,ring,.02,D.materials().paver,.46,1.4);walk.name='Road-aligned raised parking footpath';for(const edge of [left,right])D.stoneCurb(g,edge,.02,{height:.46,width:.17});}
-     }run=[];
-    };
-    const count=Math.max(1,Math.ceil(end-start));
-    for(let k=0;k<=count;k++){
-     const d=start+(end-start)*k/count;let p=null;
-     for(let inset=.95;inset<9;inset+=.2){const c=at(d,inset);if([-.85,0,.85].every(w=>[-.55,0,.55].every(l=>clearPoint([c[0]+nx*w+dx*l,c[1]+nz*w+dz*l])))){p=c;break;}}
-     if(!p){flush();continue;}if(run.length&&Math.hypot(p[0]-run.at(-1)[0],p[1]-run.at(-1)[1])>1.8)flush();run.push(p);
-    }flush();
+   const a=edge[i],b=edge[i+1],len=lengths[i],dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,sign=Math.sign(-dz*(centre[0]-a[0])+dx*(centre[1]-a[1]))||1,nx=-dz*sign,nz=dx*sign;
+   const at=(d,w)=>[a[0]+dx*d+nx*w,a[1]+dz*d+nz*w],lo=Math.max(0,entryAt-3-travelled),hi=Math.min(len,entryAt+3-travelled);
+   const entryD=Math.max(0,Math.min(len,entryAt-travelled));let roadEdge=-1;
+   for(let w=-1;w<10;w+=.1){const p=at(entryD,w),world=f.toWorld(...p);if(offRoad(world.x,world.z,.05)){roadEdge=w;break;}}
+   const roadLevel=.2+CONTENT.gameplay.carriagewayWidth*.004;
+   const driveHeight=w=>roadLevel+(.025-roadLevel)*Math.max(0,Math.min(1,(w-roadEdge)/3));
+   const segmentStart=travelled,heightAt=(u,v)=>{const d=(u-a[0])*dx+(v-a[1])*dz,w=(u-a[0])*nx+(v-a[1])*nz,t=Math.max(0,Math.min(1,(Math.abs(d+segmentStart-entryAt)-3)/2)),base=driveHeight(w);return base+(.48-base)*t;};
+   if(hi>lo){const access=[at(lo,-1),at(hi,-1),at(hi,9),at(lo,9)];parkingAccess.push(access);
+    const driveway={poly:access,height:(u,v)=>driveHeight((u-a[0])*nx+(v-a[1])*nz),normal:[nx,nz],roadEdge:at(entryD,roadEdge)};driveways.push(driveway);
+    for(let w=-1;w<9;w+=.5){const ring=[at(lo,w),at(hi,w),at(hi,w+.5),at(lo,w+.5)],vertices=[];for(const k of [0,2,1,0,3,2])vertices.push(ring[k][0],driveway.height(...ring[k]),ring[k][1]);const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,K.mat(0xbab5a8,{side:THREE.DoubleSide,roughness:1}));mesh.name='Sloped parking driveway';g.add(mesh);}
    }
-   travelled+=len;
+   const distances=[0,len];for(let d=1;d<len;d++)distances.push(d);for(const offset of [-5,-3,3,5]){const d=entryAt+offset-travelled;if(d>0&&d<len)distances.push(d);}distances.sort((a,b)=>a-b);
+   const sample=d=>{
+    let p=null;for(let inset=.95;inset<9;inset+=.2){const c=at(d,inset);if([-.85,0,.85].every(w=>[-.15,0,.15].every(l=>clearPoint([c[0]+nx*w+dx*l,c[1]+nz*w+dz*l])))){p=c;break;}}
+    const gap=Math.abs(d+travelled-entryAt),height=p?heightAt(...p):0;return p?{p,height,gap}:null;
+   };
+   for(let j=1;j<distances.length;j++){
+    const da=distances[j-1],db=distances[j];if(db-da<.001||Math.abs((da+db)/2+travelled-entryAt)<3)continue;
+    const p=sample(da),q=sample(db);if(!p||!q||Math.hypot(q.p[0]-p.p[0],q.p[1]-p.p[1])>1.8)continue;
+    const ring=[[p.p[0]-nx*.7,p.p[1]-nz*.7],[q.p[0]-nx*.7,q.p[1]-nz*.7],[q.p[0]+nx*.7,q.p[1]+nz*.7],[p.p[0]+nx*.7,p.p[1]+nz*.7]];
+    if(!ring.every(clearPoint))continue;
+    if(p.height>=.479&&q.height>=.479){parkingWalks.push(ring);const mesh=K.slab(g,ring,.02,D.materials().paver,.46,1.4);mesh.name='Road-aligned raised parking footpath';for(const [a,b]of [[ring[0],ring[1]],[ring[3],ring[2]]])D.stoneCurb(g,[a,b],.02,{height:.46,width:.17});}
+    else{
+     const vertices=[];for(const k of [0,2,1,0,3,2])vertices.push(ring[k][0],heightAt(...ring[k]),ring[k][1]);
+     const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.computeVertexNormals();const mesh=new THREE.Mesh(geometry,K.mat(0xbab5a8,{side:THREE.DoubleSide,roughness:1}));mesh.name='Parking entry pavement ramp';g.add(mesh);
+     parkingRamps.push({poly:ring,height:heightAt});
+    }
+   }travelled+=len;
   }
  }
- const onParkingWalk=(u,v,r=0)=>parkingWalks.some(poly=>K.nearPolygon(u,v,poly,r));
+ const drivewayAt=(u,v)=>driveways.find(d=>pointIn(u,v,d.poly));
+ const rampAt=(u,v)=>parkingRamps.find(r=>pointIn(u,v,r.poly));
+ const onParkingWalk=(u,v,r=0)=>!rampAt(u,v)&&parkingWalks.some(poly=>K.nearPolygon(u,v,poly,r));
  const bayFits=(u,v,lot,poly)=>{
   // Validate the whole bay, not just its centre: no wheel/body overhang into
   // the gate apron, a drive, the new footpath or a vehicle access opening.
   const halfW=lot.inside?.58:1.3,halfD=lot.inside?1.12:2.4;
   return [-halfW,0,halfW].every(x=>[-halfD,0,halfD].every(z=>{
    const a=u+x,b=v+z;if(!pointIn(a,b,poly))return false;
-   if(lot.inside)return !solids.some(s=>s.poly&&K.nearPolygon(a,b,s.poly,.15));
+   if(lot.inside)return !solids.some(s=>{
+    if(s.poly)return K.nearPolygon(a,b,s.poly,.15);
+    if(s.circle)return Math.hypot(a-s.circle[0],b-s.circle[1])<s.circle[2]+.15;
+    if(s.rect){const [x,z,w,d,yaw=0]=s.rect,c=Math.cos(yaw),sn=Math.sin(yaw),du=a-x,dv=b-z;return Math.abs(du*c-dv*sn)<w/2+.15&&Math.abs(du*sn+dv*c)<d/2+.15;}return false;
+   });
    const w=f.toWorld(a,b);
-   return offRoad(w.x,w.z,.35)&&!pointIn(a,b,CAMPUS_BOUNDARY)&&!K.nearPolygon(a,b,OUTSIDE_APRON,.7)&&!K.nearPolygon(a,b,ENTRY_APRON,.7)&&!onParkingWalk(a,b,.2)&&!parkingAccess.some(p=>K.nearPolygon(a,b,p,.25));
+   return offRoad(w.x,w.z,.35)&&!pointIn(a,b,CAMPUS_BOUNDARY)&&!K.nearPolygon(a,b,OUTSIDE_APRON,.7)&&!K.nearPolygon(a,b,ENTRY_APRON,.7)&&!onParkingWalk(a,b,.2)&&!parkingAccess.some(p=>K.nearPolygon(a,b,p,.25))&&!parkingRamps.some(p=>K.nearPolygon(a,b,p.poly,.35));
   }));
  };
 
  for(const lot of parking){
   for(const poly of lot.polys){const minU=Math.min(...poly.map(p=>p[0])),maxU=Math.max(...poly.map(p=>p[0])),minV=Math.min(...poly.map(p=>p[1])),maxV=Math.max(...poly.map(p=>p[1]));
-   let n=0;for(let u=minU+2;u<maxU-1;u+=lot.inside?1.25:3.2)for(let v=minV+1.3;v<maxV-1;v+=lot.inside?4:5.7){if(!bayFits(u,v,lot,poly))continue;const w=f.toWorld(u,v);if(!lot.inside&&(!offRoad(w.x,w.z,2.7)||pointIn(u,v,CAMPUS_BOUNDARY)))continue;if(lot.inside&&solids.some(s=>s.poly&&K.nearPolygon(u,v,s.poly,1)))continue;
+   let n=0;for(let u=minU+2;u<maxU-1;u+=lot.inside?1.65:3.2)for(let v=minV+1.5;v<(lot.inside?minV+1.6:maxV-1);v+=5.7){if(!bayFits(u,v,lot,poly))continue;const w=f.toWorld(u,v);if(!lot.inside&&(!offRoad(w.x,w.z,2.7)||pointIn(u,v,CAMPUS_BOUNDARY)))continue;if(lot.inside&&solids.some(s=>s.poly&&K.nearPolygon(u,v,s.poly,1)))continue;
     const yaw=PHOTO_YAW,slot={...w,y:lot.inside?.178:.04,yaw,id:`${lot.id}-${n++}`,occupied:false};lot.slots.push(slot);
     const ambient=lot.inside?lot.slots.length%4!==0:lot.slots.length%3!==0;
-    if(ambient){slot.occupied=true;if(!lot.inside&&lot.slots.length%4===0){const car=new THREE.Group();car.position.set(u,.02,v);g.add(car);const vehicle=createVehicleModel(n%2?'sedan':'hatch');for(const part of vehicle.parts){const mesh=new THREE.Mesh(part.geometry,part.material);if(part.paint)part.material.color.setHex([0xe2e0d7,0x8b9995,0x272e32][n%3]);car.add(mesh);}solids.push({rect:[u,v,1.95,4.5,0]});}else{slot.anchor=K.scooter(g,u,v,0,0x344942);slot.anchor.position.y+=lot.inside?.16:.02;solids.push({rect:[u,v,1,2.05,0]});}}
+    if(ambient){slot.occupied=true;if(!lot.inside&&lot.slots.length%4===0){const car=new THREE.Group();car.position.set(u,.02,v);g.add(car);const vehicle=createVehicleModel(n%2?'sedan':'hatch',{occupied:false});for(const part of vehicle.parts){const mesh=new THREE.Mesh(part.geometry,part.material);if(part.paint)part.material.color.setHex([0xe2e0d7,0x8b9995,0x272e32][n%3]);car.add(mesh);}solids.push({rect:[u,v,1.95,4.5,0]});}else{slot.anchor=K.scooter(g,u,v,0,0x344942);slot.anchor.position.y+=lot.inside?.16:.02;solids.push({rect:[u,v,1,2.05,0]});}}
     for(const side of [-1,1]){const w=lot.inside?.58:1.25,d=lot.inside?1.05:2.3;K.strip(g,[[u+side*w,v-d],[u+side*w,v+d]],.05,lot.inside?.18:.04,0xd3cdb6);}
    }
-   const [cu,cv]=K.centroid(poly);K.textPlane(g,[lot.inside?'TWO WHEELERS ONLY':'OUTSIDE PARKING','P'],{bg:'#426059',fg:'#f2ecda',h:300},4,1.6,cu,2.1,cv,Math.PI);
+
   }
  }
  // Reference wall: weathered pale masonry, scalloped coping and dark pickets.
@@ -203,23 +218,8 @@ export function buildReferenceCampus(scene,map,origin){
  K.box(front,.52,.45,.5,0x2e5b8a,paji.chair[0],0,paji.chair[1]);K.box(front,.52,.5,.06,0x2e5b8a,paji.chair[0],.45,paji.chair[1]+.24);
  solids.push({rect:[paji.desk[0],paji.desk[1],1.4,.8]},{rect:[paji.chair[0],paji.chair[1],.6,.6]});
  let gateFlowers=null;
- // Half-circle garden just inside, between the two openings: raised curb,
- // soil, small ornamental trees, clipped bushes and flowers. Nobody walks in.
- {const [gu,gv]=GATE_GARDEN.c,gr=GATE_GARDEN.r,arc=Array.from({length:33},(_,i)=>{const a=Math.PI*i/32;return[gu+Math.cos(a)*gr,gv+Math.sin(a)*gr];});
-  K.slab(g,arc,.24,K.mat(0x5b4331,{roughness:1}),.09,2);D.stoneCurb(g,[...arc,arc[0]],.15,{height:.24,width:.22});solids.push({poly:arc});
-  // Security cabin sits inside the island right behind the centre column, with
-  // windows onto both openings and the campus; the garden wraps its front.
-  const cab=[0,2.25],cw=3.0,cd=2.5,cy=.155,glass=K.mat(0x4d665e,{roughness:.3,metalness:.15});
-  K.box(g,cw,2.15,cd,0xb6bab0,cab[0],cy,cab[1]);K.box(g,cw+.3,.16,cd+.3,0x777e70,cab[0],cy+2.15,cab[1]);K.box(g,cw+.1,.12,cd+.1,0x8f948a,cab[0],cy-.04,cab[1]);
-  K.box(g,2.2,.75,.04,glass,cab[0],cy+1.05,cab[1]+cd/2+.01);for(const sx of [-1,1])K.box(g,.04,.75,1.5,glass,cab[0]+sx*(cw/2+.01),cy+1.05,cab[1]);
-  K.box(g,.8,1.85,.04,0x6c5440,cab[0]+cw/2-.7,cy,cab[1]+cd/2+.015);
-  K.textPlane(g,['SECURITY'],{bg:'#b6bab0',fg:'#344e4c',h:120},1.6,.32,cab[0],cy+1.75,cab[1]+cd/2+.03,0);
-  for(const [du,dv,k]of [[-2.0,1.3,.3],[2.0,1.3,.3]])K.tree(g,gu+du,gv+dv,k);solids.push({rect:[cab[0],cab[1],cw+.2,cd+.2]});
-  for(let i=0;i<11;i++){const a=Math.PI*(i+.5)/11;shrubs.bush(gu+Math.cos(a)*(gr-.55),gv+Math.sin(a)*(gr-.55),.38);}
-  shrubs.topiary(gu,gv+2.1,.5);
-  const inCabin=(u,v)=>Math.abs(u-cab[0])<cw/2+.3&&v<cab[1]+cd/2+.3;
-  const pts=[];for(let i=0;pts.length<150&&i<900;i++){const a=Math.PI*((i*.618)%1),rr=.45+((i*.37)%1)*(gr-.95),u=gu+Math.cos(a)*rr,v=gv+Math.sin(a)*rr;if(!inCabin(u,v))pts.push([u,.42+((i*13)%7)/60,v,Math.floor(pts.length/30)]);}
-  gateFlowers=pts;}
+ // The space between the gate openings is concrete road, as in the photos.
+ D.concreteSlab(g,[[-11.5,.65],[11.5,.65],[11.5,8],[-11.5,8]],.149);
  // ---- Stationery / xerox shop and bike repair garage (inside, west of gate) ----
  {const S=CAMPUS_SHOPS,st=S.stationery,ga=S.garage,base=.15;
   const wall=K.mat(0xe4ddcc,{roughness:.95}),trim=K.mat(0x2f5f86,{roughness:.6}),tin=K.mat(0x8d9aa3,{metalness:.5,roughness:.45}),dark=0x3a3d3a;
@@ -248,7 +248,7 @@ export function buildReferenceCampus(scene,map,origin){
    for(let k=0;k<3;k++)K.cyl(g,.12,.12,.3,[0x2e86c1,0xf1c40f,0x27ae60][k],cx-.2+k*.3,base+.85,cz-d/2+.5,10);
    solids.push({rect:[cx,cz-.6,w+.2,d-1.0]},{circle:[cx-2.3,cz-.8,.45]},{circle:[cx+2.2,cz-.8,.45]});}
  }
- for(const p of [P(125,160),P(325,200),P(425,133),P(571,131),P(85,240),P(250,17)]){K.streetLight(g,...p,0,{h:6});}
+
  // Street View: every internal drive is lined by a trimmed hedge with clipped
  // topiary and shade trees behind it; walkways have pink planter posts.
  const free=(u,v,m=.6)=>pointIn(u,v,CAMPUS_BOUNDARY)&&!solids.some(s=>s.poly?pointIn(u,v,s.poly):s.circle?Math.hypot(u-s.circle[0],v-s.circle[1])<s.circle[2]+m:s.rect?Math.hypot(u-s.rect[0],v-s.rect[1])<Math.hypot(s.rect[2],s.rect[3])/2+m:false)
@@ -279,7 +279,7 @@ export function buildReferenceCampus(scene,map,origin){
  // pillars. A slot is used only if the whole bus is on the park slab and at
  // least 2 m clear of every pillar; each pillar gets a painted keep-clear box.
  {const line=WEST_METRO_PIERS,drive=CAMPUS_DRIVES[1];let n=0;
-  for(const [i,p]of line.entries()){const q=line[Math.min(i+1,line.length-1)],r=line[Math.max(i-1,0)],yaw=Math.atan2(q[0]-r[0],q[1]-r[1]);D.keepClear(g,p[0],p[1],yaw);solids.push({circle:[p[0],p[1],1.6]});}
+  // Keep-clear paint is attached to the actual metro supports after they build.
   for(const row of [D.offsetPoints(line,-3.9),D.offsetPoints(line,6.2),D.offsetPoints(line,10.4)])for(const [u,v]of D.resample(row,12.6)){if(n>=9)break;const near=D.resample(row,.5).sort((a,b)=>Math.hypot(a[0]-u,a[1]-v)-Math.hypot(b[0]-u,b[1]-v)),a=near[0],b=near[1]||near[0];
    const yaw=Math.atan2(b[0]-a[0],b[1]-a[1])||0,fx=Math.sin(yaw),fz=Math.cos(yaw),corners=[[-1.3,-5.5],[1.3,-5.5],[1.3,5.5],[-1.3,5.5]].map(([x,z])=>[u+x*fz+z*fx,v-x*fx+z*fz]);
    if(!corners.every(([x,z])=>pointIn(x,z,WEST_BUS_PARK)&&D.pathDistance(x,z,drive.points)>drive.width/2+1.2))continue;
@@ -309,13 +309,21 @@ export function buildReferenceCampus(scene,map,origin){
  const inLane=u=>u>lane[0]+.1&&u<lane[1]-.1,cycleRadius=r=>(r??.38)>.45,inGarden=(u,v)=>FOUR_GARDENS.some(p=>pointIn(u,v,p));
  gateRule=(u,v,r)=>leftOpening(u,v)&&(entry.side==='inside'||cycleRadius(r)||!inLane(u));
  zone.heights=(x,z,r)=>{if(!entry.allowed)return [];const p=f.toLocal(x,z);if(gateRule(p.u,p.v,r))return [];if(cycleRadius(r)&&inGarden(p.u,p.v))return [];return baseHeights(x,z,r);};
- zone.forbidsVehicles=(x,z,margin=0,type)=>{const p=f.toLocal(x,z);if(!K.nearPolygon(p.u,p.v,CAMPUS_BOUNDARY,margin))return false;if(leftOpening(p.u,p.v)||inGarden(p.u,p.v))return true;if(rightOpening(p.u,p.v)&&entry.side==='outside')return true;return !['bike','scooter'].includes(type)||!entry.allowed||zone.blocked(p.u,p.v,margin);};
- zone.roadHeight=(x,z)=>{const p=f.toLocal(x,z);if(!zone.contains(x,z))return null;return pointIn(p.u,p.v,INSIDE_PARKING)?referenceHeight(p.u,p.v):null;};
- const outsideContains=(x,z)=>{const p=f.toLocal(x,z);return (pointIn(p.u,p.v,OUTSIDE_APRON)||offRoad(x,z,.12)&&(outside.some(poly=>pointIn(p.u,p.v,poly))||pointIn(p.u,p.v,ENTRY_APRON)))&&!zone.contains(x,z);};
- const outsideZone={id:'ldrp-outside-parking',contains:outsideContains,heights:(x,z,r=.38)=>{const p=f.toLocal(x,z);return zone.blocked(p.u,p.v,r)||gateRule(p.u,p.v,r)?[]:[pointIn(p.u,p.v,OUTSIDE_APRON)?APRON_Y+.008:onParkingWalk(p.u,p.v)?.488:pointIn(p.u,p.v,ENTRY_APRON)?referenceHeight(p.u,p.v):.028];},roadHeight:(x,z)=>{if(!outsideContains(x,z))return null;const p=f.toLocal(x,z);return pointIn(p.u,p.v,OUTSIDE_APRON)?APRON_Y:onParkingWalk(p.u,p.v)?.48:pointIn(p.u,p.v,ENTRY_APRON)?.15:.04;},forbidsVehicles:(x,z,r)=>{if(!outsideContains(x,z))return false;const p=f.toLocal(x,z);return onParkingWalk(p.u,p.v,r)||zone.blocked(p.u,p.v,r);},clearing:{contains:(x,z)=>{const p=f.toLocal(x,z);return outside.some(poly=>pointIn(p.u,p.v,poly))||pointIn(p.u,p.v,OUTSIDE_APRON)||pointIn(p.u,p.v,ENTRY_APRON);},replacesWalk:(x,z)=>{const p=f.toLocal(x,z);return outside.some(poly=>pointIn(p.u,p.v,poly))||pointIn(p.u,p.v,OUTSIDE_APRON)||pointIn(p.u,p.v,ENTRY_APRON);}}};
- const campus={gardenAt(x,z){const p=f.toLocal(x,z);return FOUR_GARDENS.findIndex(poly=>pointIn(p.u,p.v,poly));},frame:f,root:g,zone,entry,gardenSeats,parking,actors,lamps,guard:f.toWorld(0,-4.85),guardYaw:PHOTO_YAW+Math.PI,groundY:APRON_Y,paji:{seat:f.toWorld(13.9,-2.5),desk:f.toWorld(13.9,-3.35),bike:f.toWorld(17.4,-4.4),y:APRON_Y,ride:[[17.4,-4.8],[17.2,-11],[16,-15.6],[45,-16],[75,-16.2]].map(p=>f.toWorld(...p)),yaw:PHOTO_YAW+Math.PI,bikeYaw:PHOTO_YAW+Math.PI/2},gateOrigin,booms,groundHeight(x,z){const p=f.toLocal(x,z);return referenceHeight(p.u,p.v);}};
+ zone.forbidsVehicles=(x,z,margin=0,type)=>{const p=f.toLocal(x,z);if(!K.nearPolygon(p.u,p.v,CAMPUS_BOUNDARY,margin))return false;if(leftOpening(p.u,p.v)||inGarden(p.u,p.v))return true;return !['bike','scooter'].includes(type)||!entry.allowed||zone.blocked(p.u,p.v,margin);};
+ zone.roadHeight=(x,z)=>{const p=f.toLocal(x,z);if(!zone.contains(x,z))return null;return pointIn(p.u,p.v,INSIDE_PARKING)||pointIn(p.u,p.v,parkingApron)?referenceHeight(p.u,p.v):null;};
+ const outsideContains=(x,z)=>{const p=f.toLocal(x,z);return (pointIn(p.u,p.v,OUTSIDE_APRON)||drivewayAt(p.u,p.v)||rampAt(p.u,p.v)||offRoad(x,z,.12)&&(outside.some(poly=>pointIn(p.u,p.v,poly))||pointIn(p.u,p.v,ENTRY_APRON)))&&!zone.contains(x,z);};
+ const outsideZone={id:'ldrp-outside-parking',contains:outsideContains,heights:(x,z,r=.38)=>{const p=f.toLocal(x,z);return zone.blocked(p.u,p.v,r)||gateRule(p.u,p.v,r)?[]:[pointIn(p.u,p.v,OUTSIDE_APRON)?APRON_Y+.008:drivewayAt(p.u,p.v)?drivewayAt(p.u,p.v).height(p.u,p.v)+.008:rampAt(p.u,p.v)?rampAt(p.u,p.v).height(p.u,p.v)+.008:onParkingWalk(p.u,p.v)?.488:pointIn(p.u,p.v,ENTRY_APRON)?referenceHeight(p.u,p.v):.028];},roadHeight:(x,z)=>{if(!outsideContains(x,z))return null;const p=f.toLocal(x,z);return pointIn(p.u,p.v,OUTSIDE_APRON)?APRON_Y:drivewayAt(p.u,p.v)?drivewayAt(p.u,p.v).height(p.u,p.v):rampAt(p.u,p.v)?rampAt(p.u,p.v).height(p.u,p.v):onParkingWalk(p.u,p.v)?.48:pointIn(p.u,p.v,ENTRY_APRON)?.15:.04;},forbidsVehicles:(x,z,r)=>{if(!outsideContains(x,z))return false;const p=f.toLocal(x,z);return onParkingWalk(p.u,p.v,r)||zone.blocked(p.u,p.v,r);},clearing:{contains:(x,z)=>{const p=f.toLocal(x,z);return parkingAccess.some(poly=>pointIn(p.u,p.v,poly))||parkingRamps.some(r=>pointIn(p.u,p.v,r.poly))||outside.some(poly=>pointIn(p.u,p.v,poly))||pointIn(p.u,p.v,OUTSIDE_APRON)||pointIn(p.u,p.v,ENTRY_APRON);},replacesWalk:(x,z)=>{const p=f.toLocal(x,z);return parkingAccess.some(poly=>pointIn(p.u,p.v,poly))||parkingRamps.some(r=>pointIn(p.u,p.v,r.poly))||outside.some(poly=>pointIn(p.u,p.v,poly))||pointIn(p.u,p.v,OUTSIDE_APRON)||pointIn(p.u,p.v,ENTRY_APRON);}}};
+ const campus={gardenAt(x,z){const p=f.toLocal(x,z);return FOUR_GARDENS.findIndex(poly=>pointIn(p.u,p.v,poly));},frame:f,root:g,zone,entry,gardenSeats,parking,parkingRamps,parkingAccess,parkingWalks,driveways,actors,lamps,guard:f.toWorld(0,-4.85),guardYaw:PHOTO_YAW+Math.PI,groundY:APRON_Y,paji:{seat:f.toWorld(13.9,-2.5),desk:f.toWorld(13.9,-3.35),bike:f.toWorld(17.4,-4.4),y:APRON_Y,ride:[[17.4,-4.8],[17.2,-11],[16,-15.6],[45,-16],[75,-16.2]].map(p=>f.toWorld(...p)),yaw:PHOTO_YAW+Math.PI,bikeYaw:PHOTO_YAW+Math.PI/2},gateOrigin,booms,groundHeight(x,z){const p=f.toLocal(x,z);return referenceHeight(p.u,p.v);}};
+ campus.decorateMetroPiers=piers=>{
+  const paint=new THREE.Group();paint.name='Yellow markings centred on campus metro pillars';g.add(paint);campus.pillarMarkings=[];
+  for(const [i,[x,z]] of piers.entries()){
+   const p=f.toLocal(x,z);if(!pointIn(p.u,p.v,CAMPUS_BOUNDARY))continue;
+   const q=piers[Math.min(i+1,piers.length-1)],r=piers[Math.max(0,i-1)],yaw=Math.atan2(q[0]-r[0],q[1]-r[1])-PHOTO_YAW;
+   const height=referenceHeight(p.u,p.v)+.014;D.keepClear(paint,p.u,p.v,yaw,3.4,height);campus.pillarMarkings.push({x,z,y:height});
+  }K.mergeStatic(paint);
+ };
  const market=buildLdrpMarket(scene,origin),spawn={...f.toWorld(-6,-10),y:.05,yaw:PHOTO_YAW+Math.PI,residents:[],customCrowd:true};
- return{zone,spawn,frame:f,market,campus,extraZones:[outsideZone,market.zone],update(t,p){flag.rotation.y=Math.sin(t*1.25)*.12;
+ return{group:g,zone,spawn,frame:f,market,campus,extraZones:[outsideZone,market.zone],update(t,p){flag.rotation.y=Math.sin(t*1.25)*.12;
   if(p){const l=f.toLocal(p.x,p.z);if(l.v>2.6&&zone.contains(p.x,p.z))entry.side='inside';else if(l.v<-1.2)entry.side='outside';}
   const gateDt=gateLastTime===null?0:Math.min(.1,Math.max(0,t-gateLastTime));gateLastTime=t;entry.open=THREE.MathUtils.damp(entry.open,entry.openTarget?1:0,3,gateDt);slidingGate.position.x=-11.2-entry.open*11;slidingSolid.rect[0]=-6-entry.open*11;market.update(t,p);}};
 }

@@ -16,7 +16,7 @@ const full=JSON.parse(fs.readFileSync(new URL('../public/data/gandhinagar-map.js
 const gift=buildGift(scene,map,placePos(placeById('gift'))),park=buildSwarnim(scene,map,placePos(placeById('swarnim')));
 assert.equal(gift.inventory.length,geography.gift.buildingIds.length);assert.ok(gift.inventory.length>50,'Full GIFT inventory, not five selected towers');assert.ok(geography.gift.areaM2>3_500_000,'Retain the complete mapped city boundary');
 for(const id of geography.gift.buildingIds){const expected=geography.buildings.find(b=>b.id===id),actual=gift.inventory.find(b=>b.id===id),runtime=map.buildings.find(b=>b.id===id);assert.deepEqual(actual.pts,expected.pts,`Building ${id} is not relocated or rescaled`);assert.deepEqual(actual.holes,expected.holes||[],`Building ${id} retains its courtyard geometry`);assert.deepEqual(runtime.pts,expected.pts,`Runtime clipping preserves full ${id} footprint`);}
-assert.equal(park.plots.length,4);assert.ok(geography.swarnim.areaM2>330_000);
+assert.equal(park.plots.length,1,'Central Vista is continuous above the crossing road');assert.ok(geography.swarnim.areaM2>330_000);
 for(const plot of geography.swarnim.plots)for(const [x,z] of plot.pts)assert.equal(explorationAreaAt(x,z),'dandi','Every park vertex belongs to the combined civic area');
 for(const id of ['dandi','swarnim'])assert.equal(explorationAreaForPlace(id),'dandi');
 for(const [id,site] of [['gift',gift],['swarnim',park]]){assert.equal(explorationAreaAt(site.spawn.x,site.spawn.z,1),explorationAreaForPlace(id));assert.ok(site.zone.heights(site.spawn.x,site.spawn.z).length,`${id} arrival is clear`);}
@@ -46,4 +46,4 @@ function route(start,goal){
 }
 let start=near(0,-110);for(const [u,v] of [[0,780],[0,1200],[0,2050],[0,2750],[0,2850]]){const goal=near(u,v),result=route(start,goal);console.log(`Connected civic route to ${u},${v}: ${result.count} swept edges / ${result.visited} visited nodes`);start=goal;}
 let meshes=0;scene.updateMatrixWorld(true);scene.traverse(o=>{if(!o.isMesh)return;assert.ok(o.matrixWorld.elements.every(Number.isFinite));for(const a of Object.values(o.geometry.attributes))for(const n of a.array)assert.ok(Number.isFinite(n));meshes++;});
-console.log(`Geographic coverage passed: ${gift.inventory.length} unscaled GIFT buildings, ${geography.gift.areaM2} m² GIFT outline, four actual park plots, connected Mandir–Swarnim corridor, ${meshes} finite site meshes.`);
+console.log(`Geographic coverage passed: ${gift.inventory.length} unscaled GIFT buildings, ${geography.gift.areaM2} m² GIFT outline, continuous full-length park above the road, connected Mandir–Swarnim corridor, ${meshes} finite site meshes.`);

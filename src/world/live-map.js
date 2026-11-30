@@ -2,6 +2,7 @@ import {isLivePlace} from '../data/places.js';
 import {explorationCorners} from './exploration-areas.js';
 import {smoothRoundabout} from './road-path.js';
 import geography from '../data/destination-geography.json' with {type:'json'};
+import {applySwarnimRoads} from './swarnim-layout.js';
 const bounds=points=>({minX:Math.min(...points.map(p=>p.x))-100,maxX:Math.max(...points.map(p=>p.x))+100,minZ:Math.min(...points.map(p=>p.z))-100,maxZ:Math.max(...points.map(p=>p.z))+100});
 export function liveMapBounds(){return explorationCorners().map(bounds);}
 function clip(a,b,q){const dx=b[0]-a[0],dz=b[1]-a[1];let lo=0,hi=1;for(const [p,r] of [[-dx,a[0]-q.minX],[dx,q.maxX-a[0]],[-dz,a[1]-q.minZ],[dz,q.maxZ-a[1]]]){if(p===0){if(r<0)return null;continue;}const t=r/p;if(p<0)lo=Math.max(lo,t);else hi=Math.min(hi,t);if(lo>hi)return null;}return[[a[0]+dx*lo,a[1]+dz*lo],[a[0]+dx*hi,a[1]+dz*hi]];}
@@ -9,7 +10,7 @@ export function createLiveMap(full){
  // The same complete, georeferenced inventory is applied to both the full source
  // and the pre-clipped runtime map. Re-clipping never drops distant GIFT buildings.
  const buildings=new Map(full.buildings.map(b=>[b.id,b]));for(const b of geography.buildings)buildings.set(b.id,b);
- const roads=full.roads.filter(r=>!geography.roads.some(g=>g.id===r.id));roads.push(...geography.roads);
+ let roads=full.roads.filter(r=>!geography.roads.some(g=>g.id===r.id));roads.push(...geography.roads);roads=applySwarnimRoads(roads);
  const parks=[...full.parks];for(const p of geography.swarnim.plots)if(!parks.some(q=>q.id===p.id||q.pts.length===p.pts.length&&Math.hypot(q.pts[0][0]-p.pts[0][0],q.pts[0][1]-p.pts[0][1])<.2))parks.push({id:p.id,kind:'park',pts:p.pts});
  full={...full,buildings:[...buildings.values()],roads,parks};
  // Idempotent: the pre-clipped live file already carries the smoothed ring.

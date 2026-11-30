@@ -28,7 +28,7 @@ export function createCampusLife(app,campus,{scene,renderer,lowEnd=false}){
   if(!valid){const slot=lot?.slots.find(s=>!s.occupied);if(slot){Object.assign(parked,{x:slot.x,y:slot.y,z:slot.z,yaw:slot.yaw,slot:slot.id});persist();}else{parked=null;persist();return;}}
   if(['bike','scooter'].includes(parked.type))model=createRideTwoWheeler(parked.type);
   else if(parked.type==='cycle')model=bicycle();
-  else{model=new THREE.Group();const m=createVehicleModel(parked.type==='auto'?'auto':'premium');for(const p of m.parts){const mesh=new THREE.Mesh(p.geometry,p.material);if(p.paint)p.material.color.setHex(0x718884);mesh.castShadow=mesh.receiveShadow=true;model.add(mesh);}}
+  else{model=new THREE.Group();const m=createVehicleModel(parked.type==='auto'?'auto':'premium',{occupied:false});for(const p of m.parts){const mesh=new THREE.Mesh(p.geometry,p.material);if(p.paint)p.material.color.setHex(0x718884);mesh.castShadow=mesh.receiveShadow=true;model.add(mesh);}}
   model.position.set(parked.x,parked.y,parked.z);model.rotation.y=parked.yaw;scene.add(model);
  }
  function nearbyLot(){const p=player.position;return campus.parking.map(lot=>({lot,d:Math.min(Infinity,...lot.slots.map(s=>Math.hypot(s.x-p.x,s.z-p.z)))})).sort((a,b)=>a.d-b.d)[0];}
@@ -38,7 +38,7 @@ export function createCampusLife(app,campus,{scene,renderer,lowEnd=false}){
   if(parked)return toast('Pehle apni parked vehicle retrieve karo.');
   const slot=near.lot.slots.filter(s=>!s.occupied).sort((a,b)=>Math.hypot(a.x-player.position.x,a.z-player.position.z)-Math.hypot(b.x-player.position.x,b.z-player.position.z))[0];
   if(!slot||Math.hypot(slot.x-player.position.x,slot.z-player.position.z)>12)return toast('Yahan free bay nahi hai. Agla parking bay choose karo.');
-  const r=app.setVehicle('walk');if(r.error)return toast(r.error);
+  const r=player.parkAt({...slot,type});if(r.error)return toast(r.error);
   parked={type,x:slot.x,y:slot.y,z:slot.z,yaw:slot.yaw,lot:near.lot.id,slot:slot.id,locked:true};showParked();persist();player.gesture('helmet',1.2);app.sound.chirp?.();toast('Vehicle parked aur locked. Isi browser/account par location saved.');
  }
  function retrieve(){if(!parked)return;if(parked.locked)return toast('Pehle vehicle unlock karo.');if(Math.hypot(parked.x-player.position.x,parked.z-player.position.z)>3)return toast('Apni parked vehicle ke paas aao.');
@@ -164,7 +164,7 @@ export function createCampusLife(app,campus,{scene,renderer,lowEnd=false}){
    updateActors(dt);const pajiDistance=campus.paji?updatePaji(dt,p):Infinity;
    const ownNear=parked&&Math.hypot(p.x-parked.x,p.z-parked.z)<3;
    const garden=groundSeat();
-   const driving=player.vehicle!=='walk',mode=player.sitting?.startsWith('ldrp-garden')?'stand':garden&&!driving?'garden':pajiDistance<3.2&&!driving?'paji':gateDistance<15?'gate':ownNear?'owned':near?.d<10&&driving?'park':null;
+   const driving=player.vehicle!=='walk',mode=player.sitting?.startsWith('ldrp-garden')?'stand':garden&&!driving?'garden':pajiDistance<3.2&&!driving?'paji':ownNear&&!driving?'owned':near?.d<10&&driving?'park':gateDistance<15?'gate':null;
    const uiKey=[mode,parked?.locked,parked?.type,campus.entry.allowed,campus.entry.checking,garden?.id].join('|');strip.hidden=!mode;
    if(uiKey!==lastKey){lastKey=uiKey;strip.replaceChildren();const btn=(text,fn)=>strip.append(h('button',{onclick:fn,type:'button'},text));
     if(mode==='gate')btn(['car','auto'].includes(player.vehicle)?'Guard · Outside parking only':campus.entry.allowed?'My campus ID':campus.entry.checking?'ID checking…':'Guard · Show ID / Visitor pass',campus.entry.allowed?inventory:gateMenu);

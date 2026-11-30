@@ -1,3 +1,4 @@
+import {roadElevation} from './swarnim-layout.js';
 // Pedestrian capsule movement, shared by the player, NPCs and presence avatars.
 // Swept substeps prevent running/cycling through thin walls and water edges.
 import {createSidewalks,HAS_SIDEWALK} from './sidewalks.js';
@@ -12,28 +13,32 @@ export function createNavigation(zones = [],{roads,parks=[],playArea,buildings=[
   const parkSurfaces=parks.map(p=>({pts:p.pts,minX:Math.min(...p.pts.map(q=>q[0])),maxX:Math.max(...p.pts.map(q=>q[0])),minZ:Math.min(...p.pts.map(q=>q[1])),maxZ:Math.max(...p.pts.map(q=>q[1]))}));
   if(roads)for(const road of roads)for(let i=1;i<road.pts.length;i++) {
     const a=road.pts[i-1],b=road.pts[i],width=road.width||widths[road.kind];if(!width)continue;
-    const seg={a,b,width,sides:road.sidewalkSides||[-1,1],sidewalk:['motorway','trunk','primary','secondary','tertiary'].includes(road.kind)};for(let x=Math.floor((Math.min(a[0],b[0])-width)/cell);x<=Math.floor((Math.max(a[0],b[0])+width)/cell);x++)for(let z=Math.floor((Math.min(a[1],b[1])-width)/cell);z<=Math.floor((Math.max(a[1],b[1])+width)/cell);z++){const key=`${x},${z}`;if(!grid.has(key))grid.set(key,[]);grid.get(key).push(seg);}
+    const seg={a,b,width,road,sides:road.sidewalkSides||[-1,1],sidewalk:['motorway','trunk','primary','secondary','tertiary'].includes(road.kind)};for(let x=Math.floor((Math.min(a[0],b[0])-width)/cell);x<=Math.floor((Math.max(a[0],b[0])+width)/cell);x++)for(let z=Math.floor((Math.min(a[1],b[1])-width)/cell);z<=Math.floor((Math.max(a[1],b[1])+width)/cell);z++){const key=`${x},${z}`;if(!grid.has(key))grid.set(key,[]);grid.get(key).push(seg);}
   }
   function cycleRoad(x,z,r) {
     return (grid.get(`${Math.floor(x/cell)},${Math.floor(z/cell)}`)||[]).some(({a,b,width})=>{const dx=b[0]-a[0],dz=b[1]-a[1],len=dx*dx+dz*dz,t=len?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/len)):0;return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)<width/2+1.2-r;});
   }
-  function heights(x, z, radius) {
+  function heights(x, z, radius, currentY=0) {
     if(playArea&&!playArea(x,z,radius))return[];
     if(buildingAt(x,z).some(b=>buildingBlocks(x,z,b,radius)))return[];
     if(obstacleAt(x,z,radius))return[];
+    if(zones.some(zone=>zone.blocksMovement?.(x,z,radius,currentY)))return[];
     const zone = zones.find(zon => zon.contains(x, z));
-    if(zone)return zone.heights(x,z,radius);
-    if(roads&&radius>=0.5&&!cycleRoad(x,z,radius))return[];
+    if(zone)return zone.heights(x,z,radius,currentY);
+    if(roads&&radius>=0.5&&!cycleRoad(x,z,radius)&&!(walkGrid.get(`${Math.floor(x/cell)},${Math.floor(z/cell)}`)||[]).some(({a,b})=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)<=1.3;}))return[];
     if(!roads)return[0];
     // Same elevations as city.js road ribbons and raised public footpaths.
     let top=-0.05;
     for(const park of parkSurfaces){if(x<park.minX||x>park.maxX||z<park.minZ||z>park.maxZ)continue;let inside=false;const p=park.pts;for(let i=0,j=p.length-1;i<p.length;j=i++)if((p[i][1]>z)!==(p[j][1]>z)&&x<(p[j][0]-p[i][0])*(z-p[i][1])/(p[j][1]-p[i][1])+p[i][0])inside=!inside;if(inside)top=Math.max(top,0.06);}
-    for(const {a,b,width} of grid.get(`${Math.floor(x/cell)},${Math.floor(z/cell)}`)||[]){const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l)):0,d=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);if(d<=width/2)top=Math.max(top,0.2+width*0.004);}
-    for(const {a,b,height} of walkGrid.get(`${Math.floor(x/cell)},${Math.floor(z/cell)}`)||[]){const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l)):0;if(Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)<=1.3)top=Math.max(top,height);}
+    const roadLevels=[];let layered=false;
+    for(const {a,b,width,road} of grid.get(`${Math.floor(x/cell)},${Math.floor(z/cell)}`)||[]){const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l)):0,d=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);if(d<=width/2){roadLevels.push(roadElevation({...road,width},x,z));layered||=!!road.underpass;}}
+    if(roadLevels.length)top=layered?roadLevels.sort((a,b)=>Math.abs(a-currentY)-Math.abs(b-currentY))[0]:Math.max(top,...roadLevels);
+    if(currentY>-.2)for(const {a,b,height} of walkGrid.get(`${Math.floor(x/cell)},${Math.floor(z/cell)}`)||[]){const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l)):0;if(Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)<=1.3)top=Math.max(top,height);}
     return[top+0.008];
   }
   function surface(x, z, y, radius = 0.38, step = 0.65) {
-    return heights(x, z, radius).filter(h => Math.abs(h - y) <= step)
+    if(radius>=.5&&step!==Infinity)step=Math.min(step,.18);
+    return heights(x, z, radius, y).filter(h => Math.abs(h - y) <= step)
       .sort(step === Infinity ? (a,b) => Math.abs(a-y)-Math.abs(b-y) : (a,b) => b-a)[0];
   }
   function move(pos, dx, dz, radius = 0.38) {

@@ -3,6 +3,7 @@ import {inLdrpArea,marketPoint,toMarket,LDRP_PLAY_AREA} from './sites/ldrp-marke
 import {siteToWorld,worldToSite} from './mahatma-layout.js';
 import geography from '../data/destination-geography.json' with {type:'json'};
 import {insideWithMargin,ringDistance} from './geographic-polygons.js';
+import {swarnimAt} from './swarnim-layout.js';
 
 // The real civic corridor is one area. Distant destinations remain metro transfers.
 // Local coordinates also drive site dressing, clipping, arrival and boundary checks.
@@ -30,7 +31,7 @@ export function explorationAreaAt(x,z,margin=0){
   for(const [id,b] of Object.entries(DISTRICTS)){if(id==='swarnim')continue;const p=districtFrame(id).toLocal(x,z);if(p.u>=b.minU+margin&&p.u<=b.maxU-margin&&p.v>=b.minV+margin&&p.v<=b.maxV-margin&&(id!=='gift'||insideWithMargin(x,z,geography.gift.outline,margin)))return id;}
   return null;
 }
-export function localPlaceAt(x,z){const area=explorationAreaAt(x,z);if(area!=='dandi')return area;if(geography.swarnim.plots.some(p=>insideWithMargin(x,z,p.pts)))return 'swarnim';const p=worldToSite(placePos(placeById('dandi')),x,z);return p.v<725?'dandi':null;}
+export function localPlaceAt(x,z){const area=explorationAreaAt(x,z);if(area!=='dandi')return area;if(swarnimAt(x,z))return 'swarnim';const p=worldToSite(placePos(placeById('dandi')),x,z);return p.v<725?'dandi':null;}
 export function explorationBoundaryDistance(x,z,id){
   if(id==='gift')return ringDistance(x,z,geography.gift.outline);
   const p=id==='ldrp'?toMarket(placePos(placeById('ldrp')),x,z):id==='dandi'?worldToSite(placePos(placeById('dandi')),x,z):districtFrame(id).toLocal(x,z);

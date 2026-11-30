@@ -22,10 +22,10 @@ export const MARKET_SHOPS = [
   {id:'masi',name:'Masi ni Cha',gu:'માસીની ચા',u:30,v:15.5,kind:'tea',color:0xa37234,emoji:'☕',items:[['Masala chai',10],['Ginger chai',15],['Biscuit packet',10]],staff:'Masi & Kaka · Fresh chai, seats behind the lari'},
   {id:'sarpanch',name:'Sarpanch ni Cha',gu:'સરપંચની ચા',u:165,v:15.5,kind:'tea',color:0x375b72,emoji:'☕',items:[['Kadak chai',10],['Coffee',20]],staff:'Sarpanch · Chai and a long conversation'},
   {id:'patel',name:'Patel ni Cha',gu:'પટેલની ચા',u:165,v:-13.8,kind:'tempo',color:0x789a9b,emoji:'🚚',items:[['Chai',10],['Biscuit packet',10]],staff:'Patel · Tea from the tempo, seating behind'},
-  {id:'ajit',name:'Ajit no Gallo',gu:'અજિતનો ગલ્લો',u:28,v:-13.8,kind:'tea',color:0x8b4845,emoji:'☕',items:[['Chai',10],['Toast biscuit',15]],staff:'Ajit · His stern Bapu occasionally minds the stall'},
+  {id:'ajit',name:'Ajit no Gallo',gu:'અજિતનો ગલ્લો',u:55,v:-13.8,yaw:0,kind:'tea',color:0x8b4845,emoji:'☕',items:[['Chai',10],['Toast biscuit',15]],staff:'Ajit · His stern Bapu occasionally minds the stall'},
 ];
 for(const shop of MARKET_SHOPS)shop.v+=Math.sign(shop.v)*ROAD5_OUTER_EXPANSION;
-export const shopYaw=s=>s.v>0?Math.PI:0;
+export const shopYaw=s=>s.yaw??(s.v>0?Math.PI:0);
 export function marketPoint(origin,u,v) {
   const c=Math.cos(MARKET.yaw),s=Math.sin(MARKET.yaw);
   return {x:origin.x+MARKET.circle[0]+u*c+v*s,z:origin.z+MARKET.circle[1]-u*s+v*c};

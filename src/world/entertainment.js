@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as K from './sites/kit.js';
 import {buildCityClub} from './city-club.js';
-import {ENTERTAINMENT_ORIGIN,PLAZA,CLUB,ARENA,CONCERT_ZONES,entertainmentPoint} from './entertainment-layout.js';
+import {ENTERTAINMENT_ORIGIN,PLAZA,CLUB,ARENA,CONCERT_ZONES,CONCERT_ACCESS,entertainmentPoint} from './entertainment-layout.js';
 
 export function buildEntertainment(scene){
  const group=new THREE.Group();group.name='GIFT game entertainment plaza';group.position.set(ENTERTAINMENT_ORIGIN.x,0,ENTERTAINMENT_ORIGIN.z);scene.add(group);
@@ -25,19 +25,31 @@ export function buildEntertainment(scene){
  const screenTexture=K.canvasTex(1024,512,(ctx,w,h)=>{ctx.fillStyle='#0b1524';ctx.fillRect(0,0,w,h);ctx.textAlign='center';ctx.fillStyle='#e9cb85';ctx.font='700 84px sans-serif';ctx.fillText('GIFT LIVE',w/2,190);ctx.fillStyle='#9bbac3';ctx.font='32px sans-serif';ctx.fillText('NO SHOW SCHEDULED',w/2,280);});
  const screenMaterial=new THREE.MeshBasicMaterial({map:screenTexture,toneMapped:false}),screen=new THREE.Mesh(new THREE.PlaneGeometry(40,20),screenMaterial);screen.position.set(ARENA.u,13,-75.2);group.add(screen);
  const fence=(u,v,w,d)=>{box(w,1.4,d,metal,u,.18,v,true);};
- fence(ARENA.u-ARENA.width/2,ARENA.v,.25,ARENA.depth);fence(ARENA.u+ARENA.width/2,ARENA.v,.25,ARENA.depth);fence(ARENA.u,-84,ARENA.width,.25);fence(ARENA.u,80,ARENA.width,.25);
- for(const z of CONCERT_ZONES){K.slab(group,[[ARENA.u-46,z.front-2],[ARENA.u+46,z.front-2],[ARENA.u+46,z.back+2],[ARENA.u-46,z.back+2]],.19,K.mat(0x616c6c),0,6);const edge=led(z.color);for(const v of [z.front-1.9,z.back+1.9])box(92,.018,.12,edge,ARENA.u,.196,v);for(const u of [ARENA.u-45.9,ARENA.u+45.9])box(.12,.018,z.back-z.front+4,edge,u,.196,(z.front+z.back)/2);K.textPlane(group,[z.name.toUpperCase()],{bg:'#192d3b',fg:'#e8eadb',w:512,h:128,font:'700 56px sans-serif'},7,1.6,ARENA.u-43,2,z.front-1);}
- for(const v of [9.5,32.5]){box(ARENA.width-.3,.8,.18,trim,ARENA.u,.18,v);solids.push({rect:[ARENA.u,v,ARENA.width-.3,.18]});}
+ fence(ARENA.u-ARENA.width/2,ARENA.v,.25,ARENA.depth);fence(ARENA.u+ARENA.width/2,ARENA.v,.25,ARENA.depth);fence(ARENA.u,-84,ARENA.width,.25);
+ const access=CONCERT_ACCESS,wing=(ARENA.width-access.gateWidth)/2;
+ for(const side of [-1,1])fence(ARENA.u+side*(access.gateWidth/2+wing/2),access.gateV,wing,.25);
+ for(const z of CONCERT_ZONES){K.slab(group,[[ARENA.u-36,z.front-2],[ARENA.u+36,z.front-2],[ARENA.u+36,z.back+2],[ARENA.u-36,z.back+2]],.19,K.mat(0x616c6c,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),0,6);const edge=led(z.color);for(const v of [z.front-1.9,z.back+1.9])box(72,.018,.12,edge,ARENA.u,.196,v);for(const u of [ARENA.u-35.9,ARENA.u+35.9])box(.12,.018,z.back-z.front+4,edge,u,.196,(z.front+z.back)/2);K.textPlane(group,[z.name.toUpperCase()],{bg:'#192d3b',fg:'#e8eadb',w:512,h:128,font:'700 56px sans-serif'},7,1.6,ARENA.u-43,2,z.front-1);}
+ // Shared rear concourse and two continuous side aisles reach all three zones.
+ // One polygon prevents coplanar overlaps where these paths meet.
+ const accessOutline=[[43,94],[53,94],[53,68],[90,68],[90,-14],[84,-14],[84,60],[12,60],[12,-14],[6,-14],[6,68],[43,68]].map(([u,v])=>[u+ARENA.u-48,v]);
+ K.slab(group,accessOutline,.19,K.mat(0x3e5159,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),0,4);
+ for(const v of [9.5,32.5])for(const [a,b]of [[-52,-42],[-36,36],[42,52]])box(b-a,.8,.18,trim,ARENA.u+(a+b)/2,.18,v,true);
+ for(const side of [-1,1]){const u=ARENA.u+side*access.aisleOffset;for(let v=-12;v<61;v+=6)box(.1,.012,2,gold,u,.202,v);}
  for(const u of [ARENA.u-45,ARENA.u+45])box(.45,6,.45,metal,u,.18,84,true);box(90,.5,.5,metal,ARENA.u,6.1,84);
  K.textPlane(group,['GIFT LIVE'],{bg:'#162b3a',fg:'#e9cd8d',w:1024,h:256,font:'700 82px sans-serif'},18,2.5,ARENA.u,7.35,84.2);
- for(const [i,z]of CONCERT_ZONES.entries()){const u=ARENA.u+(i-1)*28;K.textPlane(group,[z.name.toUpperCase(),'ZONE ENTRY'],{bg:'#203641',fg:'#dedac7',w:512,h:256,font:'600 50px sans-serif'},8,2,u,4.3,84.3);for(const side of [-1,1]){box(.08,.9,8,metal,u+side*5,.18,87);for(const v of [83,87,91])box(.12,1,.12,trim,u+side*5,.18,v);}box(4.5,1.2,1.6,dark,u,.18,82.5,true);box(4.7,.08,1.8,trim,u,1.38,82.5);}
+ for(const side of [-1,1]){box(.22,4.5,.22,metal,ARENA.u+side*access.gateWidth/2,.18,access.gateV,true);box(.08,.9,12,metal,ARENA.u+side*6,.18,88);for(const v of [82,88,94])box(.12,1,.12,trim,ARENA.u+side*6,.18,v,true);}
+ box(12,.25,4,metal,ARENA.u,4.68,81.2);
+ K.textPlane(group,['COMMON ENTRY','PREMIUM · MIDDLE · GENERAL'],{bg:'#203641',fg:'#dedac7',w:1024,h:256,font:'600 47px sans-serif'},10.4,1.75,ARENA.u,3.6,83.25);
+ // Check-in sits beside the shared entrance, clear of its walking corridor.
+ box(5,1.15,1.6,dark,ARENA.u+19,.18,88,true);box(5.2,.08,1.8,trim,ARENA.u+19,1.33,88);
+ K.textPlane(group,['INFORMATION'],{bg:'#203641',fg:'#dedac7',w:512,h:128,font:'600 48px sans-serif'},4,.8,ARENA.u+19,2.4,88.1);
  const stageLight=new THREE.PointLight(0x91b9ef,100,85,2);stageLight.position.set(ARENA.u,15,-40);group.add(stageLight);
- const arenaZone=K.createSiteZone({id:'gift-entertainment',f,area,solids,vehicleFree:[area],groundY:(u,v)=>Math.abs(u-ARENA.u)<46&&CONCERT_ZONES.some(z=>v>=z.front-2&&v<=z.back+2)?.19:.18});arenaZone.placeId='gift';
+ const arenaZone=K.createSiteZone({id:'gift-entertainment',f,area,solids,vehicleFree:[area],groundY:(u,v)=>K.pointInPolygon(u,v,accessOutline)||Math.abs(u-ARENA.u)<36&&CONCERT_ZONES.some(z=>v>=z.front-2&&v<=z.back+2)?.19:.18});arenaZone.placeId='gift';
  arenaZone.clearing={contains:(x,z)=>{const p=f.toLocal(x,z);return K.pointInPolygon(p.u,p.v,area);},replacesBuilding:()=>false};
  const subzones=[arenaZone,club.zone],zone={id:'gift-entertainment',placeId:'gift',subzones,contains:(x,z)=>subzones.some(zon=>zon.contains(x,z)),heights(x,z,r){return subzones.find(zon=>zon.contains(x,z))?.heights(x,z,r)||[];},forbidsVehicles:(x,z,r)=>subzones.some(zon=>zon.forbidsVehicles(x,z,r))};
  zone.clearing={contains:(x,z)=>subzones.some(zon=>zon.clearing.contains(x,z)),replacesBuilding:()=>false};
  cameraObstacles.push(...club.cameraObstacles);let live=false,bpm=120,clubBpm=120;
- return{group,clubGroup:club.group,clubInterior:club,zone,cameraObstacles,club:CLUB,arena:ARENA,
+ return{group,clubGroup:club.group,clubInterior:club,zone,cameraObstacles,club:CLUB,arena:ARENA,accessOutline,
   setLive(on,tempo=120,clubTempo=120){live=!!on;bpm=Math.max(60,Math.min(200,Number(tempo)||120));clubBpm=clubTempo;},
   setScreen(texture){screenMaterial.map=texture||screenTexture;screenMaterial.needsUpdate=true;},
   setLabel(title,artist,status){const ctx=screenTexture.image.getContext('2d'),w=1024,h=512;ctx.fillStyle='#0b1524';ctx.fillRect(0,0,w,h);ctx.textAlign='center';ctx.fillStyle='#e9cb85';ctx.font='700 56px sans-serif';ctx.fillText(String(title||'GIFT LIVE').slice(0,35),w/2,180);ctx.fillStyle='#bdd0d4';ctx.font='34px sans-serif';ctx.fillText(String(artist||'').slice(0,40),w/2,255);ctx.fillStyle='#7fa2b1';ctx.font='28px sans-serif';ctx.fillText(String(status||'NO SHOW SCHEDULED').slice(0,50),w/2,330);screenTexture.needsUpdate=true;},

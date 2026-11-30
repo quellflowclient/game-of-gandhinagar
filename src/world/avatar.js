@@ -11,6 +11,14 @@ import {createSoleContact} from './sole-contact.js';
 // captured idle/walk/wave clips, cloned with independent skeletons and mixers.
 const templates=new Map();
 let loading;
+let seatedShadowMaterial;
+function groundContactShadow(){
+  if(!seatedShadowMaterial){
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=64;const c=canvas.getContext('2d'),fade=c.createRadialGradient(32,32,4,32,32,32);fade.addColorStop(0,'rgba(0,0,0,.25)');fade.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=fade;c.fillRect(0,0,64,64);
+    seatedShadowMaterial=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+  }
+  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(.95,.8),seatedShadowMaterial);shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.012,.08);shadow.visible=false;return shadow;
+}
 export function preloadAvatarAssets(onProgress) {
   if(!loading) {
     const loader=new GLTFLoader(),bytes={male:[0,4371592],female:[0,6326132]};
@@ -94,6 +102,7 @@ export function createAvatar(lookId,skin=0xa86b47) {
   const sole=createSoleContact(root,model);
   const cyclePose=createCyclingPose(root,model,bones);
   const activityPose=createActivityPose(root,model,bones);
+  const contactShadow=groundContactShadow();root.add(contactShadow);
   let activity=null,activityBlend=1,exitActivity=null,exitBlend=0;
   const boneList=Object.values(bones),seated=k=>['sit','eat','cash','sell','ground-sit'].includes(k);
   let bike=null,cycling=false,waveT=0,time=Math.random()*4,shadow=true,cyclePhase=0,gestureT=0,gestureKind='yes',hitT=0;
@@ -102,7 +111,7 @@ export function createAvatar(lookId,skin=0xa86b47) {
   function play(name){if(name===current)return;actions[current]?.fadeOut(0.22);actions[name].reset().fadeIn(0.22).play();current=name;}
   return {root,look,gender,get soleHeight(){return sole.minimum();},
     setActivity(kind){if(kind===activity)return;if(!kind&&activity){exitActivity=activity;exitBlend=1;}if(kind&&!(seated(kind)&&seated(activity)))activityBlend=0;activity=kind;},
-    setFirstPerson(on){for(const mesh of meshes)if(mesh.name==='Body'||mesh.name==='Hair')mesh.visible=!on;},
+    setFirstPerson(on){model.visible=!on;},
     socket(name){root.updateWorldMatrix(true,true);return root.worldToLocal(bones[`mixamorig${name}`].getWorldPosition(new THREE.Vector3()));},
     setBuild(k=1){model.scale.x*=k;model.scale.z*=k;},
     setOlder(){for(const mesh of meshes)if(mesh.name==='Hair')mesh.material.color.setHex(0xb8b6aa);},
@@ -117,6 +126,7 @@ export function createAvatar(lookId,skin=0xa86b47) {
     cloneCycle(){if(!bike)return null;const copy=bike.clone(true);copy.visible=true;return copy;},
     gesture(kind){gestureKind=kind;gestureT=2.2;},
     update(dt,speed){
+      contactShadow.visible=activity==='ground-sit'&&!fallen&&!cycling;
       time+=dt;waveT=Math.max(0,waveT-dt);
       play(waveT>0?'Wave':!cycling&&speed>0.12?'Walk':'Idle');
       actions.Walk.setEffectiveTimeScale(Math.min(2.2,Math.max(0.4,speed/1.5)));
@@ -158,6 +168,6 @@ export function createAvatar(lookId,skin=0xa86b47) {
       }
       if(gestureT>0){gestureT=Math.max(0,gestureT-dt);root.updateWorldMatrix(true,true);const axis=new THREE.Vector3(gestureKind==='yes'?1:0,gestureKind==='no'?1:0,0).transformDirection(root.matrixWorld),q=new THREE.Quaternion().setFromAxisAngle(axis,Math.sin(gestureT*9)*0.16);orient(bones.mixamorigHead,q.multiply(bones.mixamorigHead.getWorldQuaternion(new THREE.Quaternion())));}
     },
-    dispose(){mixer.stopAllAction();mixer.uncacheRoot(model);for(const material of materials)material.dispose();if(bike)bike.traverse(o=>o.geometry?.dispose());},
+    dispose(){mixer.stopAllAction();mixer.uncacheRoot(model);contactShadow.geometry.dispose();for(const material of materials)material.dispose();if(bike)bike.traverse(o=>o.geometry?.dispose());},
   };
 }

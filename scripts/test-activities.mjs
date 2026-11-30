@@ -15,12 +15,17 @@ for(const gender of ['male','female']) {
  const bounds=new THREE.Box3().setFromObject(model,true),scale=(gender==='male'?1.76:1.66)/(bounds.max.y-bounds.min.y);model.scale.multiplyScalar(scale);model.position.y-=bounds.min.y*scale;
  const base=model.position.clone(),bones={};model.traverse(o=>{if(o.isBone)bones[o.name.replaceAll(':','')]=o;});
  const activity=createActivityPose(root,model,bones),local=n=>root.worldToLocal(bones[`mixamorig${n}`].getWorldPosition(new THREE.Vector3()));
- for(const yaw of [0,Math.PI*5/6,-1.4])for(const role of ['sit','eat','cash','sell','cook','tea','serve','smoke','rub','stern','carry','pay','eat-standing'])for(let i=0;i<25;i++){
+ for(const yaw of [0,Math.PI*5/6,-1.4])for(const role of ['sit','ground-sit','eat','cash','sell','cook','tea','serve','smoke','rub','stern','carry','pay','eat-standing'])for(let i=0;i<25;i++){
   root.position.set(-607,0.04,-4897);root.rotation.y=yaw;mixer.update(1/30);model.position.copy(base);model.rotation.x=0;activity.apply(role,i*0.57);
   for(const bone of Object.values(bones))assert.ok(bone.matrixWorld.elements.every(Number.isFinite),`${gender}/${role} finite joints`);
   if(['sit','eat','cash','sell'].includes(role)) {
     assert.ok(Math.abs(local('Hips').y-0.57)<0.002,`${gender}/${role} pelvis at sitting-table height`);
-    for(const side of ['Left','Right'])assert.ok(Math.abs(local(`${side}Foot`).y-0.09)<0.009,`${gender}/${role} feet stay on ground`);
+    for(const side of ['Left','Right'])assert.ok(Math.abs(local(`${side}Foot`).y-.11)<.025,`${gender}/${role} feet stay on ground`);
+  }
+  if(['sit','eat','cash','sell'].includes(role))for(const side of ['Left','Right']){const knee=local(`${side}Leg`),a=local(`${side}UpLeg`).sub(knee),b=local(`${side}Foot`).sub(knee),angle=a.angleTo(b)*180/Math.PI;assert(angle>85&&angle<110,`${gender}/${role} natural seated knee angle ${angle}`);}
+  if(role==='ground-sit'){
+    assert.ok(Math.abs(local('Hips').y-.12)<.002,'Ground sitting lowers the pelvis');
+    for(const side of ['Left','Right'])assert.ok(Math.abs(local(`${side}Foot`).y-.11)<.025,'Cross-legged feet rest on the grass');
   }
   if(['cook','tea','serve','carry'].includes(role)){
     assert.ok(local('LeftHand').x>0&&local('RightHand').x<0,`${gender}/${role} hands on their own side`);

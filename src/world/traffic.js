@@ -22,6 +22,7 @@ export function createTraffic(scene,map,{count=40,zones=[]}={}) {
     members.forEach((v,i)=>entries.set(v.id,{i,instances}));models.set(type,model);
   }
   const instanceMeshes=[...new Set([...entries.values()].flatMap(e=>e.instances))];
+  const grade=new THREE.Euler(0,0,0,'YXZ');
   const matrix=new THREE.Matrix4(),rotation=new THREE.Quaternion(),position=new THREE.Vector3(),up=new THREE.Vector3(0,1,0),scale=new THREE.Vector3(1,1,1);
   function update(dt,center,options) {
     simulation.update(dt,center,options);
@@ -32,7 +33,7 @@ export function createTraffic(scene,map,{count=40,zones=[]}={}) {
       const {i,instances}=entries.get(v.id);
       if(v.damageRoot&&(!v.pose||(v.damageLast&&Math.hypot(v.pose.x-v.damageLast.x,v.pose.z-v.damageLast.z)>25))){scene.remove(v.damageRoot);v.damageRoot.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});v.damageRoot=null;}
       if(v.pose&&v.damageRoot){v.damageRoot.position.set(v.pose.x,v.pose.y,v.pose.z);v.damageRoot.rotation.y=v.pose.yaw;v.damageRoot.rotation.z=v.crashTime>20?Math.sin(v.crashTime*35)*.025*Math.min(1,(v.crashTime-20)/4):0;v.damageLast={...v.pose};matrix.copy(hidden);}
-      else if(v.pose){position.set(v.pose.x,v.pose.y,v.pose.z);rotation.setFromAxisAngle(up,v.pose.yaw);matrix.compose(position,rotation,scale);}
+      else if(v.pose){position.set(v.pose.x,v.pose.y,v.pose.z);grade.set(v.pose.pitch||0,v.pose.yaw,0);rotation.setFromEuler(grade);matrix.compose(position,rotation,scale);}
       else matrix.copy(hidden);
       for(const mesh of instances)mesh.setMatrixAt(i,matrix);
       const damaged=(v.crashTime||0)>0;
@@ -52,7 +53,7 @@ export function createTraffic(scene,map,{count=40,zones=[]}={}) {
       const sign=(Math.sin(from.yaw)*dz-Math.cos(from.yaw)*dx)>=0?1:-1;
       for(const factor of [1,.65,.3]){
         const distance=Math.min(1.25,.35+hit.speed*.055)*factor,yaw=from.yaw+sign*Math.min(.42,.15+hit.speed*.013)*factor;
-        const q=surface.pose(from.x+dx/len*distance,from.z+dz/len*distance,yaw,v.type==='auto'?'auto':v.type==='bike'?'bike':v.type==='scooter'?'scooter':'car');
+        const q=surface.pose(from.x+dx/len*distance,from.z+dz/len*distance,yaw,v.type==='auto'?'auto':v.type==='bike'?'bike':v.type==='scooter'?'scooter':'car',from.y);
         if(q){to={...q};break;}
       }
       v.crashMotion={from,to,t:0};v.resumeOnExpiry=true;
@@ -62,7 +63,7 @@ export function createTraffic(scene,map,{count=40,zones=[]}={}) {
     damage(id,severity=1){const v=simulation.vehicles.find(v=>v.id===id);if(!v||v.damageRoot)return;const root=new THREE.Group(),model=createVehicleModel(v.type);for(const p of model.parts){const mesh=new THREE.Mesh(p.geometry,p.material);if(p.paint)p.material.color.setHex(v.type==='auto'?0x2f7a3c:v.type==='bus'?0xd6a21e:palette[v.id%palette.length]);mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);}damageVehicle(root,severity);scene.add(root);v.damageRoot=root;v.damageLast=v.pose?{...v.pose}:null;},
     stop(id,pose){const v=simulation.vehicles.find(v=>v.id===id);if(!v)return;v.pose={...pose};v.speed=0;if(!(v.crashTime>0)){v.crashTime=.8;v.resumeOnExpiry=true;}},
     setNight(on){for(const model of models.values())model.setNight(on);},
-    get stats(){return {active:simulation.vehicles.filter(v=>v.pose).length,insideCompounds:simulation.vehicles.filter(v=>v.pose&&zones.some(z=>z.forbidsVehicles?.(v.pose.x,v.pose.z))).length};},
+    get stats(){return {active:simulation.vehicles.filter(v=>v.pose).length,insideCompounds:simulation.vehicles.filter(v=>v.pose&&zones.some(z=>z.forbidsVehicles?.(v.pose.x,v.pose.z,0,v.type,v.pose.y))).length};},
     get vehicles(){return simulation.vehicles;},
   };
 }

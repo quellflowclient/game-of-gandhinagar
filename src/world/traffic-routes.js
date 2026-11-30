@@ -1,3 +1,4 @@
+import {roadElevation} from './swarnim-layout.js';
 // Traffic has no free-roaming movement: every visible vehicle is an arc-length
 // sample of an OSM road lane, checked with its entire footprint before rendering.
 export const ROAD_WIDTH = {trunk:22,primary:18,secondary:13,tertiary:10};
@@ -39,11 +40,11 @@ export function roadPose(route,s,direction,vehicle,zones=[]) {
   for(const u of [-halfW,0,halfW])for(const v of [-halfL,0,halfL]) {
     const px=x+fz*u+fx*v,pz=z-fx*u+fz*v;
     if(distanceToRoad(px,pz,route)>width/2-0.1)return null;
-    if(zones.some(zone=>zone.forbidsVehicles?.(px,pz,0.3)))return null;
+    if(zones.some(zone=>zone.forbidsVehicles?.(px,pz,0.3,vehicle.type,roadElevation({...route,width},px,pz))))return null;
   }
-  let y=0.2+width*0.004;
-  for(const zone of zones){const h=zone.roadHeight?.(x,z);if(h!=null)y=h;}
-  return {x,y,z,yaw:Math.atan2(fx,fz)};
+  let y=roadElevation({...route,width},x,z);
+  for(const zone of zones){const h=zone.roadHeight?.(x,z,y);if(h!=null)y=h;}
+  return {x,y,z,yaw:Math.atan2(fx,fz),pitch:route.underpass?-Math.atan2(roadElevation(route,x+fx,z+fz)-roadElevation(route,x-fx,z-fz),2):0};
 }
 // Share of the traffic fleet on the road by IST hour. Gandhinagar college
 // roads are busy 08:30-10:00 (arrival) and 14:00-16:00 (leaving), quiet otherwise.
@@ -93,7 +94,7 @@ export function createTrafficSimulation(map,zones=[],{count=40,random=Math.rando
     const active=Math.max(2,Math.round(vehicles.length*Math.max(0,Math.min(1,density))));
     // Ambient drivers remain attentive; accidents are caused by actual contact.
     const sees=new Map();
-    for(const v of vehicles){if(!v.pose||v.crashTime>0)continue;const list=[];for(const o of vehicles)if(o!==v&&o.pose){const g=corridorGap(v,o.pose.x,o.pose.z,o.width/2);if(g<Infinity)list.push([o,g]);}sees.set(v,list);}
+    for(const v of vehicles){if(!v.pose||v.crashTime>0)continue;const list=[];for(const o of vehicles)if(o!==v&&o.pose&&Math.abs(o.pose.y-v.pose.y)<2){const g=corridorGap(v,o.pose.x,o.pose.z,o.width/2);if(g<Infinity)list.push([o,g]);}sees.set(v,list);}
     for(const v of vehicles) {
       if(v.crashTime>0){
         v.crashTime=Math.max(0,v.crashTime-dt);v.speed=0;
@@ -112,7 +113,7 @@ export function createTrafficSimulation(map,zones=[],{count=40,random=Math.rando
         if(mutual&&v.id<o.id&&g>1.2&&o.route!==v.route)continue;
         gap=Math.min(gap,g);
       }
-      for(const p of obstacles)gap=Math.min(gap,corridorGap(v,p.x,p.z,p.r||0.4));
+      for(const p of obstacles)if(Math.abs((p.y??0)-v.pose.y)<2)gap=Math.min(gap,corridorGap(v,p.x,p.z,p.r||0.4));
       if(gap<Infinity)target=Math.min(target,Math.max(0,(gap-3.8)*0.7));
       v.waiting=target<0.3?(v.waiting||0)+dt:0;
       const accel=target>v.speed?2.1:10;

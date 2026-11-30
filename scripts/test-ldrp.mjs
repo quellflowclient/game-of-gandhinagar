@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import {LDRP} from '../src/world/sites/ldrp.js';
+import {CAMPUS_BLOCKS,photoPoint} from '../src/world/sites/ldrp-reference.js';
 import * as K from '../src/world/sites/kit.js';
 import {placePos,placeById} from '../src/data/places.js';
 const map=JSON.parse(fs.readFileSync(new URL('../public/data/gandhinagar-map.json',import.meta.url)));
@@ -10,8 +11,8 @@ palm.traverse(o=>{if(o.isMesh){assert.ok(o.matrixWorld.elements.every(Number.isF
 const origin=placePos(placeById('ldrp'));
 const f=K.frame(origin),solids=[];
 assert.equal(LDRP.gates.length,1,'Only one shared entry/exit');
-for(const id of [...LDRP.university,...LDRP.quarters]) {
-  const fp=K.osmFootprint(map,id,f);assert.ok(fp,`Missing mapped block ${id}`);solids.push({poly:fp.ring});
+for(const block of CAMPUS_BLOCKS.filter(b=>b.id!=='social-work')) {
+ const [x0,z0,x1,z1]=block.rect;solids.push({poly:[[x0,z0],[x1,z0],[x1,z1],[x0,z1]].map(p=>photoPoint(...p))});
 }
 const gate=LDRP.gates[0],walls=[];
 for(let i=0;i<LDRP.area.length;i++) {
@@ -33,4 +34,4 @@ for(const {poly} of solids) {
   }
 }
 for(const [a,b] of walls)assert.equal(zone.heights((a[0]+b[0])/2,(a[1]+b[1])/2).length,0,'Boundary must block shortcuts');
-console.log('LDRP passed: one pedestrian gate, all 11 mapped blocks closed, every perimeter section blocked.');
+console.log('LDRP passed: one pedestrian gate, current reference building envelopes closed, every perimeter section blocked.');

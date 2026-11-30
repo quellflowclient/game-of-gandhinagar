@@ -7,6 +7,8 @@ export const CLUB_PLAZA={minU:-27,maxU:27,minV:-29,maxV:33};
 export const CLUB_APPROACH=[[0,27],[25,27],[40,14]];
 export const ARENA={id:'gift-live',name:'GIFT Live',u:48,v:-2,width:104,depth:164,entry:{u:48,v:88}};
 export const CONCERT_ZONES=[{id:'premium',name:'Premium',front:-10,back:7,color:0xe9c779},{id:'middle',name:'Middle',front:13,back:30,color:0x6db9ad},{id:'general',name:'General',front:36,back:53,color:0x7b9aca}];
+export const CONCERT_ACCESS={gateV:80,gateWidth:10,concourseV:64,aisleOffset:39,aisleWidth:6};
+export const concertRoute=(tier,side=-1)=>{const z=CONCERT_ZONES.find(z=>z.id===tier);if(!z)return null;const u=ARENA.u+side*CONCERT_ACCESS.aisleOffset,v=(z.front+z.back)/2;return[[ARENA.u,94],[ARENA.u,CONCERT_ACCESS.concourseV],[u,CONCERT_ACCESS.concourseV],[u,v],[ARENA.u,v]];};
 export const EVENT_COLUMNS=24,EVENT_ROWS=8,EVENT_CAPACITY=EVENT_COLUMNS*EVENT_ROWS;
 export const entertainmentPoint=(u,v)=>({x:ENTERTAINMENT_ORIGIN.x+u,z:ENTERTAINMENT_ORIGIN.z+v});
 export const entertainmentLocal=(x,z)=>({u:x-ENTERTAINMENT_ORIGIN.x,v:z-ENTERTAINMENT_ORIGIN.z});

@@ -10,7 +10,7 @@ import {CHAPTER} from '../data/live-content.js';
 export function applyGameContent(){
  configureRoadWidth(CONTENT.gameplay.carriagewayWidth);
  const roadDelta=CONTENT.gameplay.carriagewayWidth-12;
- MARKET_SHOPS.splice(0,MARKET_SHOPS.length,...CONTENT.stalls.map(s=>({...structuredClone(s),v:s.v+roadDelta})));
+ MARKET_SHOPS.splice(0,MARKET_SHOPS.length,...CONTENT.stalls.map(s=>({...structuredClone(s),v:s.v+Math.sign(s.v)*roadDelta})));
  for(const s of CONTENT.stalls)STALL_HOURS[s.id]={...s.hours};
  mutate(MARKET,CONTENT.gameplay.marketFrame);mutate(LDRP_PLAY_AREA,CONTENT.gameplay.playArea);
  mutate(DEGREES,CONTENT.campus.degrees);mutate(BRANCHES,CONTENT.campus.branches);

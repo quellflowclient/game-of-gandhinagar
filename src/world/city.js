@@ -5,6 +5,7 @@ import {createSidewalks} from './sidewalks.js';
 import {offsetPath} from './road-path.js';
 import {roadClearance} from './metro-road-clearance.js';
 import {withDeadline} from '../systems/network.js';
+import {roadElevation,underpassCuts} from './swarnim-layout.js';
 
 // Realistic OpenStreetMap city, split into 500 m chunks so off-screen parts are culled
 // (for both the main view and shadows). Buildings get real facade textures chosen by
@@ -80,8 +81,9 @@ function ribbonGeo(pts, width, y, tileLen, offset = 0) {
     if (len < 0.01) continue;
     const nx = -dz / len, nz = dx / len;
     const ox = nx * offset, oz = nz * offset;
-    const a = [left[i][0],y,left[i][1]], b = [right[i][0],y,right[i][1]];
-    const c = [left[i+1][0],y,left[i+1][1]], d = [right[i+1][0],y,right[i+1][1]];
+    const elevation=(p)=>typeof y==='function'?y(...p):y;
+    const a = [left[i][0],elevation(left[i]),left[i][1]], b = [right[i][0],elevation(right[i]),right[i][1]];
+    const c = [left[i+1][0],elevation(left[i+1]),left[i+1][1]], d = [right[i+1][0],elevation(right[i+1]),right[i+1][1]];
     const v0 = along / tileLen, v1 = (along + len) / tileLen;
     pos.push(...a, ...c, ...b, ...b, ...c, ...d);
     uv.push(0, v0, 0, v1, 1, v0, 1, v0, 0, v1, 1, v1);
@@ -214,10 +216,11 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
   const waterMat = new THREE.MeshStandardMaterial({ color: 0x2f5f6e, roughness: 0.06, metalness: 0.1, normalMap: waterN, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.4 });
 
   // ---------- ground ----------
-  const groundGeo = new THREE.PlaneGeometry(14000, 14000);
-  groundGeo.rotateX(-Math.PI / 2);
+  const groundShape=new THREE.Shape([[-7000,-7000],[7000,-7000],[7000,7000],[-7000,7000]].map(p=>new THREE.Vector2(...p)));
+  for(const ring of underpassCuts)groundShape.holes.push(new THREE.Path(ring.map(([x,z])=>new THREE.Vector2(x,-z))));
+  const groundGeo = new THREE.ShapeGeometry(groundShape);groundGeo.rotateX(-Math.PI/2);
   const uvs = groundGeo.attributes.uv;
-  for (let i = 0; i < uvs.count; i++) uvs.setXY(i, uvs.getX(i) * 14000 / 40, uvs.getY(i) * 14000 / 40);
+  for (let i = 0; i < uvs.count; i++) uvs.setXY(i, groundGeo.attributes.position.getX(i)/40, groundGeo.attributes.position.getZ(i)/40);
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.position.y = -0.05;
   ground.receiveShadow = true;
@@ -229,7 +232,7 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
 
   for (const p of map.parks) {
     if (p.pts.length < 4) continue;
-    if(clearings.some(c=>c.replacesPark&&p.pts.every(([x,z])=>c.replacesPark(x,z))))continue;
+    if(clearings.some(c=>c.replacesParkPolygon?.(p)||c.replacesPark&&p.pts.every(([x,z])=>c.replacesPark(x,z))))continue;
     const g = polygonGeo(p.pts.slice(0, -1), 0.06, 30);
     if (g) C(key(p.pts[0][0], p.pts[0][1])).parks.push(g);
   }
@@ -268,9 +271,9 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
   const lightSpots = new Map();
   const roadClearanceForLights=roadClearance(map);
   for (const r of sorted) {
-    const [defaultWidth, baseClass] = ROAD[r.kind] || [6, 0],cls=r.onewayLanes===2?2:baseClass;
+    const [defaultWidth, baseClass] = ROAD[r.kind] || [6, 0],cls=r.laneCount===4?4:r.onewayLanes===2?2:baseClass;
     const width=r.width||defaultWidth;
-    const y = 0.2 + width * 0.004;
+    const y = r.underpass?(x,z)=>roadElevation(r,x,z):(r.surfaceHeight??(.2+width*.004));
     // Split long roads by chunk so culling works.
     let seg = [r.pts[0]], k0 = key(r.pts[0][0], r.pts[0][1]);
     const flush = () => {
@@ -291,7 +294,7 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
     }
     flush();
     // Street lights along major roads every ~35 m.
-    if (MAJOR.has(r.kind) && !lowEnd && r.id!==386749312) {
+    if (MAJOR.has(r.kind) && !lowEnd && r.id!==386749312 && !r.underpass) {
       let acc = 0;
       for (let i = 0; i < r.pts.length - 1; i++) {
         const [x1, z1] = r.pts[i], [x2, z2] = r.pts[i + 1];

@@ -438,6 +438,7 @@ export function buildLandmarks(scene, map) {
       site.zone.placeId=p.id;
       if(site.setNight)detailedLandmarks.push(site);
       site.group?.traverse(o=>{if(o.isMesh&&o.userData.cameraSolid)cameraObstacles.push(o);});
+      site.market?.root.traverse(o=>{if(o.isMesh&&o.userData.cameraSolid)cameraObstacles.push(o);});
       navigationZones.push(site.zone); clearings.push(site.zone.clearing);
       for(const zone of site.extraZones||[]){navigationZones.push(zone);clearings.push(zone.clearing);}
       if(site.market){markets.push(site.market);stalls.push(...site.market.shops);}

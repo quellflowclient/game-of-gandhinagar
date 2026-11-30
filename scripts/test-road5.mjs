@@ -8,10 +8,12 @@ import {placePos,placeById} from '../src/data/places.js';
 import {createNavigation} from '../src/world/navigation.js';
 import {CAMERA_MODES} from '../src/world/camera-modes.js';
 const map=JSON.parse(fs.readFileSync(new URL('../public/data/gandhinagar-map.json',import.meta.url)));
-const roadPoints=JSON.stringify(map.roads.map(r=>r.pts));alignMetroRoads(map);assert.equal(JSON.stringify(map.roads.map(r=>r.pts)),roadPoints,'Do not bend straight roads to fit metro supports');
+const existingIds=new Set(map.roads.map(r=>r.id)),unchanged=map.roads.filter(r=>!ROAD5_WAYS.includes(r.id)),roadPoints=JSON.stringify(unchanged.map(r=>r.pts));alignMetroRoads(map);assert.equal(JSON.stringify(map.roads.filter(r=>existingIds.has(r.id)&&!ROAD5_WAYS.includes(r.id)).map(r=>r.pts)),roadPoints,'Only Road 5 carriageways move outward');
+const aligned=JSON.stringify(map.roads);alignMetroRoads(map);assert.equal(JSON.stringify(map.roads),aligned,'Road alignment and crossover are idempotent');
 applyRoad5Profile(map);for(const id of ROAD5_WAYS){const r=map.roads.find(r=>r.id===id);assert.equal(r.width,CARRIAGEWAY_WIDTH);assert.deepEqual(r.sidewalkSides,[-1]);}
 const ring=map.roads.find(r=>r.id===386749312),centre=marketPoint(placePos(placeById('ldrp')),0,0);for(const [k,key] of [[0,'x'],[1,'z']])assert.ok(Math.abs(centre[key]-(Math.min(...ring.pts.map(p=>p[k]))+Math.max(...ring.pts.map(p=>p[k])))/2)<.05,'Authored circle must be centred on the actual OSM ring');
-for(const shop of MARKET_SHOPS)assert.ok(Math.abs(shop.v)<17,'Shops meet the outer footpath, not a lawn strip');
+for(const shop of MARKET_SHOPS.filter(s=>s.id!=='ajit'))assert.ok(Math.abs(shop.v)>20&&Math.abs(shop.v)<24,'Road 5 shops meet the widened outer footpath');
+assert.equal(MARKET_SHOPS.find(s=>s.id==='ajit').u,55,'Ajit moves beside his old public plot');
 assert.ok(MARKET_GROUND>0.3);
 const lines=metroCenterlines([{id:1,elevated:true,pts:[[0,0],[100,0]]},{id:2,elevated:true,pts:[[100,3],[0,3]]}]);assert.equal(lines.length,1);assert.ok(lines[0].pts.every(p=>p[1]===1.5));
 assert.equal(singleRowPiers([[0,0,0],[26,0,0],[0,3,Math.PI],[26,3,Math.PI]]).length,2);

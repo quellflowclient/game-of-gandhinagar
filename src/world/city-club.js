@@ -4,11 +4,13 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as K from './sites/kit.js';
 import * as T from './textures.js';
 import {CLUB,CLUB_PLAZA,CLUB_APPROACH,clubLocal} from './entertainment-layout.js';
+import {createAvatar} from './avatar.js';
 
 export const CLUB_DANCE={u:0,v:-5,width:10.5,depth:12};
+export const CLUB_PARTY={left:-8,right:8,back:-20.7,front:3.2,doorWidth:5.2,stage:{width:14,front:-15.7,back:-20.3,height:.78}};
 
 export function buildCityClub(scene){
- const group=new THREE.Group();group.name='City Club · juice lounge';group.position.set(CLUB.origin.x,0,CLUB.origin.z);scene.add(group);
+ const group=new THREE.Group();group.name='City Club · lounge and party room';group.position.set(CLUB.origin.x,0,CLUB.origin.z);scene.add(group);
  const batches=new Map(),solids=[],cameraObstacles=[],tables=[],chairs=[];
  const materialCache=new Map();
  const material=(color,options={})=>{const key=color+'|'+JSON.stringify(options,(k,v)=>v?.isTexture?v.uuid:v);if(!materialCache.has(key))materialCache.set(key,new THREE.MeshStandardMaterial({color,roughness:.75,...options}));return materialCache.get(key);};
@@ -49,12 +51,25 @@ export function buildCityClub(scene){
  function plant(u,v,scale=1){cyl(.39*scale,.31*scale,.65*scale,ceramic,u,.18,v,18);cyl(.035,.05,1.4*scale,timber,u,.78*scale,v,7);for(let i=0;i<7;i++){const a=i*2.4;const geo=new THREE.SphereGeometry(.36*scale,8,5);geo.scale(1.8,.22,.65);geo.rotateZ((i%2?.6:-.6));emit(geo,leaf,u+Math.cos(a)*.38*scale,1.15*scale+i*.14*scale,v+Math.sin(a)*.38*scale,a);}solids.push({circle:[u,v,.48*scale]});}
  for(const u of [-11,11])plant(u,26,1.5);for(const v of [-24,15])for(const u of [-23,23])plant(u,v,1.65);
  for(const u of [-23,23]){box(1.5,.45,5,timber,u,.18,2,{round:true,solid:true});box(.17,.65,5,leather,u+(u<0?-.65:.65),.55,2,{round:true});}
+ // A separate enclosed party room opens into the lounge through one wide door.
+ const room=CLUB_PARTY,roomDepth=room.front-room.back;
+ for(const u of [room.left,room.right])box(.24,5.1,roomDepth,dark,u,.18,(room.front+room.back)/2,{solid:true});
+ const wing=(room.right-room.left-room.doorWidth)/2;
+ for(const side of [-1,1])box(wing,5.1,.24,dark,side*(room.doorWidth/2+wing/2),.18,room.front,{solid:true});
+ box(room.doorWidth,1.6,.24,dark,0,3.68,room.front);
+ sign(['PARTY ROOM · LIVE DJ'],4.8,.55,0,3.18,room.front+.15,0,{bg:'#1b1b32',fg:'#d3b9ff',font:'600 52px sans-serif'});
+ for(const u of [-room.doorWidth/2,room.doorWidth/2])box(.06,3.5,.08,violet,u,.18,room.front+.13);
+ const guards=[{u:-3.85,v:23.3},{u:3.85,v:23.3}];
+ for(const guard of guards)obstacle(guard.u,guard.v,.75,.75,1.9);
  // Central dance floor is flush timber, with restrained edge lighting.
  const d=CLUB_DANCE;box(d.width,.012,d.depth,timber,d.u,.18,d.v);for(const u of [-d.width/2,d.width/2])box(.035,.016,d.depth,accent,u,.193,d.v);for(const v of [d.v-d.depth/2,d.v+d.depth/2])box(d.width,.016,.035,violet,0,.193,v);
  // DJ console and paired full-range speakers, all outside the walking aisles.
- box(8,.35,2.8,dark,0,.18,-18,{solid:true});box(4.2,.9,1.15,timber,0,.53,-18);box(4.35,.08,1.3,stone,0,1.43,-18);
- for(const u of [-1.2,1.2]){cyl(.36,.36,.04,rubber,u,1.51,-18,28);cyl(.2,.2,.015,steel,u,1.55,-18,20);}box(.75,.045,.85,dark,0,1.51,-18);for(let i=0;i<6;i++)cyl(.024,.024,.035,bronze,-.25+i*.1,1.555,-18,8);
- for(const u of [-5.8,5.8]){box(1.3,2.5,1.05,dark,u,.18,-18.4,{solid:true});for(const y of [.8,1.8]){const geo=new THREE.CylinderGeometry(.42,.42,.04,24);geo.rotateX(Math.PI/2);emit(geo,rubber,u,y,-17.85);}box(1.1,.025,.05,accent,u,2.25,-17.86);}
+ const stage=room.stage;box(stage.width,.6,stage.front-stage.back,stone,0,.18,(stage.front+stage.back)/2);
+ for(let i=0;i<3;i++)box(4,.2*(i+1),.5,stone,0,.18,stage.front+1.25-i*.5);
+ box(stage.width,.025,.06,violet,0,stage.height+.008,stage.front+.01);
+ box(4.2,.9,1.15,timber,0,stage.height,-18,{solid:true});box(4.35,.08,1.3,stone,0,stage.height+.9,-18);
+ for(const u of [-1.2,1.2]){cyl(.36,.36,.04,rubber,u,stage.height+.98,-18,28);cyl(.2,.2,.015,steel,u,stage.height+1.02,-18,20);}box(.75,.045,.85,dark,0,stage.height+.98,-18);for(let i=0;i<6;i++)cyl(.024,.024,.035,bronze,-.25+i*.1,stage.height+1.025,-18,8);
+ for(const u of [-5.8,5.8]){box(1.3,2.5,1.05,dark,u,stage.height,-18.4,{solid:true});for(const y of [.8,1.8]){const geo=new THREE.CylinderGeometry(.42,.42,.04,24);geo.rotateX(Math.PI/2);emit(geo,rubber,u,y+.6,-17.85);}box(1.1,.025,.05,accent,u,2.85,-17.86);}
  for(let u=-8;u<=8;u+=.4)box(.08,3.6,.14,timber,u,1.0,back+.23);
  sign(['CITY CLUB','GIFT CITY'],6.8,1.65,0,3.4,back+.37,0,{bg:'#343d38',fg:'#c7b88f'});
  function juice(u,v,y,color=0xe3a348){const drink=material(color,{roughness:.4});cyl(.085,.065,.19,glass,u,y,v,16);cyl(.073,.057,.135,drink,u,y+.01,v,16);cyl(.006,.006,.23,ceramic,u+.03,y+.09,v,6);}
@@ -81,13 +96,27 @@ export function buildCityClub(scene){
  for(const [u,v]of [[-17,-18],[8.5,-17],[8.8,17.8]])plant(u,v,.85);
  const light=new THREE.PointLight(0xffca91,72,34,2);light.position.set(-4,3.9,4);group.add(light);
  const danceLight=new THREE.PointLight(0x9d9fda,38,19,2);danceLight.position.set(1.5,4.1,-6);group.add(danceLight);
+ const partyMaterials=[0x9959ff,0x41dbdb,0xf26eb4,0x588bff].map(color=>new THREE.MeshBasicMaterial({color,transparent:true,opacity:.7,depthWrite:false}));
+ for(let x=0;x<4;x++)for(let z=0;z<4;z++){const geo=new THREE.PlaneGeometry(1.75,2);geo.rotateX(-Math.PI/2);emit(geo,partyMaterials[(x+z)%4],-3+x*2,.214,-8.4+z*2.3);}
+ const beams=[];
+ for(let i=0;i<3;i++){
+  const u=(i-1)*4,source=new THREE.Vector3(u,4.65,-11),m=new THREE.MeshBasicMaterial({color:[0xa479ff,0x49cdd6,0xef75bb][i],transparent:true,opacity:.085,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}),beam=new THREE.Mesh(new THREE.ConeGeometry(1,1,14,1,true),m);
+  beam.name='Moving party light beam';beam.userData.keep=true;group.add(beam);beams.push({mesh:beam,source});box(.5,.18,.45,dark,u,4.65,-11);cyl(.13,.13,.04,partyMaterials[i],u,4.6,-11,12);
+ }
  const bounds=CLUB_PLAZA,f=K.frame(CLUB.origin),pathContains=(u,v)=>CLUB_APPROACH.some((b,i)=>i&&K.segDist(u,v,CLUB_APPROACH[i-1],b)<1.8),insidePlot=(u,v)=>u>bounds.minU&&u<bounds.maxU&&v>bounds.minV&&v<bounds.maxV;
- const zone=K.createSiteZone({id:'gift-city-club',f,area:plaza,solids,vehicleFree:[plaza],groundY:(u,v)=>Math.abs(u-d.u)<d.width/2&&Math.abs(v-d.v)<d.depth/2?.192:.18});
+ const floorHeight=(u,v)=>{if(Math.abs(u)<stage.width/2&&v>=stage.back&&v<=stage.front)return stage.height;if(Math.abs(u)<2&&v>stage.front&&v<stage.front+1.5)return .18+.2*Math.ceil((stage.front+1.5-v)/.5);return Math.abs(u-d.u)<d.width/2&&Math.abs(v-d.v)<d.depth/2?.192:.185;};
+ const zone=K.createSiteZone({id:'gift-city-club',f,area:plaza,solids,vehicleFree:[plaza],groundY:floorHeight});
  const baseContains=zone.contains;zone.contains=(x,z)=>{const p=f.toLocal(x,z);return baseContains(x,z)||pathContains(p.u,p.v);};
  const baseVehicle=zone.forbidsVehicles;zone.forbidsVehicles=(x,z,r)=>{const p=f.toLocal(x,z);return baseVehicle(x,z,r)||pathContains(p.u,p.v);};
  zone.clearing={contains:(x,z)=>{const p=f.toLocal(x,z);return insidePlot(p.u,p.v)||pathContains(p.u,p.v);},replacesBuilding:()=>false};
  for(const [m,geometries]of batches){for(const indexed of [true,false]){const parts=geometries.filter(g=>!!g.index===indexed);if(!parts.length)continue;const geo=mergeGeometries(parts,false),mesh=new THREE.Mesh(geo,m);mesh.name='Club architecture and furnishings';mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);}geometries.forEach(g=>g.dispose());}
- return{group,zone,cameraObstacles,tables,chairs,solids,dance:d,
-  update(t,position,bpm=120){const p=clubLocal(position.x,position.z),distance=Math.hypot(p.u,p.v);group.visible=distance<600;light.visible=danceLight.visible=distance<55;if(distance>65)return;const beat=.5+.5*Math.sin(t*Math.max(60,Math.min(200,bpm))*Math.PI/30);danceLight.intensity=31+beat*9;}
+ let lastTime=0;
+ return{group,zone,cameraObstacles,tables,chairs,solids,dance:d,party:room,guards,partyMaterials,beams,
+  initPeople(){for(const guard of guards){if(guard.avatar)continue;const avatar=createAvatar('suit',0xa86b47);avatar.setBuild(1.25);avatar.setClothes(0x161c29,0x202530);avatar.root.position.set(guard.u,.185,guard.v);avatar.root.name='City Club entrance bodyguard';group.add(avatar.root);avatar.update(0,0);guard.avatar=avatar;}},
+  update(t,position,bpm=120){const p=clubLocal(position.x,position.z),distance=Math.hypot(p.u,p.v),dt=Math.min(.05,Math.max(0,t-lastTime));lastTime=t;group.visible=distance<600;light.visible=danceLight.visible=distance<55;if(distance>65)return;const beat=.5+.5*Math.sin(t*Math.max(60,Math.min(200,bpm))*Math.PI/30);danceLight.color.setHSL((t*.065)%1,.8,.58);danceLight.intensity=45+beat*30;
+   for(const [i,m]of partyMaterials.entries())m.opacity=.35+.45*(.5+.5*Math.sin(t*2.8+i*1.6));
+   for(const [i,b]of beams.entries()){const target=new THREE.Vector3(Math.sin(t*.65+i*2)*4,.25,-5+Math.cos(t*.5+i)*3),direction=b.source.clone().sub(target);b.mesh.position.copy(b.source).add(target).multiplyScalar(.5);b.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.clone().normalize());b.mesh.scale.set(1.7,direction.length(),1.7);}
+   for(const guard of guards){if(!guard.avatar)continue;const near=Math.hypot(p.u-guard.u,p.v-guard.v)<9;guard.avatar.root.rotation.y=near?Math.atan2(p.u-guard.u,p.v-guard.v):0;guard.avatar.update(dt,0);}
+  }
  };
 }

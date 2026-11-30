@@ -9,7 +9,7 @@ import * as K from '../src/world/sites/kit.js';
 
 // User-specified sketch ordering, opposite sides and Patel's tempo.
 assert.equal(MARKET_SHOPS.length,8);
-assert.deepEqual(MARKET_SHOPS.filter(s=>s.u<0).sort((a,b)=>a.u-b.u).map(s=>s.id),['babu','chintu','lalbhai','natu']);
+assert.deepEqual(MARKET_SHOPS.filter(s=>s.u<0&&s.id!=='ajit').sort((a,b)=>a.u-b.u).map(s=>s.id),['babu','chintu','lalbhai','natu']);
 assert.ok(MARKET_SHOPS.find(s=>s.id==='ajit').v<0&&MARKET_SHOPS.find(s=>s.id==='patel').v<0);
 assert.equal(MARKET_SHOPS.find(s=>s.id==='patel').kind,'tempo');
 for(const s of MARKET_SHOPS){const w=marketPoint({x:-607,z:-4897},s.u,s.v),p=toMarket({x:-607,z:-4897},w.x,w.z);assert.ok(Math.hypot(p.u-s.u,p.v-s.v)<1e-8);}
@@ -46,10 +46,10 @@ for(let u=-100;u<100;u+=2)for(let v=-85;v<90;v+=2)if(K.pointInPolygon(u,v,LDRP.a
 }
 assert.ok(lawns+paving>1000); // open campus ground is rideable since the 2026-11-25 campus pass
 const nav=createNavigation([],{roads:[{kind:'residential',pts:[[-50,0],[50,0]]}]});
-assert.notEqual(nav.surface(0,0,0,0.52),undefined);assert.equal(nav.surface(0,15,0,0.52),undefined);assert.notEqual(nav.surface(0,15,0,0.38),undefined);
+assert.notEqual(nav.surface(0,0,.236,0.52),undefined);assert.equal(nav.surface(0,15,0,0.52),undefined);assert.notEqual(nav.surface(0,15,0,0.38),undefined);
 assert.ok(Math.abs(nav.surface(0,0,0,0.38)-(0.2+7*0.004+0.008))<1e-8,'Feet must sit on the rendered road ribbon');
 const publicRoad=createNavigation([],{roads:[{kind:'secondary',pts:[[-50,0],[50,0]]}]});
 assert.ok(Math.abs(publicRoad.surface(0,7.4,0)-(0.3+13*0.004+0.008))<1e-8,'Feet must rise onto the public footpath');
 assert.ok(paths.height(...LDRP.hub)>=0.138,'Campus hub has a raised rendered surface');
-const cyclist={x:0,y:0,z:0};nav.move(cyclist,0,20,0.52);assert.ok(cyclist.z<4.3,'Cyclist must stop before lawn');
+const cyclist={x:0,y:.236,z:0};nav.move(cyclist,0,20,0.52);assert.ok(cyclist.z<4.3,'Cyclist must stop before lawn');
 console.log(`Street life passed: 8 PDF locations, name-call service, food before one final payment, permission/denial, exclusive seats and ${lawns} lawn/${paving} paved cycling probes.`);

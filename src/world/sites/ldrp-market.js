@@ -114,11 +114,11 @@ export function buildLdrpMarket(scene,origin) {
     if(s.id==='babu'){solids.push({circle:[...at(-4.9,1.4),0.6]});parkedReferenceVan(g,5.0,-2.4,Math.PI/2);solids.push({rect:[...at(5,-2.4),4.4,1.9,shopYaw(s)]});}
     if(s.id==='chintu'){parkedReferenceVan(g,4.8,-2.7,Math.PI/2);solids.push({rect:[...at(4.8,-2.7),4.4,1.9,shopYaw(s)]});}
     if(style.packets)packets(g,style.packets);
-    for(let i=0;i<2;i++){const x=-5.2+i*1.05,z=2.8+i*0.55;K.scooter(g,x,z,0.35+i*0.15,i?0x6e7472:0x293e41);solids.push({rect:[...at(x,z),0.85,1.8,shopYaw(s)+0.4]});}
+    for(let i=0;i<2;i++){const x=(s.id==='masi'?4.5:-5.2)+i*1.05,z=2.8+i*0.55;K.scooter(g,x,z,0.35+i*0.15,i?0x6e7472:0x293e41);solids.push({rect:[...at(x,z),0.85,1.8,shopYaw(s)+0.4]});}
     if(s.id==='lalbhai'||s.id==='masi'){
-      const auto=new THREE.Group(),x=s.id==='masi'?-4.8:4.9;auto.position.set(x,0.01,-2.3);auto.rotation.y=0.15;g.add(auto);
-      const model=createVehicleModel('auto');for(const part of model.parts){const material=part.paint?part.material.clone():part.material;if(part.paint)material.color.setHex(0x39745a);const mesh=new THREE.Mesh(part.geometry,material);auto.add(mesh);}
-      solids.push({rect:[...at(x,-2.3),1.8,2.9,shopYaw(s)+0.15]});
+      const auto=new THREE.Group(),x=s.id==='masi'?-4.8:4.9;auto.name='Empty roadside parked rickshaw';auto.position.set(x,0.01,2.4);auto.rotation.y=Math.PI/2;g.add(auto);
+      const model=createVehicleModel('auto',{occupied:false});for(const part of model.parts){const material=part.paint?part.material.clone():part.material;if(part.paint)material.color.setHex(0x39745a);const mesh=new THREE.Mesh(part.geometry,material);auto.add(mesh);}
+      solids.push({rect:[...at(x,2.4),1.8,2.9,shopYaw(s)+Math.PI/2]});
     }
     K.textPlane(g,s.items.map(([n,p])=>`${n}  ${p}`),{bg:'#252d29',fg:'#e9ddbc',font:'500 55px sans-serif',h:340},1.25,1.15,3.0,1.55,0.66,0);
     K.cyl(g,0.05,0.05,0.5,dark,0,2,1.4,8);K.sphere(g,0.085,K.mat(0xffdf9f,{emissive:0xb48b40,emissiveIntensity:0.35}),0,1.98,1.4,10);
@@ -172,7 +172,7 @@ export function buildLdrpMarket(scene,origin) {
       // Neutral display stock; these adult ambient actions are not an order menu.
       for(let i=0;i<5;i++)K.box(g,0.1,0.18,0.045,0xd6cdb9,2.3+i*0.12,1.2,-0.9);
     } else if(s.id==='natu'){actor(s,'Natu','sell',0,-0.55,{server:true});chair(g,0,-0.55);}
-    else if(s.id==='masi'){actor(s,'Masi','tea',-1.1,-0.65,{female:true,older:true,server:true,prop:'kettle'});actor(s,'Kaka','tea',1.25,-0.65,{older:true});}
+    else if(s.id==='masi'){actor(s,'Masi','tea',-1.1,-1.05,{female:true,older:true,server:true,prop:'kettle'});actor(s,'Kaka','stand',3.9,-1.9,{older:true,roam:true});}
     else if(s.id==='sarpanch')actor(s,'Sarpanch','tea',-1.1,-0.65,{server:true,prop:'kettle'});
     else if(s.id==='patel')actor(s,'Patel','tea',0.3,0.8,{server:true,prop:'kettle'});
     else {actor(s,'Ajit','tea',-1.1,-0.65,{server:true,prop:'kettle'});actor(s,'Bapu','stern',2.1,-0.55,{older:true,occasional:true});chair(g,2.1,-0.55);}
@@ -268,6 +268,7 @@ export function buildLdrpMarket(scene,origin) {
         if(!a.avatar)continue;a.avatar.root.visible=active;if(!active)continue;
         a.avatar.setShadow(shopDistance<24);a.tag.visible=shopDistance<18;
         let target=new THREE.Vector2(...a.home),role=a.role;
+        if(a.options.roam){const stops=[[3.9,-1.9],[4.7,-4.6],[4.5,1.1]],stop=stops[Math.floor(t/13)%stops.length];target.set(...stop);}
         const meal=service?.meal,isServer=a.options.server&&meal?.shop.id===s.id;
         const ambient=(t+shops.indexOf(s)*7)%74;
         if(isServer&&['approaching','taking-order','delivering','eating','bill-due'].includes(meal.phase)) {
@@ -300,7 +301,7 @@ export function buildLdrpMarket(scene,origin) {
         const speed=canFinish&&distance>0.08?Math.min(1.25,distance/Math.max(dt,0.001)):0;
         if(speed){a.position.addScaledVector(delta.normalize(),speed*dt);a.yaw=Math.atan2(delta.x,delta.y);}
         else if(isServer&&meal){const p=s.group3d.worldToLocal(new THREE.Vector3(meal.customer.x,0,meal.customer.z));a.yaw=Math.atan2(p.x-a.position.x,p.z-a.position.y);}
-        else a.yaw=a.options.customer&&role!=='stand'?(seatState?.get(a.options.seatId)?.yaw||0)-MARKET.yaw-shopYaw(s):0;
+        else a.yaw=a.options.customer&&role!=='stand'?(seatState?.get(a.options.seatId)?.yaw??seats.find(q=>q.id===a.options.seatId)?.yaw??0)-MARKET.yaw-shopYaw(s):0;
         a.avatar.root.position.set(a.position.x,0,a.position.y);a.avatar.root.rotation.y=a.yaw;
         a.avatar.setActivity(speed?null:role==='stand'?null:role);a.avatar.update(dt,speed);
         a.tag.position.y=['eat','sell','cash'].includes(role)&&!speed?1.45:1.98;

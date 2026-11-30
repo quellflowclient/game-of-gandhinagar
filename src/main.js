@@ -45,6 +45,7 @@ import {createVoice} from './systems/voice.js';
 import {createVoiceRoom} from './systems/voice-room.js';
 import {createCrashScene} from './world/crash-scene.js';
 import {createCampusLife} from './systems/campus.js';
+import {createGardenLife} from './ui/garden.js';
 import {createCampusWeather} from './world/campus-weather.js';
 import {CONTENT,loadGameContent,installTextOverrides} from './systems/game-content.js';
 import {applyGameContent} from './systems/apply-game-content.js';
@@ -87,6 +88,7 @@ world.navigation.zones.unshift(entertainmentWorld.zone);world.clearings.push(ent
 const updateLandmarks=world.update;world.update=(t,p)=>{updateLandmarks(t,p);entertainmentWorld.update(t,p);};
 await new Promise(resolve=>setTimeout(resolve,0));
 const metro = buildMetro(scene, mapData, { lowEnd });
+for(const campus of world.campuses)campus.decorateMetroPiers?.(metro.piers||[]);
 const metroOffRoad=roadClearance(mapData),inRoadMedian=roadMedian(mapData);
 const metroGarden=buildMetroGarden(scene,metro.piers||[],placePos(placeById('ldrp')),(x,z,r)=>metroOffRoad(x,z,r)&&inRoadMedian(x,z));
 world.navigation.zones.push(metroGarden.zone);world.clearings.push(metroGarden.zone.clearing);
@@ -102,6 +104,7 @@ world.navigation.zones.push({id:'metro-supports',contains:()=>false,heights:()=>
 world.cameraObstacles.push(...metro.cameraObstacles);
 waitingHumans=true;setLoading('Bringing people to the streets…',70+humanProgress*28);
 await humanAssets;
+entertainmentWorld.clubInterior.initPeople();
 const anisotropy=Math.min(lowEnd?2:4,renderer.capabilities.getMaxAnisotropy());
 scene.traverse(o=>{for(const m of [].concat(o.material||[]))for(const key of ['map','normalMap','roughnessMap'])if(m[key]?.isTexture){m[key].anisotropy=anisotropy;m[key].needsUpdate=true;}});
 
@@ -199,6 +202,7 @@ const player = createPlayer({ scene, camera, dom: renderer.domElement, joystickE
 app.player = player;
 app.street=world.markets?.[0]?createStreetLife(app,world.markets[0]):null;
 app.campus=world.campuses?.[0]?createCampusLife(app,world.campuses[0],{scene,renderer,lowEnd}):null;
+app.garden=createGardenLife(app);
 const campusWeather=world.campuses?.[0]?createCampusWeather(scene,world.campuses[0],{lowEnd}):null;
 const people = createPeople({ scene, camera, labelsEl, spawns: world.spawns, navigation: world.navigation,lowEnd,furniture:()=>app.street?.seats.all()||[], onTap: (p) => social.openCard(app, p) });
 app.voice=createVoice(app);
@@ -567,9 +571,9 @@ function collisionEntities(){
 // Everything drivers must brake for: the player, residents, students and other visitors.
 function trafficObstacles(){
   const list=[],c=entered?player.position:showcase;
-  if(entered){const p=player.position,spec=VEHICLES[player.vehicle];list.push({x:p.x,z:p.z,r:spec.length?spec.length/2:player.cycling?.9:.45});if(player.wreck)list.push({x:player.wreck.x,z:player.wreck.z,r:2.3});}
-  for(const p of people.all())if(Math.abs(p.x-c.x)<220&&Math.abs(p.z-c.z)<220)list.push({x:p.x,z:p.z,r:.45});
-  for(const a of app.campus?.actors||[])if(a.avatar.root.visible){const q=a.avatar.root.position;list.push({x:q.x,z:q.z,r:.45});}
+  if(entered){const p=player.position,spec=VEHICLES[player.vehicle];list.push({x:p.x,y:p.y,z:p.z,r:spec.length?spec.length/2:player.cycling?.9:.45});if(player.wreck)list.push({x:player.wreck.x,y:player.wreck.y,z:player.wreck.z,r:2.3});}
+  for(const p of people.all())if(Math.abs(p.x-c.x)<220&&Math.abs(p.z-c.z)<220)list.push({x:p.x,y:p.y,z:p.z,r:.45});
+  for(const a of app.campus?.actors||[])if(a.avatar.root.visible){const q=a.avatar.root.position;list.push({x:q.x,y:q.y,z:q.z,r:.45});}
   if(crashScene.obstacle)list.push(crashScene.obstacle);
   return list;
 }
@@ -615,6 +619,7 @@ function frame(stamp=performance.now()) {
   if(businessMinute!==lastBusinessMinute){lastBusinessMinute=businessMinute;for(const market of world.markets)market.setBusinessTime?.(clock.hour(),istWeekday());}
   app.street?.update(dt);
   app.campus?.update(dt);
+  app.garden.update();
   if (player.cycling) { cycAcc += player.speed * dt; if (cycAcc >= 25) { progress.track("cycle_m", { m: cycAcc }); cycAcc = 0; } }
   if(t-lastPeopleManage>=.5){lastPeopleManage=t;people.manage(player.position);}
   people.update(dt, player.position);

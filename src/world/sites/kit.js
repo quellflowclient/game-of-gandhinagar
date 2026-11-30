@@ -468,6 +468,9 @@ export function createSiteZone({ id, f, area, solids = [], walls = [], vehicleFr
   return {
     id,
     contains(x, z) { const { u, v } = f.toLocal(x, z); return pointInPolygon(u, v, area); },
+    // Test the physical shell on both sides of a site boundary. Selecting a
+    // surface only after the capsule centre enters the site misses thin walls.
+    blocksMovement(x,z,r=.38) { const {u,v}=f.toLocal(x,z); return nearPolygon(u,v,area,r+.3)&&blocked(u,v,r); },
     heights(x, z, radius = 0.38) { const { u, v } = f.toLocal(x, z); return blocked(u, v, radius) ? [] : [typeof groundY==='function'?groundY(u,v):groundY]; },
     forbidsVehicles(x, z, margin = 0) { const { u, v } = f.toLocal(x, z); return vehicleFree.some((p) => nearPolygon(u, v, p, margin)); },
     roadHeight() { return null; },

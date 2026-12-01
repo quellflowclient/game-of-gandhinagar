@@ -66,7 +66,7 @@ export function createLocationSharing({ backend, isSignedIn, toast }) {
       h("div", { class: "loc-card" },
         h("div", { class: "loc-icon", "aria-hidden": "true" }, "📍"),
         h("h2", { id: "loc-ask-title" }, "Share your location?"),
-        h("p", {}, "Your precise device location may be shared with gameofgandhinagar while you play. It is not shown to other players. Sharing is optional: keep playing without it, or turn it off later in your browser settings."),
+        h("p", {}, "Your precise device location may be shared with BRO while you play. It is not shown to other players. Sharing is optional: keep playing without it, or turn it off later in your browser settings."),
         h('a',{class:'loc-privacy',href:'/privacy.html#location',target:'_blank',rel:'noopener noreferrer'},'How location is used'),
         h("div", { class: "loc-actions" }, later, allow)));
     document.body.append(dialog);

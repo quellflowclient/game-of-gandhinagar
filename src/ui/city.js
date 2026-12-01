@@ -73,7 +73,7 @@ export async function openUtsav(app) {
     return d.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
   };
   const upcoming = [
-    { id: "ai-meetup", title: "AI virtual meetup · Gandhinagar", when: "Date to be announced · right here, in the virtual city", note: "An AI meetup inside People of Gandhinagar. Builders, students and the curious, all welcome." },
+    { id: "ai-meetup", title: "AI virtual meetup · Gandhinagar", when: "Date to be announced · right here, in the virtual city", note: "An AI meetup inside BRO — Beyond Reality Online. Builders, students and the curious, all welcome." },
     { id: "garba-night", title: "Garba night", when: "Date to be announced · venue to be announced", note: "A garba event listing. Ticket link will be added here." },
   ];
   const counts = await Promise.all(upcoming.map((u) => app.backend.interestCount(u.id)));

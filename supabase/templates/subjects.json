@@ -1,32 +1,32 @@
 [
   {
     "template": "Confirm sign up",
-    "subject": "Confirm your GOG email",
+    "subject": "Confirm your BRO email",
     "file": "confirm-signup.html"
   },
   {
     "template": "Magic link or OTP",
-    "subject": "Your GOG sign-in code",
+    "subject": "Your BRO sign-in code",
     "file": "magic-link.html"
   },
   {
     "template": "Invite user",
-    "subject": "You are invited to GOG",
+    "subject": "You are invited to BRO",
     "file": "invite-user.html"
   },
   {
     "template": "Change email address",
-    "subject": "Confirm your new GOG email",
+    "subject": "Confirm your new BRO email",
     "file": "change-email.html"
   },
   {
     "template": "Reset password",
-    "subject": "Reset your GOG password",
+    "subject": "Reset your BRO password",
     "file": "reset-password.html"
   },
   {
     "template": "Reauthentication",
-    "subject": "Your GOG verification code",
+    "subject": "Your BRO verification code",
     "file": "reauthentication.html"
   }
 ]

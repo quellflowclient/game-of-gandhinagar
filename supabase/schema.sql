@@ -1,4 +1,4 @@
--- People of Gandhinagar: database schema for Supabase (Postgres).
+-- BRO — Beyond Reality Online: database schema for Supabase (Postgres).
 -- Run this once in the Supabase SQL editor of a new project.
 -- Every table has row-level security on. Limits are enforced in security-definer functions.
 

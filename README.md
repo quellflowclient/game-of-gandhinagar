@@ -1,4 +1,4 @@
-# People of Gandhinagar
+# BRO — Beyond Reality Online
 
 A 3D Gandhinagar game focused on LDRP / KH-5 street life and Mahatma Mandir.
 Walk, cycle, drive on public roads, order food, move a small sitting table, and

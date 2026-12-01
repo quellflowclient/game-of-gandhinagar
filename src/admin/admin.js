@@ -1,3 +1,4 @@
+import {BRAND} from '../brand.js';
 import { createClient } from "@supabase/supabase-js";
 import { ENV } from "../config.js";
 import { h } from "../ui/dom.js";
@@ -5,7 +6,7 @@ import {emailOtpCode,EMAIL_OTP_LENGTH} from '../backend/email.js';
 import {createContentEditor} from './content-editor.js';
 import {createEventEditor} from './event-editor.js';
 
-// People of Gandhinagar · admin console.
+// BRO — Beyond Reality Online · admin console.
 // Read-only views over admin_* RPCs (supabase/admin.sql). Only accounts listed in
 // public.admins can read anything; everyone else gets "not an admin".
 // "Real time": live positions refresh every 3 s, everything else every 15 s.
@@ -59,7 +60,7 @@ async function start() {
 }
 function authCard(...children) {
   root.replaceChildren(h("main",{class:"auth"},h("section",{class:"auth-card"},
-    h("a",{class:"auth-back",href:"/"},"← Back to game"),h("div",{class:"mark"},"GOG"),h("small",{class:"eyebrow"},"CONTROL ROOM / ADMIN ACCESS"),...children)));
+    h("a",{class:"auth-back",href:"/"},"← Back to game"),h('img',{class:'bro-logo admin-auth-logo',src:BRAND.logo,alt:BRAND.name,width:BRAND.logoWidth,height:BRAND.logoHeight}),h("small",{class:"eyebrow"},"CONTROL ROOM / ADMIN ACCESS"),...children)));
 }
 function signIn() {
   const email=h("input",{id:"admin-email",name:"email",class:"in",type:"email",placeholder:"you@example.com",autocomplete:"email",inputmode:"email",required:true,"aria-label":"Admin email",spellcheck:"false",autocapitalize:"none"});
@@ -112,7 +113,7 @@ function app(email) {
   const content = h("div", { class: "main" });
   const liveChip = h("span", { class: "live" }, h("i", { class: "dot" }), h("span", {}, "Connecting…"));
   const side = h("aside", { class: "side" },
-    h("div", { class: "brand" }, h("div", { class: "mark" }, "🌿"), h("div", {}, "Gandhinagar", h("small", {}, "GOG / Control room"))),
+    h('div',{class:'brand bro-admin-brand'},h('img',{class:'bro-logo admin-logo',src:BRAND.logo,alt:BRAND.name,width:BRAND.logoWidth,height:BRAND.logoHeight}),h('small',{},'BRO / Control room')),
     ...views.map(([id, icon, label]) => (navs[id] = h("button", { class: "nav", onclick: () => { state.view = id; if (location.pathname !== ROUTES[id]) history.pushState({}, "", ROUTES[id] + location.search); render(); } }, h("span", {}, icon), label))),
     h("div", { class: "spacer" }),
     h("div", { class: "who" }, email, h("br"), h("button", { class: "btn", style: { marginTop: "8px" }, onclick: async () => { await sb.auth.signOut(); location.reload(); } }, "Sign out")));
@@ -140,7 +141,7 @@ function app(email) {
     for (const [id, el] of Object.entries(navs)) el.classList.toggle("on", id === state.view);
     stamp();
     const v = { overview, live, locations, users, connections, content:editContent,events:editEvents, settings }[state.view];
-    document.title=`${state.view[0].toUpperCase()+state.view.slice(1)} · GOG Admin`;
+    document.title=`${state.view[0].toUpperCase()+state.view.slice(1)} · BRO Admin`;
     for(const [id,el] of Object.entries(navs))el.setAttribute("aria-current",id===state.view?"page":"false");
     content.replaceChildren(...v());
   }

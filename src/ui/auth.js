@@ -20,7 +20,7 @@ function openAuth(app,{mode='signin',reason,email=''}={}){
   h('div',{class:'auth-modes',role:'group','aria-label':'Account access'},
    h('button',{type:'button','aria-pressed':String(signup),onclick:()=>switchMode('signup')},'Sign up'),
    h('button',{type:'button','aria-pressed':String(!signup),onclick:()=>switchMode('signin')},'Sign in')),
-  h('div',{class:'auth-hero'},h('span',{class:'auth-kicker'},signup?'YOUR PLACE IN THE CITY':'GOOD TO SEE YOU AGAIN'),h('h3',{},signup?'Join Gandhinagar':'Welcome back'),
+  h('div',{class:'auth-hero'},h('span',{class:'auth-kicker'},signup?'YOUR PLACE IN THE CITY':'GOOD TO SEE YOU AGAIN'),h('h3',{},signup?'Join BRO':'Welcome back'),
    h('p',{class:'muted'},signup?'Verify your email, then choose your name, character and colours.':reason?`Sign in to ${reason}.`:'Sign in to your account and continue with your saved character.')),
   h('label',{class:'auth-label'},'Email address',contact),
   ...(signup?[

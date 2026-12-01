@@ -1,4 +1,4 @@
--- People of Gandhinagar · admin panel backend.
+-- BRO — Beyond Reality Online · admin panel backend.
 -- Run once in Supabase → SQL editor (after schema.sql, multiplayer.sql, voice.sql).
 -- 1) Admins are listed in public.admins. Only they can call the admin_* functions.
 -- 2) Movement history is append-only (presence_log), sampled every 20 s per player.

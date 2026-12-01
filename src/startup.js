@@ -1,4 +1,5 @@
 import {browserProblem} from './browser-support.js';
+import {BRAND} from './brand.js';
 
 function showFailure(message){
  window.gogMusic?.setMaster(false);
@@ -7,10 +8,11 @@ function showFailure(message){
  if(!loading)return;
  loading.classList.remove('done');loading.setAttribute('role','alert');
  const box=document.createElement('div');box.className='ld';
- const title=document.createElement('h1');title.textContent='The city could not open';
+ const logo=document.createElement('img');logo.className='bro-logo loading-logo';logo.src=BRAND.logo;logo.alt=BRAND.name;logo.width=BRAND.logoWidth;logo.height=BRAND.logoHeight;
+ const title=document.createElement('h1');title.textContent='BRO could not open';
  const detail=document.createElement('p');detail.textContent=message;
  const retry=document.createElement('button');retry.type='button';retry.textContent='Retry loading';retry.className='startup-retry';retry.onclick=()=>location.reload();
- box.append(title,detail,retry);loading.replaceChildren(box);retry.focus();
+ box.append(logo,title,detail,retry);loading.replaceChildren(box);retry.focus();
 }
 
 const problem=browserProblem(window);

@@ -1,4 +1,5 @@
 import { h } from "./dom.js";
+import {BRAND} from '../brand.js';
 import {gameIcon} from './game-icons.js';
 import './city-actions.css';
 
@@ -72,7 +73,7 @@ export function createHud({ open, act }) {
   ];
   const moreBadges = {},menuButtons={};
   const more = h("div", { class: "more glass city-menu", hidden: true, id:"game-hub", role: "dialog", 'aria-modal':'true', "aria-label": "Game menu" },
-    h("div", { class: "more-head" },h('div',{},h('small',{class:'menu-kicker'},'GANDHINAGAR'),h("b", {}, "Your city"),h('p',{class:'menu-description'},'People, places & settings')), h("button", { type: "button", class: "x", "aria-label": "Close menu", onclick: () => toggleMore(false) }, "✕")),
+    h("div", { class: "more-head" },h('div',{},h('img',{class:'bro-logo menu-logo',src:BRAND.logo,alt:BRAND.name,width:BRAND.logoWidth,height:BRAND.logoHeight}),h("b", {}, "Your city"),h('p',{class:'menu-description'},'People, places & settings')), h("button", { type: "button", class: "x", "aria-label": "Close menu", onclick: () => toggleMore(false) }, "✕")),
     ...MENU.map(([section, items]) => h("section", { class: "more-sec" }, h("h4", {}, section),
       h("div", { class: "more-grid" }, items.map(([icon, label, name]) => {
         const badge = h("span", { class: "mini-badge", hidden: true });

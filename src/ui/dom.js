@@ -1,3 +1,5 @@
+import {BRAND} from '../brand.js';
+
 // Tiny DOM helpers: element builder, bottom-sheet panels, toasts.
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -36,7 +38,7 @@ export function onPanelClose(fn) { closeFns.push(fn); }
 
 // Shouted ALL-CAPS copy reads as noise; panels use calm sentence case.
 const SHOUT=/^[^a-z]*[A-Z]{3,}[^a-z]*$/;
-export function calmCase(text){if(typeof text!=='string'||!SHOUT.test(text))return text;const t=text.toLowerCase().replace(/(^|[.!?·]\s*)([a-z])/g,(m,a,b)=>a+b.toUpperCase());return t.replace(/\b(ai|ldrp|kh-5|id|gift|brts|otp|upi|itr|sos)\b/gi,w=>w.toUpperCase()).replace(/\b(gandhinagar|mahatma|mandir|gujarat|india|paaji|kh)\b/gi,w=>w[0].toUpperCase()+w.slice(1));}
+export function calmCase(text){if(typeof text!=='string'||!SHOUT.test(text))return text;const t=text.toLowerCase().replace(/(^|[.!?·]\s*)([a-z])/g,(m,a,b)=>a+b.toUpperCase());return t.replace(/\b(bro|ai|ldrp|kh-5|id|gift|brts|otp|upi|itr|sos)\b/gi,w=>w.toUpperCase()).replace(/\b(gandhinagar|mahatma|mandir|gujarat|india|paaji|kh)\b/gi,w=>w[0].toUpperCase()+w.slice(1));}
 function calmHeadings(root){root?.querySelectorAll?.('h2,h3,h4').forEach(el=>{if(el.children.length===0)el.textContent=calmCase(el.textContent);});}
 export function openPanel(title, body, { wide = false, onClose } = {}) {
   const previousFocus=document.activeElement;
@@ -46,7 +48,8 @@ export function openPanel(title, body, { wide = false, onClose } = {}) {
   const sheet = h("section", { class: "sheet" + (wide ? " wide" : ""), role: "dialog", "aria-modal":"true", tabindex:"-1", "aria-label": title },
     h("div", { class: "grip" }),
     h("header", { class: "sheet-head" },
-      h("div",{class:"panel-title"},h("span",{class:"panel-kicker"},"GOG / GAME HUB"),h("h2", {}, title)),
+      h("div",{class:"panel-title"},h("span",{class:"panel-kicker"},"BRO / GAME HUB"),h("h2", {}, title)),
+      h('img',{class:'bro-logo panel-logo',src:BRAND.logo,alt:BRAND.name,width:BRAND.logoWidth,height:BRAND.logoHeight}),
       h("button", { class: "esc", type: "button", onclick: closePanel, "aria-label": "Close (Esc)", title: "Close (Esc)" }, "✕")),
     h("div", { class: "sheet-body" }, body));
   const back = h("div", { class: "sheet-back", onclick: (e) => { if (e.target === back) closePanel(); } }, sheet);

@@ -3,14 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <title>People of Gandhinagar · Walk the city, meet Gandhinagaris</title>
-    <meta name="description" content="A living 3D Gandhinagar. Walk LDRP campus and Mahatma Mandir, ride, stop for chai and meet real people." />
+    <title>BRO — Beyond Reality Online</title>
+    <meta name="description" content="Explore BRO — Beyond Reality Online, a living 3D Gandhinagar. Walk LDRP campus and Mahatma Mandir, ride, stop for chai and meet real people." />
     <meta name="theme-color" content="#f7f6f2" />
+    <link rel="icon" type="image/png" href="/art/bro-logo.png" />
+    <link rel="apple-touch-icon" href="/art/bro-logo.png" />
+    <link rel="preload" href="/art/bro-logo.png" as="image" fetchpriority="high" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="People of Gandhinagar" />
-    <meta property="og:description" content="A living 3D Gandhinagar. Walk, ride, stop for chai and meet real people." />
+    <meta property="og:title" content="BRO — Beyond Reality Online" />
+    <meta property="og:description" content="Explore BRO — Beyond Reality Online, a living 3D Gandhinagar. Walk, ride, stop for chai and meet real people." />
     <meta property="og:locale" content="en_IN" />
+    <meta property="og:site_name" content="BRO" />
+    <meta property="og:image" content="/art/bro-logo.png" />
+    <meta property="og:image:alt" content="BRO — Beyond Reality Online" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="BRO — Beyond Reality Online" />
+    <meta name="twitter:image" content="/art/bro-logo.png" />
+    <meta name="twitter:image:alt" content="BRO — Beyond Reality Online" />
     <!-- Start the heavy downloads before any script runs. -->
     <link rel="preload" href="/data/gandhinagar-live.json?v=20261126-districts2" as="fetch" crossorigin="anonymous" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,6 +46,7 @@
       @media(prefers-reduced-motion:reduce){.metro-train{animation:none;left:50%;transform:translateX(-50%)}#loading .bar i{transition:none}}
     </style>
     <link rel="stylesheet" href="/src/title-screen.css" />
+    <link rel="stylesheet" href="/branding.css" />
     <script type="module" src="/src/ui/landscape.js"></script>
   </head>
   <body>
@@ -49,6 +59,7 @@
       #music-mute,#music-enable{position:fixed;z-index:125;right:max(16px,env(safe-area-inset-right));min-height:40px;padding:9px 13px;border:1px solid #b5f2cd66;border-radius:12px;background:#142e28ed;color:#e9fff1;font:600 12px system-ui;cursor:pointer}#music-mute{top:76px}#music-enable{bottom:100px}
     </style>
     <dialog id="music-choice" aria-labelledby="music-title" aria-describedby="music-description">
+      <img class="bro-logo music-logo" src="/art/bro-logo.png" alt="BRO — Beyond Reality Online" width="1774" height="887" />
       <h2 id="music-title">Would you like to play music?</h2>
       <p id="music-description">Enjoy the city with its soundtrack. You can mute it anytime.</p>
       <div class="music-actions"><button id="music-yes" type="button" autofocus>Yes, play music</button><button id="music-no" type="button">No, continue quietly</button></div>
@@ -60,13 +71,14 @@
     <div id="labels"></div>
     <div id="loading" role="status" aria-live="polite">
       <div class="ld">
-        <h1>Gandhinagar loading…</h1>
+        <img class="bro-logo loading-logo" src="/art/bro-logo.png" alt="BRO — Beyond Reality Online" width="1774" height="887" fetchpriority="high" />
+        <h1>BRO loading…</h1>
         <div class="metro-loader" aria-hidden="true"><div class="metro-track"></div><div class="metro-train"><span class="metro-car"><i></i><i></i><i></i></span><span class="metro-car"><i></i><i></i><i></i></span><span class="metro-car"><i></i><i></i><i></i></span></div></div>
         <div class="bar"><i></i></div>
         <div class="meta"><p>Waking up the city…</p><b>0%</b></div>
       </div>
     </div>
-    <noscript>People of Gandhinagar needs JavaScript and WebGL to run.</noscript>
+    <noscript>BRO — Beyond Reality Online needs JavaScript and WebGL to run.</noscript>
     <script type="module" src="/src/startup.js"></script>
   </body>
 </html>

@@ -1,9 +1,12 @@
 import defaults from '../data/game-defaults.json' with {type:'json'};
+import {BRAND} from '../brand.js';
 export const CONTENT=structuredClone(defaults);
 export const defaultContent=()=>structuredClone(defaults);
 // Saved admin configurations may still contain the previous default position.
 // Migrate that one placement while retaining intentional custom coordinates.
 export function migrateSceneContent(config){
+ // Published content can still carry the old default name after a rebrand.
+ if(config.labels&&/^(?:people of gandhinagar|game ?of ?gandhinagar|gog)$/i.test(config.labels.gameName?.trim()||''))config.labels.gameName=BRAND.name;
  const ajit=config.stalls?.find(s=>s.id==='ajit');
  if(ajit&&(ajit.u===28&&Math.abs(ajit.v+21)<.01||Math.abs(ajit.u)===17&&Math.abs(ajit.v+53.2)<.01))Object.assign(ajit,{u:55,v:-21,yaw:0});
  return config;

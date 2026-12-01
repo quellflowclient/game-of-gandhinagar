@@ -1,4 +1,5 @@
 import {h} from './dom.js';
+import {BRAND} from '../brand.js';
 import {createTitleWorld} from './title-world.js';
 
 const names={dandi:'Mahatma Mandir',gift:'GIFT City',swarnim:'Swarnim Park',swagat:'Swagat Mall',ldrp:'LDRP-ITR'};
@@ -14,7 +15,7 @@ export function createTitleScreen({places,signedIn,onPlay,onSignIn,onSignUp,onCh
   h('div',{class:'title-vignette','aria-hidden':'true'}),
   h('header',{class:'title-header'},h('div',{class:'title-mode'},h('span',{'aria-hidden':'true'},'◈'),'FREE ROAM'),h('div',{class:'title-tools'},music,pause)),
   h('main',{class:'title-main'},
-   h('div',{class:'title-logo'},h('p',{},'PEOPLE OF'),h('h1',{},'GANDHINAGAR'),h('span',{lang:'gu'},'આપણું શહેર. આપણી રમત.')),
+   h('div',{class:'title-logo'},h('h1',{},h('img',{class:'bro-logo',src:BRAND.logo,alt:BRAND.name,width:BRAND.logoWidth,height:BRAND.logoHeight,fetchpriority:'high'})),h('span',{lang:'gu'},'આપણું શહેર. આપણી રમત.')),
    h('div',{class:'title-actions'},play,
     h('div',{class:'title-auth','aria-label':'Your account'},
      !signedIn?h('button',{type:'button',class:'title-signin title-signup',onclick:()=>onSignUp(selected)},'Sign up'):null,

@@ -1,4 +1,4 @@
--- People of Gandhinagar · 500-player scaling + consented live location.
+-- BRO — Beyond Reality Online · 500-player scaling + consented live location.
 -- Run AFTER schema.sql, multiplayer.sql, voice.sql, admin.sql. Safe to re-run.
 --
 -- Why: the old setup published player_presence / chat tables through Realtime

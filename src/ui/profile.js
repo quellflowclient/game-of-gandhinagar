@@ -1,3 +1,4 @@
+import {BRAND} from '../brand.js';
 import {CONTENT} from '../systems/game-content.js';
 import { h, openPanel, setPanelBody, toast, chips, closePanel } from "./dom.js";
 import { OPEN_TO, INTERESTS, REASONS, TIMES, CHARACTERS, SKIN_TONES } from "../data/content.js";
@@ -29,7 +30,7 @@ export function openEdit(app) {
   if (!app.requireSignIn("set up your profile")) return;
   let lang = "en-IN";
   const status = h("p", { class: "muted small" });
-  openPanel("PEOPLE OF GANDHINAGAR · AI TWIN", h("div", { class: "center-col" },
+  openPanel("BRO · AI TWIN", h("div", { class: "center-col" },
     h("h2", { class: "big" }, "Make your AI twin"),
     h("p", {}, "Talk to it for a minute. It learns who you are, then lives in Gandhinagar and answers people for you while you are away."),
     h("button", { type: "button", class: "btn primary wide", onclick: () => interview(app, lang, status) }, "🎙️ Start talking"),
@@ -274,7 +275,7 @@ export async function openAbout(app) {
 // ---------- Resident card ----------
 const SIZES = { story: [1080, 1920, "Story 9:16"], post: [1080, 1350, "Post 4:5"], link: [1200, 630, "Link preview"] };
 
-function drawCard(canvas, p, kind) {
+function drawCard(canvas, p, kind, logo) {
   const [w, hgt] = SIZES[kind];
   canvas.width = w; canvas.height = hgt;
   const c = canvas.getContext("2d");
@@ -287,8 +288,8 @@ function drawCard(canvas, p, kind) {
   c.fillStyle = "#3f87b0"; c.fillRect(0, hgt * 0.78, w, hgt * 0.04);
   c.fillStyle = "#5f9a4c"; c.fillRect(0, hgt * 0.82, w, hgt * 0.18);
   const s = Math.min(w, hgt) / 1080;
-  c.fillStyle = "#f2b84b"; c.font = `800 ${46 * s}px "Baloo Bhai 2", Inter, sans-serif`;
-  c.fillText("PEOPLE OF GANDHINAGAR", 70 * s, 120 * s);
+  if(logo?.naturalWidth)c.drawImage(logo,70*s,20*s,320*s,160*s);
+  else{c.fillStyle="#f2b84b";c.font=`800 ${28*s}px Inter, sans-serif`;c.fillText(BRAND.name,70*s,120*s,w-140*s);}
   c.fillStyle = "#fff7e0"; c.font = `800 ${120 * s}px "Baloo Bhai 2", Inter, sans-serif`;
   c.fillText((p.name || "Resident").toUpperCase(), 70 * s, kind === "link" ? 280 * s : 330 * s, w - 140 * s);
   c.font = `500 ${44 * s}px Inter, sans-serif`; c.fillStyle = "#cfd6e8";
@@ -306,9 +307,10 @@ export async function openResidentCard(app) {
   if (!p.name) { toast("Add your name first."); return openProfile(app); }
   let kind = "story";
   const canvas = h("canvas", { class: "card-canvas" });
-  const caption = `Hu have Gandhinagar no resident chhu! 🪪 Resident No. ${p.residentNo}. Walk the city with me: People of Gandhinagar`;
-  const download = (k) => { const cv = document.createElement("canvas"); drawCard(cv, p, k); const a = document.createElement("a"); a.download = `gandhinagar-resident-${p.residentNo}-${k}.png`; a.href = cv.toDataURL("image/png"); a.click(); };
-  const render = () => drawCard(canvas, p, kind);
+  const logo=new Image();logo.src=BRAND.logo;try{await logo.decode();}catch{/* Keep cards available if the image cannot load. */}
+  const caption = `Hu have Gandhinagar no resident chhu! 🪪 Resident No. ${p.residentNo}. Walk the city with me: ${BRAND.name}`;
+  const download = (k) => { const cv = document.createElement("canvas"); drawCard(cv, p, k, logo); const a = document.createElement("a"); a.download = `bro-resident-${p.residentNo}-${k}.png`; a.href = cv.toDataURL("image/png"); a.click(); };
+  const render = () => drawCard(canvas, p, kind, logo);
   openPanel("🪪 RESIDENT CARD", h("div", { class: "center-col" },
     chips(Object.entries(SIZES).map(([id, v]) => ({ id, label: v[2] })), [kind], { onChange: ([v]) => { kind = v; render(); } }),
     canvas,

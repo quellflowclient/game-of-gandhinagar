@@ -1,4 +1,4 @@
-/* GOG game shell. World geometry is intentionally untouched. */
+/* BRO game shell. World geometry is intentionally untouched. */
 :root{--game-bg:#101d25;--game-panel:#142630;--game-line:#ffffff22;--mint:#79efbd;--amber:#f9c66b}
 input,textarea,select{user-select:text;-webkit-user-select:text;touch-action:auto}
 button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>BRO — Beyond Reality Online</title>
     <meta name="description" content="Explore BRO — Beyond Reality Online, a living 3D Gandhinagar. Walk LDRP campus and Mahatma Mandir, ride, stop for chai and meet real people." />
-    <meta name="theme-color" content="#f7f6f2" />
+    <meta name="theme-color" content="#06121b" />
     <link rel="icon" type="image/png" href="/art/bro-logo.png" />
     <link rel="apple-touch-icon" href="/art/bro-logo.png" />
     <link rel="preload" href="/art/bro-logo.png" as="image" fetchpriority="high" />
@@ -29,21 +29,69 @@
     <link rel="stylesheet" href="/src/premium.css" />
     <link rel="stylesheet" href="/src/game-shell.css" />
     <style>
-      #loading{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:#f7f9f3;color:#294b37;font-family:Inter,system-ui;transition:opacity .35s}
+      /* Loading screen: same night-and-gold look as the title screen. */
+      html,body{background:#06121b;touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+      #loading{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));overflow:hidden;
+        background:radial-gradient(60% 45% at 50% 38%,rgba(233,201,138,.16) 0%,rgba(233,201,138,0) 70%),radial-gradient(120% 80% at 50% 120%,#0f2e3a 0%,rgba(15,46,58,0) 60%),linear-gradient(180deg,#071722 0%,#06121b 100%);
+        color:#f5f1e3;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;transition:opacity .45s ease}
       #loading.done{opacity:0;pointer-events:none}
-      #loading .ld{width:min(320px,86vw);text-align:center}
-      #loading h1{font-size:22px;font-weight:600;letter-spacing:-.04em;margin:8px 0 30px}
-      .metro-loader{height:65px;position:relative;overflow:hidden;margin-bottom:25px}
-      .metro-track{position:absolute;bottom:9px;left:0;right:0;height:3px;background:#73968a;border-bottom:1px solid #395e54}
-      .metro-track:after{content:'';position:absolute;top:8px;left:0;width:100%;height:1px;background:repeating-linear-gradient(90deg,#426b5c 0 10px,transparent 10px 20px)}
-      .metro-train{position:absolute;bottom:12px;left:0;display:flex;gap:3px;animation:metro-pass 2.7s linear infinite;will-change:transform}
-      .metro-car{position:relative;display:flex;gap:4px;align-items:flex-start;padding:7px 7px 10px;width:60px;height:29px;background:#dce5db;border-top:4px solid #dfbd7a;border-radius:4px 4px 2px 2px;box-sizing:border-box}
-      .metro-car:first-child{border-radius:13px 4px 2px 2px}.metro-car:last-child{border-radius:4px 13px 2px 2px}.metro-car:after{content:'';position:absolute;left:9px;right:9px;bottom:-4px;height:6px;border-left:7px solid #8aa198;border-right:7px solid #8aa198}.metro-car i{width:10px;height:8px;background:#2f585b;border-radius:1px}
-      #loading .bar{height:3px;background:#dce5d4;border-radius:3px;overflow:hidden}#loading .bar i{display:block;height:100%;width:4%;background:#6d8f60;transition:width .25s}
-      #loading .meta{display:flex;justify-content:space-between;gap:12px;margin-top:12px;color:#829177;font-size:10px;line-height:1.5;text-align:left}#loading .meta p{margin:0}#loading .meta b{font-weight:500;color:#385a3b;white-space:nowrap}
-      #loading .ld>p{font:14px/1.6 Inter,system-ui;color:#66795e}.startup-retry{margin-top:18px;min-height:46px;padding:12px 22px;border:0;border-radius:12px;background:#315d45;color:#f7f9f3;font:600 14px Inter,system-ui;cursor:pointer}
-      @keyframes metro-pass{from{transform:translateX(-190px)}to{transform:translateX(330px)}}
-      @media(prefers-reduced-motion:reduce){.metro-train{animation:none;left:50%;transform:translateX(-50%)}#loading .bar i{transition:none}}
+      #loading::before{content:'';position:absolute;inset:0;pointer-events:none;opacity:.55;background-image:radial-gradient(1px 1px at 12% 18%,#fff8 50%,transparent 51%),radial-gradient(1px 1px at 78% 12%,#fff6 50%,transparent 51%),radial-gradient(1.5px 1.5px at 64% 30%,#fff5 50%,transparent 51%),radial-gradient(1px 1px at 28% 72%,#fff4 50%,transparent 51%),radial-gradient(1px 1px at 88% 64%,#fff5 50%,transparent 51%),radial-gradient(1.5px 1.5px at 40% 8%,#fff4 50%,transparent 51%)}
+      #loading .ld{position:relative;width:min(380px,88vw);text-align:center;animation:ld-in .6s cubic-bezier(.2,.7,.2,1) both}
+      #loading .ld .loading-logo{width:min(340px,80vw);margin:0 auto 6px;filter:drop-shadow(0 16px 30px rgba(0,0,0,.5))}
+      /* Logo reveal: a gold track line draws across, the logo rises out of it,
+         slow light rays turn behind it, embers drift up, a light sweep crosses
+         the artwork and a glossy reflection sits below. Glow follows progress (--p). */
+      #loading .ld-logo{position:relative;width:min(340px,80vw);margin:0 auto 44px;isolation:isolate}
+      #loading .ld-logo .loading-logo{position:relative;z-index:2;width:100%;margin:0;opacity:0;
+        filter:drop-shadow(0 14px 26px rgba(0,0,0,.55)) drop-shadow(0 0 calc(6px + var(--p,0)*18px) rgba(233,201,138,calc(.15 + var(--p,0)*.45)));
+        -webkit-box-reflect:below 4px linear-gradient(transparent 78%,rgba(255,255,255,.14));
+        animation:ld-rise 1.15s .55s cubic-bezier(.2,.8,.2,1) forwards,ld-breathe 5s 2s ease-in-out infinite}
+      #loading .ld-line{position:absolute;z-index:3;left:4%;right:4%;bottom:-3px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#f8e2ad 20%,#fff6dc 50%,#f8e2ad 80%,transparent);box-shadow:0 0 12px rgba(248,226,173,.8);transform:scaleX(0);animation:ld-line .7s .05s cubic-bezier(.65,0,.25,1) forwards,ld-line-dim 1s 1.7s ease forwards}
+      #loading .ld-rays{position:absolute;z-index:0;left:50%;top:48%;width:175%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;opacity:0;
+        background:repeating-conic-gradient(from 0deg,rgba(248,226,173,.13) 0deg 5deg,rgba(248,226,173,0) 5deg 15deg);
+        -webkit-mask:radial-gradient(closest-side,#000 18%,rgba(0,0,0,.5) 45%,transparent 72%);mask:radial-gradient(closest-side,#000 18%,rgba(0,0,0,.5) 45%,transparent 72%);
+        animation:ld-fade-in 1.2s 1s ease forwards,ld-turn 60s linear infinite}
+      #loading .ld-aura{position:absolute;z-index:1;left:10%;right:10%;top:18%;bottom:6%;border-radius:50%;background:radial-gradient(closest-side,rgba(246,214,150,.6),rgba(233,180,90,.18) 60%,rgba(233,201,138,0));filter:blur(28px);opacity:calc(.2 + var(--p,0)*.8);transform:scale(calc(.8 + var(--p,0)*.35));transition:opacity .4s,transform .4s}
+      #loading .ld-logo::after{content:"";position:absolute;z-index:4;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,250,232,.85) 50%,transparent 60%) no-repeat;background-size:260% 100%;background-position:170% 0;-webkit-mask:url(/art/bro-logo.png) center/100% 100% no-repeat;mask:url(/art/bro-logo.png) center/100% 100% no-repeat;mix-blend-mode:screen;animation:ld-shine 3.6s 1.9s ease-in-out infinite}
+      #loading .ld-embers{position:absolute;z-index:1;inset:-10% 0 0;pointer-events:none;overflow:hidden;-webkit-mask:linear-gradient(0deg,transparent,#000 25%,#000 70%,transparent);mask:linear-gradient(0deg,transparent,#000 25%,#000 70%,transparent)}
+      #loading .ld-embers i{position:absolute;bottom:0;width:3px;height:3px;border-radius:50%;background:#f8e2ad;box-shadow:0 0 6px 1px rgba(248,226,173,.8);opacity:0;animation:ld-ember 4.2s ease-in infinite}
+      #loading .ld-embers i:nth-child(1){left:12%;animation-delay:1.4s}#loading .ld-embers i:nth-child(2){left:27%;animation-delay:2.6s;animation-duration:5s}#loading .ld-embers i:nth-child(3){left:41%;animation-delay:1.9s;width:2px;height:2px}#loading .ld-embers i:nth-child(4){left:58%;animation-delay:3.1s}#loading .ld-embers i:nth-child(5){left:71%;animation-delay:2.2s;animation-duration:4.8s;width:2px;height:2px}#loading .ld-embers i:nth-child(6){left:86%;animation-delay:3.6s}
+      #loading .ld-ring{position:absolute;z-index:3;left:50%;top:55%;width:70%;aspect-ratio:2/1;border:2px solid rgba(248,226,173,.9);border-radius:50%;opacity:0;transform:translate(-50%,-50%) scale(.5);pointer-events:none}
+      #loading.ld-burst .ld-logo .loading-logo{animation:ld-burst .55s cubic-bezier(.3,1.6,.5,1);opacity:1}
+      #loading.ld-burst .ld-ring{animation:ld-ring2 .7s ease-out}
+      @keyframes ld-line{to{transform:scaleX(1)}}
+      @keyframes ld-line-dim{to{opacity:.45}}
+      @keyframes ld-rise{0%{opacity:0;transform:translateY(26px) scale(.94)}60%{opacity:1}100%{opacity:1;transform:none}}
+      @keyframes ld-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.018)}}
+      @keyframes ld-fade-in{to{opacity:1}}
+      @keyframes ld-turn{to{transform:translate(-50%,-50%) rotate(360deg)}}
+      @keyframes ld-ember{0%{opacity:0;transform:translateY(0) scale(.6)}15%{opacity:1}100%{opacity:0;transform:translateY(-150px) translateX(10px) scale(1)}}
+      @keyframes ld-shine{0%{background-position:170% 0}50%,100%{background-position:-70% 0}}
+      @keyframes ld-ring2{0%{opacity:.95;transform:translate(-50%,-50%) scale(.5)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.9)}}
+      @keyframes ld-burst{0%{transform:scale(1)}40%{transform:scale(1.07)}100%{transform:scale(1)}}
+      #loading .ld-tag{display:block;margin:0 0 4px;color:#e9c98a;font:600 19px/1.4 'Baloo Bhai 2',system-ui}
+      #loading .ld h1{margin:0 0 26px;color:#a9bfb5;font:500 13px/1.5 Inter,system-ui;letter-spacing:.22em;text-transform:uppercase}
+      .metro-loader{position:relative;height:56px;margin:0 0 18px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+      .metro-track{position:absolute;bottom:8px;left:0;right:0;height:2px;background:linear-gradient(90deg,rgba(233,201,138,.2),#e9c98a,rgba(233,201,138,.2))}
+      .metro-track:after{content:'';position:absolute;top:6px;left:0;width:100%;height:1px;background:repeating-linear-gradient(90deg,rgba(233,201,138,.45) 0 8px,transparent 8px 18px)}
+      .metro-train{position:absolute;bottom:11px;left:0;display:flex;gap:3px;animation:metro-pass 2.8s cubic-bezier(.45,.05,.55,.95) infinite;will-change:transform}
+      .metro-car{position:relative;display:flex;gap:4px;align-items:flex-start;width:58px;height:27px;padding:7px 7px 9px;box-sizing:border-box;border:1px solid rgba(233,201,138,.5);border-top:3px solid #e9c98a;border-radius:4px 4px 2px 2px;background:linear-gradient(180deg,#16394a,#0e2633)}
+      .metro-car:first-child{border-radius:13px 4px 2px 2px}.metro-car:last-child{border-radius:4px 13px 2px 2px}
+      .metro-car:after{content:'';position:absolute;left:9px;right:9px;bottom:-5px;height:5px;border-left:6px solid #2c4c55;border-right:6px solid #2c4c55}
+      .metro-car i{width:10px;height:7px;border-radius:1px;background:#f6dc9f;box-shadow:0 0 6px rgba(246,220,159,.8)}
+      #loading .bar{height:4px;border-radius:4px;background:rgba(214,232,222,.12);overflow:hidden}
+      #loading .bar i{display:block;height:100%;width:4%;border-radius:inherit;background:linear-gradient(90deg,#cfa45a,#f8e2ad);box-shadow:0 0 12px rgba(233,201,138,.6);transition:width .3s ease}
+      #loading .meta{display:flex;align-items:baseline;justify-content:space-between;gap:14px;margin-top:12px;text-align:left}
+      #loading .meta p{margin:0;color:#a9bfb5;font:500 12px/1.5 Inter,system-ui}
+      #loading .meta b{color:#f8e2ad;font:700 12px/1.5 Inter,system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
+      #loading .ld>p{margin:0 0 4px;color:#cfdcd4;font:400 14px/1.6 Inter,system-ui}
+      .startup-retry{margin-top:20px;min-height:48px;padding:12px 26px;border:1px solid rgba(255,240,200,.8);border-radius:14px;background:linear-gradient(135deg,#f8e2ad,#e9c98a 50%,#cfa45a);color:#1b3226;font:700 14px Inter,system-ui;cursor:pointer;box-shadow:0 12px 28px rgba(207,164,90,.3)}
+      .startup-retry:focus-visible{outline:3px solid #f8e2ad;outline-offset:3px}
+      #loading[role=alert] .ld h1{margin:8px 0 10px;color:#f5f1e3;font:700 21px/1.3 Inter,system-ui;letter-spacing:-.01em;text-transform:none}
+      @keyframes metro-pass{from{transform:translateX(-200px)}to{transform:translateX(400px)}}
+      @keyframes ld-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+      @media(max-height:560px){#loading .ld .loading-logo,#loading .ld-logo{width:min(220px,60vw)}#loading .ld-tag{display:none}#loading .ld h1{margin-bottom:14px}.metro-loader{height:46px;margin-bottom:12px}}
+      @media(prefers-reduced-motion:reduce){.metro-train{animation:none;left:50%;transform:translateX(-50%)}#loading .bar i{transition:none}#loading .ld{animation:none}#loading .ld-logo .loading-logo{animation:none;opacity:1}#loading .ld-line{animation:none;transform:none;opacity:.45}#loading .ld-rays{animation:none;opacity:1}#loading .ld-logo::after,#loading .ld-embers,#loading .ld-ring{display:none}#loading.ld-burst .ld-logo .loading-logo{animation:none}}
     </style>
     <link rel="stylesheet" href="/src/title-screen.css" />
     <link rel="stylesheet" href="/branding.css" />
@@ -52,11 +100,16 @@
   <body>
     <audio id="gog-theme" src="/audio/gog-theme.mp3" preload="none" loop playsinline crossorigin="anonymous"></audio>
     <style>
-      #music-choice{width:min(370px,calc(100vw - 36px));max-height:calc(100dvh - 32px);overflow:auto;padding:26px;border:1px solid #ccdcbc;border-radius:20px;background:#f8faf3;color:#284b36;font:14px/1.6 Inter,system-ui;box-shadow:0 20px 70px #0006}
-      #music-choice::backdrop{background:#20362277}#music-choice h2{font-size:22px;line-height:1.3;margin:0 0 10px}#music-choice p{color:#6c7b61;margin:0 0 22px}
-      #music-choice .music-actions{display:flex;gap:10px}#music-choice button{flex:1;min-height:46px;padding:10px;border:1px solid #d1dec6;border-radius:12px;font:600 14px Inter,system-ui;background:#fff;color:#426044;cursor:pointer}
-      #music-choice #music-yes{background:#315d45;color:#f7f9f3}#music-choice button:focus-visible{outline:3px solid #7b9c6e;outline-offset:3px}
-      #music-mute,#music-enable{position:fixed;z-index:125;right:max(16px,env(safe-area-inset-right));min-height:40px;padding:9px 13px;border:1px solid #b5f2cd66;border-radius:12px;background:#142e28ed;color:#e9fff1;font:600 12px system-ui;cursor:pointer}#music-mute{top:76px}#music-enable{bottom:100px}
+      #music-choice{width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:28px 26px 24px;border:1px solid rgba(214,232,222,.18);border-radius:24px;background:linear-gradient(180deg,rgba(16,40,52,.97),rgba(8,23,33,.98));color:#f5f1e3;font:14px/1.6 Inter,system-ui;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 1px rgba(255,255,255,.06)}
+      #music-choice::backdrop{background:rgba(4,12,18,.72);backdrop-filter:blur(6px)}
+      #music-choice .music-logo{max-width:230px;margin:0 auto 18px;filter:drop-shadow(0 10px 22px rgba(0,0,0,.45))}
+      #music-choice h2{margin:0 0 8px;color:#f5f1e3;font:700 21px/1.3 Inter,system-ui;letter-spacing:-.01em}#music-choice p{margin:0 0 22px;color:#a9bfb5}
+      #music-choice .music-actions{display:flex;flex-direction:column;gap:10px}
+      #music-choice button{min-height:50px;padding:12px;border:1px solid rgba(214,232,222,.28);border-radius:14px;background:rgba(255,255,255,.04);color:#f5f1e3;font:600 15px Inter,system-ui;cursor:pointer;transition:background .15s}
+      #music-choice button:hover{background:rgba(255,255,255,.08)}
+      #music-choice #music-yes{border-color:rgba(255,240,200,.8);background:linear-gradient(135deg,#f8e2ad,#e9c98a 50%,#cfa45a);color:#1b3226;font-weight:700;box-shadow:0 12px 28px rgba(207,164,90,.28)}
+      #music-choice button:focus-visible{outline:3px solid #f8e2ad;outline-offset:3px}
+      #music-mute,#music-enable{position:fixed;z-index:125;right:max(16px,env(safe-area-inset-right));min-height:44px;padding:0 14px;border:1px solid rgba(214,232,222,.28);border-radius:12px;background:rgba(9,27,38,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#f5f1e3;font:600 12px Inter,system-ui;cursor:pointer}#music-mute{top:calc(76px + env(safe-area-inset-top))}#music-enable{bottom:calc(100px + env(safe-area-inset-bottom));border-color:rgba(255,240,200,.8);background:linear-gradient(135deg,#f8e2ad,#e9c98a 50%,#cfa45a);color:#1b3226}#music-mute:focus-visible,#music-enable:focus-visible{outline:3px solid #f8e2ad;outline-offset:3px}
     </style>
     <dialog id="music-choice" aria-labelledby="music-title" aria-describedby="music-description">
       <img class="bro-logo music-logo" src="/art/bro-logo.png" alt="BRO — Beyond Reality Online" width="1774" height="887" />
@@ -71,8 +124,9 @@
     <div id="labels"></div>
     <div id="loading" role="status" aria-live="polite">
       <div class="ld">
-        <img class="bro-logo loading-logo" src="/art/bro-logo.png" alt="BRO — Beyond Reality Online" width="1774" height="887" fetchpriority="high" />
-        <h1>BRO loading…</h1>
+        <div class="ld-logo"><span class="ld-rays" aria-hidden="true"></span><span class="ld-aura" aria-hidden="true"></span><span class="ld-embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><img class="bro-logo loading-logo" src="/art/bro-logo.png" alt="BRO — Beyond Reality Online" width="1774" height="887" fetchpriority="high" /><span class="ld-line" aria-hidden="true"></span><span class="ld-ring" aria-hidden="true"></span></div>
+        <span class="ld-tag" lang="gu">આપણું શહેર. આપણી રમત.</span>
+        <h1>Entering Gandhinagar</h1>
         <div class="metro-loader" aria-hidden="true"><div class="metro-track"></div><div class="metro-train"><span class="metro-car"><i></i><i></i><i></i></span><span class="metro-car"><i></i><i></i><i></i></span><span class="metro-car"><i></i><i></i><i></i></span></div></div>
         <div class="bar"><i></i></div>
         <div class="meta"><p>Waking up the city…</p><b>0%</b></div>

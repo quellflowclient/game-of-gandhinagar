@@ -54,7 +54,7 @@ export function createCampusLife(app,campus,{scene,renderer,lowEnd=false}){
   const form=h('form',{class:'campus-id-form'}),errors=h('div',{class:'campus-form-errors',role:'alert',tabindex:'-1'});
   const field=(key,label,type='text',extra={})=>{const input=h(type==='textarea'?'textarea':'input',{...(type==='textarea'?{rows:3}:{type}),value:id[key]??'',required:true,...extra});if(type==='textarea')input.value=id[key]||'';fields[key]=input;form.append(h('label',{},label,input));return input;};
   const select=(key,label,choices)=>{const input=h('select',{required:true},...Object.entries(choices).map(([value,text])=>h('option',{value,selected:value===String(id[key]||'')},text)));fields[key]=input;form.append(h('label',{},label,input));return input;};
-  form.append(h('p',{class:'muted small'},'Virtual game pass. Details are saved in this browser. Enrollment format is checked; this is not official college verification.'));
+  form.append(h('p',{class:'muted small'},kind==='college'?'Virtual game pass. Details are saved in this browser. Enrollment format is checked; this is not official college verification.':'Virtual game pass. Details are saved in this browser; this is not an official visitor record.'));
   field('name','Full name','text',{minlength:2,maxlength:60,autocomplete:'name'});
   if(kind==='college'){
    const enrollment=field('number','Enrollment number','text',{placeholder:'22bece00000',maxlength:40,autocapitalize:'none',spellcheck:'false'});

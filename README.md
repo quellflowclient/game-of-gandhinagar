@@ -22,6 +22,7 @@ labelled as such; they do not sign in to real multiplayer.
 Useful extras:
 
 - `http://localhost:5173/?tour`: skips the landing page. In the browser console, `__gnr.shot("akshardham")` frames a landmark.
+- `docs/site-map.html`: detailed 2D map of every location — fence gates (G1…), Mahatma campus gates (MG1…), stalls with menus, both park under-bridges, parking, paths. Regenerate with `node scripts/build-site-map.mjs`. Underpass inspection views: `/?tour&place=swarnim&view=g-underpass-inside` (also `-west`, `-east`, `-aerial`; the GH views keep their `underpass-*` names).
 - Keys: `WASD` walk, drag to look, `Shift` run, `C` cycle, `Q` wave, `E` talk or use a stall, `L` map, `M` missions, `Esc` close.
 - Mahatma Mandir: `/?tour&place=dandi&view=overview` opens the rebuilt complex. Any key/drag resumes walking. See [reconstruction notes](docs/MAHATMA-MANDIR.md) for references, measured versus estimated details, and collision checks (`npm run test:navigation`).
 - New detail views: `&view=boundary`, `&view=road`, and `&view=people`. Both compounds are fenced, the bridge is walkable, detailed male/female models are bundled locally, and road traffic is excluded from both compounds (`npm run test:traffic`).

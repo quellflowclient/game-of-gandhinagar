@@ -3,7 +3,7 @@ import {stallAvailability} from '../../data/stall-hours.js';
 import * as THREE from 'three';
 import * as K from './kit.js';
 import {createAvatar} from '../avatar.js';
-import {ROAD5_OUTER_EXPANSION,MARKET,MARKET_GROUND,MARKET_SHOPS,LDRP_PLAY_AREA,marketPoint,toMarket,shopYaw,shopPoint,shopPlot} from './ldrp-market-layout.js';
+import {ROAD5_OUTER_EXPANSION,MARKET,MARKET_GROUND,MARKET_SHOPS,LDRP_PLAY_AREA,marketPoint,toMarket,shopYaw,shopPoint,shopPlot,FOOD_TABLES,TEA_CIRCLES,marketSeatPlan} from './ldrp-market-layout.js';
 import {referenceStall,referenceBackdrop,parkedReferenceVan} from './ldrp-stall-models.js';
 import {createVehicleModel} from '../vehicle-models.js';
 import {buildKh5Sculpture} from '../kh5-sculpture.js';
@@ -134,29 +134,27 @@ export function buildLdrpMarket(scene,origin) {
     K.cyl(g,0.21,0.22,0.62,0xb15e3f,-2.75,0,-1.0,16);K.cyl(g,0.08,0.08,0.12,dark,-2.75,0.62,-1,10);
     K.box(g,0.55,0.16,0.34,0x6e6451,2.1,0.94,0.1);K.box(g,0.22,0.012,0.12,0xc9ba92,2.1,1.1,0.1);
     K.cyl(g,0.23,0.2,0.55,0x476b6b,4.3,0,-1.1,16);
-    const seatCount=s.kind==='food'?2:0;
-    for(let n=0;n<seatCount;n++) {
-      const x=seatCount===2?(n?2.5:-2.5):0,z=-6.2;
+    // Seat rows come from the shared plan (also used to seed the database).
+    for(const p of marketSeatPlan(s))smallTable(idFor(s,p.n),s,p.x,p.z,p.occupant,p.group,p.allowBorrow,p.relativeYaw,p.circle);
+    const tables=s.kind==='food'?FOOD_TABLES:[];
+    for(const [n,{x,z}] of tables.entries()) {
       K.box(g,1.5,0.055,1.05,steel,x,0.74,z);for(const dx of [-0.6,0.6])for(const dz of [-0.38,0.38])K.box(g,0.035,0.74,0.035,dark,x+dx,0,z+dz);
       solids.push({rect:[...at(x,z),1.6,1.15,shopYaw(s)]});
       const group=`${s.id}-friends-${n}`;
-      for(let k=0;k<4;k++)smallTable(idFor(s,n*4+k),s,x+(k===2?1.25:k===3?-1.25:0),z+(k===0?-1:k===1?1:0),k<2?`${s.id}-guest-${n}-${k}`:null,group,k!==3,k===1?Math.PI:k===2?-Math.PI/2:k===3?Math.PI/2:0);
       if(s.kind==='food')plate(g,x,0.8,z,s.id==='babu'?'chhole':'bhaji');else cup(g,x,0.8,z);
       for(let guest=0;guest<2;guest++)actor(s,`${s.id==='babu'?'Jay':s.id==='chintu'?'Meet':'Guest'} ${n*2+guest+1}`,'eat',x,z+(guest?1:-1),{seatId:idFor(s,n*4+guest),customer:true,group,female:guest===1&&n===1});
     }
     if(s.kind!=='food'){
       // Tea tapris: friends sit in circles of 4-5 low seats around one shared
       // chai table, so a group can talk together (and join one voice room).
-      const circles=[[-2.8,-3.3,4,Math.PI/4],[0,-3.3,4,Math.PI/4],[2.8,-3.3,4,Math.PI/4],[-1.6,-6.9,5,0],[1.6,-6.9,5,0]];
       let n=0;
-      circles.forEach(([cx,cz,count,turn],c)=>{
-        const circle=`${s.id}-circle-${c}`,group=c===0?`${s.id}-friends-0`:null,r=count===4?1.0:1.1;
+      TEA_CIRCLES.forEach(([cx,cz,count,turn],c)=>{
+        const group=c===0?`${s.id}-friends-0`:null,r=count===4?1.0:1.1;
         K.cyl(g,0.36,0.36,0.04,K.mat(0x9a7656,{roughness:0.8}),cx,0.62,cz,20);K.cyl(g,0.04,0.05,0.62,dark,cx,0,cz,8);K.cyl(g,0.22,0.22,0.03,dark,cx,0,cz,14);
         cup(g,cx-0.08,0.66,cz);cup(g,cx+0.1,0.66,cz+0.06);
         solids.push({rect:[...at(cx,cz),0.75,0.75,shopYaw(s)]});
         for(let k=0;k<count;k++){
           const a=turn+k*Math.PI*2/count,ox=Math.sin(a)*r,oz=-Math.cos(a)*r;
-          smallTable(idFor(s,n),s,cx+ox,cz+oz,c===0&&k<2?`${s.id}-guest-0-${k}`:null,group,!(c===0&&k===3),Math.atan2(-ox,-oz),circle);
           if(c===0&&k<2)actor(s,`Guest ${k+1}`,'eat',cx+ox,cz+oz,{seatId:idFor(s,n),customer:true,group,female:k===1});
           n++;
         }

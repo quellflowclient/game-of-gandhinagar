@@ -93,6 +93,7 @@ body:is([data-ride=car],[data-ride=auto],[data-ride=bike],[data-ride=scooter]) .
  .drive-key.accelerator{height:96px}.drive-key small{font-size:8px;padding:0 3px;line-height:1.4}.drive-key span{font-size:31px}
  body:is([data-ride=car],[data-ride=auto],[data-ride=bike],[data-ride=scooter]) .vehicle-speed{bottom:calc(134px + env(safe-area-inset-bottom));min-width:140px}
  .street-actions,.campus-actions,.context{bottom:calc(160px + env(safe-area-inset-bottom));width:calc(100vw - 32px);max-width:360px}
+ body:is([data-ride=car],[data-ride=auto],[data-ride=bike],[data-ride=scooter]) :is(.street-actions,.campus-actions,.context){bottom:calc(186px + env(safe-area-inset-bottom))}
  .near-player{bottom:calc(212px + env(safe-area-inset-bottom));max-width:calc(100vw - 28px)}
  .arrival{top:143px;max-width:calc(100vw - 30px)}
  .more{width:calc(100vw - 24px);right:12px;top:72px;max-height:calc(100dvh - 90px);overflow:auto;grid-template-columns:1fr 1fr}
@@ -103,3 +104,41 @@ body:is([data-ride=car],[data-ride=auto],[data-ride=bike],[data-ride=scooter]) .
 @media(max-width:360px) and (orientation:portrait){.quick-rides{max-width:calc(100vw - 100px)}#hud .quick-rides .ride-shortcut{min-width:38px;padding:6px 4px;gap:3px}#hud .quick-rides .ride-shortcut .l{font-size:9px}}
 .campus-id-options{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px}.campus-id-options .btn{flex:1;min-width:180px;white-space:normal}
 .campus-id-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.campus-id-form>p,.campus-id-form>.campus-form-errors,.campus-id-form>button{grid-column:1/-1}.campus-id-form label{display:grid;gap:7px;min-width:0;font-size:13px;font-weight:600}.campus-id-form input,.campus-id-form select,.campus-id-form textarea{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:11px 12px;font:400 16px/1.4 Inter,system-ui;border:1px solid #c4d4ce;border-radius:10px;background:#fff;color:#183b40}.campus-id-form textarea{resize:vertical}.campus-id-form :is(input,select,textarea):focus{outline:2px solid #14856a;outline-offset:2px}.campus-form-errors{color:#a33636;font-size:13px}.campus-form-errors:empty{display:none}.campus-form-errors p{margin:4px 0}.campus-id-card{margin-bottom:16px;overflow-wrap:anywhere}@media(max-width:540px){.campus-id-form{grid-template-columns:minmax(0,1fr)}}
+/* Campus ID / visitor pass form: long dropdowns and the address box get the full
+   width (they were truncated), and paired fields line up even when a label wraps. */
+.campus-id-form{align-items:end}.campus-id-form label:has(select),.campus-id-form label:has(textarea){grid-column:1/-1}
+
+/* ===== Live minimap (round) + tidy phone HUD =====
+   The round map shows your live position, nearby roads, places and people.
+   Tap it to open the full city map, where any place can be chosen to travel to. */
+#hud .minimap{display:block!important;position:absolute;z-index:30;padding:0;border:3px solid #e9c98a;border-radius:50%;overflow:hidden;background:#e9e2cf;
+ box-shadow:0 0 0 4px rgba(8,23,33,.55),0 8px 22px rgba(2,10,16,.4);pointer-events:auto;cursor:pointer;transition:transform .15s}
+#hud .minimap:active{transform:scale(.96)}
+#hud .minimap canvas{display:block;width:100%;height:100%}
+#hud .minimap .n{top:3px;font-size:9px;color:#b23a2b;text-shadow:0 0 3px #fff}
+#hud .minimap::before{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid rgba(233,201,138,.7);animation:mm-live 2.4s ease-out infinite;pointer-events:none}
+#hud .minimap::after{content:'⤢';position:absolute;right:6%;bottom:6%;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#0c2531;color:#f8e2ad;font:700 12px/1 Inter,system-ui;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+@keyframes mm-live{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.18);opacity:0}}
+/* Desktop / tablet: bottom-left (the joystick is touch-only). */
+#hud .minimap{left:max(18px,env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));top:auto;right:auto;width:150px;height:150px}
+/* Phone portrait: map circle top-left; place card beside it; rides + area label below. */
+@media(max-width:700px) and (orientation:portrait){
+ #hud .minimap{top:calc(12px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));bottom:auto;width:84px;height:84px}
+ #hud .minimap::after{width:20px;height:20px;font-size:11px;right:2%;bottom:2%}
+ #hud .hud-tl{left:calc(max(12px,env(safe-area-inset-left)) + 94px);max-width:calc(100vw - 94px - 12px - 76px)}
+ #hud .place-card{max-width:100%;min-width:0}
+ #hud .quick-rides{top:calc(108px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));max-width:calc(100vw - 24px - 76px)}
+ #hud .play-area-label{top:calc(164px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));max-width:calc(100vw - 24px - 76px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+}
+/* Short landscape phones: smaller circle at bottom-left above nothing touch-critical. */
+@media(orientation:landscape) and (max-height:600px){#hud .minimap{width:96px;height:96px;left:auto;right:calc(max(16px,env(safe-area-inset-right)) + 70px);top:max(9px,env(safe-area-inset-top));bottom:auto}}
+.game-panel-open #hud .minimap,.game-menu-open #hud .minimap,.portrait-page-mode #hud .minimap,.accident-active #hud .minimap,.on-landing #hud .minimap{display:none!important}
+@media(prefers-reduced-motion:reduce){#hud .minimap::before{animation:none}}
+/* Touch tablets keep the joystick at bottom-left, so the map sits under the ride bar. */
+@media(pointer:coarse) and (min-width:701px) and (min-height:601px){#hud .minimap{top:calc(150px + env(safe-area-inset-top));bottom:auto;width:120px;height:120px}}
+/* Phone: toasts appear in the clear band above the joystick/jump controls, never over the top HUD. */
+@media(max-width:700px) and (orientation:portrait){
+ #toasts{top:auto;bottom:calc(300px + env(safe-area-inset-bottom));width:calc(100vw - 32px);max-width:420px}
+ body:is([data-ride=car],[data-ride=auto],[data-ride=bike],[data-ride=scooter]) #toasts{bottom:calc(240px + env(safe-area-inset-bottom))}
+}
+@media(max-width:700px) and (orientation:portrait){#hud .play-area-label,#hud .quick-rides{background:#122631f7;backdrop-filter:none}}

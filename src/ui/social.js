@@ -145,13 +145,13 @@ export function openTwinChat(app, owner, twin) {
 // ---------- Find someone ----------
 export async function openFind(app) {
   let filter = "all", query = "";
-  const members = await app.backend.listMembers();
+  const members = await app.backend.listMembers().catch(() => []);
   const online = app.presenceMembers();
   const me = app.me;
   const listEl = h("div", {});
   const FILTERS = [{ id: "all", label: "Everyone" }, { id: "plan", label: "Hosting a plan" },
     ...OPEN_TO.filter((o) => o.id !== "walk").map((o) => ({ id: o.id, label: o.label }))];
-  const plans = await app.backend.listPlans();
+  const plans = await app.backend.listPlans().catch(() => []);
   const hosts = new Set(plans.map((p) => p.by));
 
   function matches(p) {
@@ -217,7 +217,12 @@ export function openOnline(app) {
 // ---------- Connections and chats ----------
 export async function openChats(app, tab = "chats") {
   if (!app.requireSignIn("see your connections")) return;
-  const data = await app.backend.listConnections();
+  let loadError = "";
+  const data = await app.backend.listConnections().catch((e) => {
+    loadError = "Private chats could not load right now. Please try again in a moment.";
+    console.warn("listConnections failed:", e);
+    return { chats: [], requests: [], sent: [] };
+  });
   const body = h("div", {});
   const render = () => {
     const rows = data[tab];
@@ -231,7 +236,7 @@ export async function openChats(app, tab = "chats") {
           h("div", { class: "muted small" }, r.last ? ago(r.last.at) : "")),
         h("button", { type: "button", class: "btn sm", onclick: () => openThread(app, r.other) },
           tab === "requests" ? "REPLY" : tab === "sent" ? "💬 ADD A MESSAGE" : "OPEN CHAT")))
-        : h("p", { class: "muted" }, tab === "chats" ? "No chats yet. Wave at someone and say hi." : tab === "requests" ? "No requests waiting." : "Nothing sent yet."));
+        : h("p", { class: "muted" }, loadError || (tab === "chats" ? "No chats yet. Wave at someone and say hi." : tab === "requests" ? "No requests waiting." : "Nothing sent yet.")));
   };
   render();
   openPanel("CONNECTIONS", body);
@@ -279,9 +284,10 @@ export async function openWorld(app) {
   const input = h("input", { type: "text", placeholder: "Say kem cho to the whole city", maxlength: 280 });
   const emo = h("div", { class: "emoji-row", hidden: true }, EMOJI.map((e) => h("button", { type: "button", onclick: () => { input.value += e; input.focus(); } }, e)));
   const render = async () => {
-    const msgs = await app.backend.listWorld();
+    let failed = false;
+    const msgs = await app.backend.listWorld().catch((e) => { failed = true; console.warn("listWorld failed:", e); return []; });
     log.replaceChildren(...(msgs.length ? msgs.map((m) => h("div", { class: "wmsg" }, h("b", {}, m.name || "Someone"), " ", m.text, h("i", {}, ago(m.at))))
-      : [h("p", { class: "muted" }, "Nobody has said anything yet. Say kem cho to the whole city.")]));
+      : [h("p", { class: "muted" }, failed ? "City chat could not load right now. Please try again in a moment." : "Nobody has said anything yet. Say kem cho to the whole city.")]));
     log.scrollTop = log.scrollHeight;
   };
   async function send() {

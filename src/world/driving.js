@@ -1,7 +1,7 @@
 import {roadElevation} from './swarnim-layout.js';
 // Driving uses metres and seconds. Public-road footprint checks prevent grass,
 // footpath, median and campus shortcuts, including at maximum speed.
-export const VEHICLES={walk:{maxKmh:0},cycle:{maxKmh:36},bike:{maxKmh:45,width:.75,length:2.05,accel:2.8,brake:8},scooter:{maxKmh:35,width:.72,length:1.85,accel:2.5,brake:8},auto:{maxKmh:35,width:1.45,length:2.7,accel:2.2,brake:7},car:{maxKmh:80,width:1.84,length:4.5,accel:3.6,brake:9}};
+export const VEHICLES={walk:{maxKmh:0},cycle:{maxKmh:20},bike:{maxKmh:45,width:.75,length:2.05,accel:2.8,brake:8},scooter:{maxKmh:35,width:.72,length:1.85,accel:2.5,brake:8},auto:{maxKmh:35,width:1.45,length:2.7,accel:2.2,brake:7},car:{maxKmh:80,width:1.84,length:4.5,accel:3.6,brake:9}};
 export function createDrivingSurface(roads,zones=[],boundary=null){
   const widths={motorway:26,trunk:22,primary:18,secondary:13,tertiary:10,residential:7,unclassified:7,living_street:6,service:5};
   const segments=[],grid=new Map(),cell=40;

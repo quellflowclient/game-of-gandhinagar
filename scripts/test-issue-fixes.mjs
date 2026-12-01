@@ -14,7 +14,7 @@ import {createCameraCollision} from '../src/world/camera-collision.js';
 import {placePos,placeById} from '../src/data/places.js';
 import {marketPoint,MARKET_SHOPS,shopPoint,toMarket} from '../src/world/sites/ldrp-market-layout.js';
 import {CAMPUS_BOUNDARY,INSIDE_PARKING,pointIn,PHOTO_YAW} from '../src/world/sites/ldrp-reference.js';
-import {fromCivic,toCivic,applySwarnimRoads,underpassLaneV,UNDERPASS_ID,UNDERPASS_IDS,UNDERPASS,UNDERPASS_FRONTAGE_IDS,SURFACE_SIDE_ROAD_IDS,underpassHeight} from '../src/world/swarnim-layout.js';
+import {fromCivic,toCivic,applySwarnimRoads,underpassLaneV,UNDERPASS_ID,UNDERPASS_IDS,UNDERPASS,GUNDERPASS_ID,GUNDERPASS_IDS,GUNDERPASS,UNDERPASS_FRONTAGE_IDS,SURFACE_SIDE_ROAD_IDS,underpassHeight} from '../src/world/swarnim-layout.js';
 import {applyGameContent} from '../src/systems/apply-game-content.js';
 import {defaultContent,migrateSceneContent} from '../src/systems/game-content.js';
 import {segDist} from '../src/world/sites/kit.js';
@@ -84,25 +84,33 @@ for(const id of UNDERPASS_FRONTAGE_IDS)assert(!map.roads.some(r=>r.id===id),'No 
 for(const id of SURFACE_SIDE_ROAD_IDS){const road=map.roads.find(r=>r.id===id);assert(road&&!road.underpass,'Red-marked side roads remain on the surface');}
 for(const u of [-56.1,80.1]){const p=fromCivic(u,1782),top=parkDrive.pose(p.x,p.z,1.04,'car',.25),bottom=parkDrive.pose(p.x,p.z,1.04+Math.PI/2,'car',-5.7);assert(top&&top.y>.2,'Traffic stays on the red bridge');assert(bottom&&bottom.y<-5,'Traffic stays in the black tunnel below');assert(parkNav.surface(p.x,p.z,.25)>.2);assert(parkNav.surface(p.x,p.z,-5.7)<-5);}
 console.log('Gym lawns',park.details.activityAreas.map(p=>({civic:p.civic,yaw:p.yaw})));
-for(const id of UNDERPASS_IDS){const road=map.roads.find(r=>r.id===id);assert(road?.underpass,'Both carriageways belong to the underground crossing');assert.equal(road.sidewalkSides.length,0);for(let i=1;i<road.pts.length;i++){const p=road.pts[i],q=toCivic(...p);if(Math.abs(q.u)>200)continue;const prev=road.pts[i-1],yaw=Math.atan2(p[0]-prev[0],p[1]-prev[1]),expected=underpassHeight(...p),pose=parkDrive.pose(...p,yaw,'car',expected);assert(pose&&Math.abs(pose.y-expected)<.03,`Carriageway ${id} follows the trench at u=${q.u.toFixed(1)}`);}}
+for(const id of [...UNDERPASS_IDS,...GUNDERPASS_IDS]){const road=map.roads.find(r=>r.id===id);assert(road?.underpass,'Every carriageway of both crossings belongs to the underground bores');assert.equal(road.sidewalkSides.length,0);for(let i=1;i<road.pts.length;i++){const p=road.pts[i],q=toCivic(...p);if(Math.abs(q.u)>200)continue;const prev=road.pts[i-1],yaw=Math.atan2(p[0]-prev[0],p[1]-prev[1]),expected=underpassHeight(...p),pose=parkDrive.pose(...p,yaw,'car',expected);assert(pose&&Math.abs(pose.y-expected)<.03,`Carriageway ${id} follows the trench at u=${q.u.toFixed(1)}`);}}
 assert(UNDERPASS.roofTop<-.05,'The tunnel roof is buried below the city ground, avoiding an exposed slab');
+assert(GUNDERPASS.roofTop<-.05,'The G Road tunnel roof is buried below the city ground too');
 const underpass=map.roads.find(r=>r.id===UNDERPASS_ID);assert(underpass.underpass);
-assert.equal(park.zone.underpass.portals.length,2);assert(park.zone.underpass.portals.every(p=>p.openings.length===2&&p.openings.every(o=>o.clearHeight>4.6)),'Both portals contain two openings with bus clearance');
+assert.equal(park.zone.underpass.portals.length,4,'Both crossings have two portals each');
+for(const [key,ids] of [['gh',UNDERPASS_IDS],['g',GUNDERPASS_IDS]]){
+ const portalSet=park.zone.underpass.portals.filter(p=>p.trench===key);assert.equal(portalSet.length,2,`${key} underpass has two portals`);
+ assert(portalSet.every(p=>p.openings.length===2&&p.openings.every(o=>ids.has(o.roadId)&&o.clearHeight>4.6)),`${key} portals contain two openings with bus clearance`);
+}
 const tunnelMeshes=[];park.group.traverse(o=>{if(o.isMesh&&o.userData.cameraSolid)tunnelMeshes.push(o);});
-const tunnelCamera=createCameraCollision(tunnelMeshes),routes=prepareTrafficRoutes(map).filter(r=>UNDERPASS_IDS.has(r.id));
-for(const id of UNDERPASS_IDS){
+const tunnelCamera=createCameraCollision(tunnelMeshes),routes=prepareTrafficRoutes(map).filter(r=>UNDERPASS_IDS.has(r.id)||GUNDERPASS_IDS.has(r.id));
+for(const id of [...UNDERPASS_IDS,...GUNDERPASS_IDS]){
  const road=map.roads.find(r=>r.id===id);assert.deepEqual(applySwarnimRoads([road])[0].pts,road.pts,'Reapplying the map does not drift the tunnel alignment');
  for(let u=-205;u<=229;u+=2)for(const offset of [-2,0,2])for(const type of ['car','bike','auto']){const w=fromCivic(u,underpassLaneV(id)+offset),h=underpassHeight(w.x,w.z),pose=parkDrive.pose(w.x,w.z,1.04+Math.PI/2,type,h);assert(pose&&Math.abs(pose.y-h)<.03,`Both lanes carry ${type} through the bore and its ramps`);}
  const route=routes.find(r=>r.id===id);for(let s=20;s<route.length-20;s+=2){const pose=roadPose(route,s,1,{type:'bus',id:2,width:2.45,length:10.8},[park.zone]);assert(pose,'Buses fit the complete aligned road, divider and retaining walls');}
  const w=fromCivic(0,underpassLaneV(id)),floor=underpassHeight(w.x,w.z),hit=new THREE.Raycaster(new THREE.Vector3(w.x,floor+2,w.z),new THREE.Vector3(0,1,0),0,6).intersectObjects(tunnelMeshes,false)[0];assert(hit&&hit.point.y>floor+4.6&&hit.point.y<0,'Each bore has a solid roof with sufficient clearance');
 }
-for(const u of [-180,-66,-56,0,80,90,200]){
- const median=fromCivic(u,UNDERPASS.centreV),floor=underpassHeight(median.x,median.z);assert.equal(parkDrive.pose(median.x,median.z,1.04+Math.PI/2,'car',floor),null,'A car cannot cross the median or jump to the road above');assert.equal(parkNav.surface(median.x,median.z,floor),undefined,'Pedestrians cannot pass through the central divider and pier');
- for(const side of [-1,1]){const wall=fromCivic(u,UNDERPASS.centreV+side*(UNDERPASS.halfWidth-.1));assert.equal(parkNav.surface(wall.x,wall.z,floor),undefined,'Retaining walls block both sides of the capsule');const walk=fromCivic(u,UNDERPASS.centreV+side*10.5);assert(Math.abs(parkNav.surface(walk.x,walk.z,floor+.188)-(floor+.188))<.02,'Walking ledges match the rendered surface');assert.equal(parkDrive.pose(walk.x,walk.z,1.04+Math.PI/2,'bike',floor+.18),null,'Vehicles cannot drive on the tunnel walking ledges');}
+for(const t of [UNDERPASS,GUNDERPASS])for(const u of [-180,-66,-56,0,80,90,200]){
+ const median=fromCivic(u,t.centreV),floor=underpassHeight(median.x,median.z);assert.equal(parkDrive.pose(median.x,median.z,1.04+Math.PI/2,'car',floor),null,'A car cannot cross the median or jump to the road above');assert.equal(parkNav.surface(median.x,median.z,floor),undefined,'Pedestrians cannot pass through the central divider and pier');
+ for(const side of [-1,1]){const wall=fromCivic(u,t.centreV+side*(t.halfWidth-.1));assert.equal(parkNav.surface(wall.x,wall.z,floor),undefined,'Retaining walls block both sides of the capsule');const walk=fromCivic(u,t.centreV+side*10.5);assert(Math.abs(parkNav.surface(walk.x,walk.z,floor+.188)-(floor+.188))<.02,'Walking ledges match the rendered surface');assert.equal(parkDrive.pose(walk.x,walk.z,1.04+Math.PI/2,'bike',floor+.18),null,'Vehicles cannot drive on the tunnel walking ledges');}
 }
-for(const u of [-64,0,88]){const a=fromCivic(u,underpassLaneV(326048215)),b=fromCivic(u,underpassLaneV(UNDERPASS_ID)),anchor=new THREE.Vector3(a.x,-4,a.z),wanted=new THREE.Vector3(b.x,-4,b.z);tunnelCamera(anchor,wanted);const q=toCivic(wanted.x,wanted.z);assert(q.v<UNDERPASS.centreV-UNDERPASS.pierWidth/2,'The camera cannot rotate through the central support wall');}
-for(let u=-190;u<=210;u+=1){const p=fromCivic(u,1782),yaw=1.04+Math.PI/2;assert(parkDrive.pose(p.x,p.z,yaw,'car',underpassHeight(p.x,p.z)),`Car passes below garden at ${u}`);}
-const below=fromCivic(5,1782);assert(parkNav.surface(below.x,below.z,-5.7)<-5);assert(parkNav.surface(below.x,below.z,.13)>0);assert(park.zone.seatAt({...fromCivic(-15,1840),y:.073},0)?.kind==='ground');assert(park.seats.length>10);
+for(const [t,westId,eastId] of [[UNDERPASS,UNDERPASS_ID,326048215],[GUNDERPASS,GUNDERPASS_ID,386748566]])for(const u of [-64,0,88]){const a=fromCivic(u,underpassLaneV(eastId)),b=fromCivic(u,underpassLaneV(westId)),anchor=new THREE.Vector3(a.x,-4,a.z),wanted=new THREE.Vector3(b.x,-4,b.z);tunnelCamera(anchor,wanted);const q=toCivic(wanted.x,wanted.z);assert(q.v<t.centreV-t.pierWidth/2,'The camera cannot rotate through the central support wall');}
+for(let u=-190;u<=210;u+=1){const p=fromCivic(u,1782),yaw=1.04+Math.PI/2;assert(parkDrive.pose(p.x,p.z,yaw,'car',underpassHeight(p.x,p.z)),`Car passes below garden at ${u}`);
+ const g=fromCivic(u,underpassLaneV(GUNDERPASS_ID)),gy=underpassHeight(g.x,g.z);assert(parkDrive.pose(g.x,g.z,yaw,'car',gy),`Car passes below the garden on G Road at ${u}`);}
+const below=fromCivic(5,1782);assert(parkNav.surface(below.x,below.z,-5.7)<-5);assert(parkNav.surface(below.x,below.z,.13)>0);
+const belowG=fromCivic(5,underpassLaneV(GUNDERPASS_ID));assert(parkNav.surface(belowG.x,belowG.z,-5.7)<-5,'G Road bore floor carries the car below the garden');assert(parkNav.surface(belowG.x,belowG.z,.13)>0,'The G Road lawn stays intact above the bore');
+assert(park.zone.seatAt({...fromCivic(-15,1840),y:.073},0)?.kind==='ground');assert(park.seats.length>10);
 for(const seat of park.seats.slice(0,10)){const front={x:seat.x+Math.sin(seat.yaw)*1.2,z:seat.z+Math.cos(seat.yaw)*1.2,y:.073};assert.equal(park.zone.seatAt(front,0)?.kind,'bench');}
 // Rotate around a solid building; the camera lens must never pass its face.
 const building=new THREE.Mesh(new THREE.BoxGeometry(6,10,6),new THREE.MeshBasicMaterial());building.position.set(0,5,-5);building.updateMatrixWorld(true);const constrain=createCameraCollision([building]),anchor=new THREE.Vector3(0,1.6,0);

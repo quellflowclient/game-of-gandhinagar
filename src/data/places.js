@@ -39,7 +39,7 @@ export const PLACES = [
     lat: 23.2221505, lon: 72.6519822, color: 0x76c26b,
     blurb: "Full Central Vista park · connected on foot to Mahatma Mandir" },
   { id: "dandi", name: "Mahatma Mandir", gu: "મહાત્મા મંદિર · દાંડી કુટીર", kind: "museum", hub: true,
-    lat: 23.2328055, lon: 72.631196, color: 0xeeeeee,
+    lat: 23.2328055, lon: 72.631196, color: 0xd08a2e,
     blurb: "Mahatma Mandir campus, waterside walks and Dandi Bridge" },
   { id: "lakegarden", name: "Sector 1 Lake Garden", gu: "સેક્ટર ૧ લેક ગાર્ડન", kind: "park", hub: true,
     lat: 23.19981, lon: 72.64931, color: 0x58a6c9,

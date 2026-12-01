@@ -36,3 +36,32 @@ export function toMarket(origin,x,z) {
 }
 export function shopPoint(s,x,z) {const c=Math.cos(shopYaw(s)),sn=Math.sin(shopYaw(s));return [s.u+x*c+z*sn,s.v-x*sn+z*c];}
 export function shopPlot(s) {return [[-7,-10],[7,-10],[7,5],[-7,5]].map(([x,z])=>shopPoint(s,x,z));}
+
+// Sitting-table layout in shop-local metres. The 3D market and
+// scripts/seed-seats.mjs both use this, so the shared database seat rows
+// always sit where the stools are drawn (they drifted 7.2 m apart when the
+// road was widened and the seed was not regenerated).
+export const FOOD_TABLES=[{x:-2.5,z:-6.2},{x:2.5,z:-6.2}];
+export const TEA_CIRCLES=[[-2.8,-3.3,4,Math.PI/4],[0,-3.3,4,Math.PI/4],[2.8,-3.3,4,Math.PI/4],[-1.6,-6.9,5,0],[1.6,-6.9,5,0]];
+export function marketSeatPlan(s){
+  const seats=[];
+  if(s.kind==='food'){
+    FOOD_TABLES.forEach(({x,z},n)=>{
+      const group=`${s.id}-friends-${n}`;
+      for(let k=0;k<4;k++)seats.push({n:n*4+k,x:x+(k===2?1.25:k===3?-1.25:0),z:z+(k===0?-1:k===1?1:0),
+        occupant:k<2?`${s.id}-guest-${n}-${k}`:null,group,allowBorrow:k!==3,
+        relativeYaw:k===1?Math.PI:k===2?-Math.PI/2:k===3?Math.PI/2:0,circle:null});
+    });
+  } else {
+    let n=0;
+    TEA_CIRCLES.forEach(([cx,cz,count,turn],c)=>{
+      const circle=`${s.id}-circle-${c}`,group=c===0?`${s.id}-friends-0`:null,r=count===4?1.0:1.1;
+      for(let k=0;k<count;k++){
+        const a=turn+k*Math.PI*2/count,ox=Math.sin(a)*r,oz=-Math.cos(a)*r;
+        seats.push({n:n++,x:cx+ox,z:cz+oz,occupant:c===0&&k<2?`${s.id}-guest-0-${k}`:null,group,
+          allowBorrow:!(c===0&&k===3),relativeYaw:Math.atan2(-ox,-oz),circle});
+      }
+    });
+  }
+  return seats;
+}

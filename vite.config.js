@@ -52,7 +52,12 @@ export default defineConfig(({ mode }) => {
       target: ["chrome98", "edge98", "firefox94", "safari15.4"], // explicit mobile baseline, including top-level await
       chunkSizeWarningLimit: 1200,
       // Separate admin page: players never download the admin code.
-      rollupOptions: { input: { main: "index.html", admin: "admin/index.html" } },
+      rollupOptions: {
+        input: { main: "index.html", admin: "admin/index.html" },
+        // three.js is the heaviest dependency; cache it as its own file so
+        // game-code updates do not invalidate the whole engine download.
+        output: { manualChunks: { three: ["three"] } },
+      },
     },
   };
 });

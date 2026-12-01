@@ -21,7 +21,7 @@ export function createTitleWorld({scene,renderer,follow,world,cityObj,metro,lowE
   const f=districtFrame(id),poses={gift:[[-520,230,780],[300,55,120]],swagat:[[-72,30,-100],[0,9,3]],swarnim:[[-220,75,-1340],[0,1,-1140]]};
   const [from,to]=poses[id]||poses.gift;return{position:vector(f,from),target:vector(f,to),focus:vector(f,to)};
  }
- function sync(){pauseButton.textContent=paused?'Resume preview':'Pause preview';pauseButton.setAttribute('aria-pressed',String(paused));root.dataset.motion=paused?'paused':'playing';dirty=true;}
+ function sync(){(pauseButton.querySelector('.label')||pauseButton).textContent=paused?'Resume':'Pause';pauseButton.setAttribute('aria-pressed',String(paused));root.dataset.motion=paused?'paused':'playing';dirty=true;}
  const toggle=()=>{paused=!paused;sync();};pauseButton.addEventListener('click',toggle);sync();
  const preference=()=>{paused=reduced.matches;sync();};reduced.addEventListener('change',preference);
  const pointer=e=>{if(e.pointerType!=='touch'&&!paused)tx=e.clientX/innerWidth*2-1;};const leave=()=>{tx=0;};

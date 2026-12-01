@@ -50,7 +50,7 @@ const TWIN_QS = [
 
 async function interview(app, lang, status) {
   if (!SR) { status.textContent = "Voice is not supported in this browser, so type your answers instead."; return openTwin(app); }
-  const answers = { ...((await app.backend.getTwin())?.answers || {}) };
+  const answers = { ...((await app.backend.getTwin().catch(() => null))?.answers || {}) };
   for (const [index, [key]] of TWIN_QS.entries()) {
     const q=CONTENT.dialogues.interview[index];
     status.textContent = `🎙 ${q}`;
@@ -65,7 +65,7 @@ async function interview(app, lang, status) {
 // ---------- AI twin settings ----------
 export async function openTwin(app, draft) {
   if (!app.requireSignIn("teach your AI twin")) return;
-  const twin = (await app.backend.getTwin()) || { enabled: false, adult: false, answers: {} };
+  const twin = (await app.backend.getTwin().catch(() => null)) || { enabled: false, adult: false, answers: {} };
   const answers = { ...twin.answers, ...(draft || {}) };
   const enabled = h("input", { type: "checkbox", checked: twin.enabled });
   const adult = h("input", { type: "checkbox", checked: twin.adult });
@@ -163,7 +163,7 @@ export async function openProfile(app, startStep = 0) {
   if (!app.requireSignIn("set up your profile")) return;
   const p = { ...(await app.backend.getMyProfile()) };
   p.links ||= {}; p.interests ||= []; p.reasons ||= []; p.hours ||= [];
-  const twin = await app.backend.getTwin();
+  const twin = await app.backend.getTwin().catch(() => null);
   let step = startStep;
   const STEPS = 8;
   let appearanceEditor=null;

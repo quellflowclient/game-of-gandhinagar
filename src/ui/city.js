@@ -147,7 +147,7 @@ export function openSound(app) {
     h("input", { type: "range", min: 0, max: 100, value: s.state[k], oninput: (e) => s.set(k, +e.target.value) }));
   openPanel("🔊 SOUND · AVAAJ", h("div", {},
     h("label", { class: "check" }, h("input", { type: "checkbox", checked: s.state.on, onchange: (e) => { s.start(); s.set("on", e.target.checked); } }), " Sound: everything on or off"),
-    slider("city", "🏙️ City", "Footsteps, horns and collision effects · continuous wind noise removed"),
+    slider("city", "🏙️ City", "Footsteps, horns and collision effects"),
     slider("voice", "🗣️ Voice guide", "A Gujarati hello and the place names"),
     h('p',{class:'muted small'},'Voice previews use recorded dialogue where available. Enable Sound and raise Voice guide volume to listen.'),
     h('div',{class:'row'},

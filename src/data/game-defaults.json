@@ -451,7 +451,7 @@
     "carriagewayWidth": 12,
     "vehicleSpeeds": {
       "walk": 0,
-      "cycle": 36,
+      "cycle": 20,
       "bike": 45,
       "scooter": 35,
       "auto": 35,

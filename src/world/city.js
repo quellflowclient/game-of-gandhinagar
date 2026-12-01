@@ -301,8 +301,19 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
         const len = Math.hypot(x2 - x1, z2 - z1);
         const nx = -(z2 - z1) / (len || 1), nz = (x2 - x1) / (len || 1);
         for (let d = (35 - acc) % 35; d < len; d += 35) {
-          const t = d / len, x = x1 + (x2 - x1) * t + nx * (width / 2 + 0.6), z = z1 + (z2 - z1) * t + nz * (width / 2 + 0.6);
-          if(roadClearanceForLights(x,z,.35))bucket(lightSpots, key(x, z)).push([x, z, Math.atan2(nx, nz)]); // arm points over the road
+          const t = d / len, cx = x1 + (x2 - x1) * t, cz = z1 + (z2 - z1) * t, off = width / 2 + 0.6;
+          // Prefer the left kerb, but never squeeze a pole into a narrow median
+          // beside a parallel carriageway (it reads as a light in the road):
+          // need 1.2 m from every other road, else try the right kerb.
+          for (const side of [1, -1]) {
+            const x = cx + nx * off * side, z = cz + nz * off * side;
+            if (roadClearanceForLights(x, z, .35) && roadClearanceForLights(x, z, 1.2, r.id)) {
+              const spots = bucket(lightSpots, key(x, z));
+              // Parallel one-way roads can both want a pole here; keep one.
+              if (!spots.some(([px, pz]) => Math.hypot(px - x, pz - z) < 4)) spots.push([x, z, Math.atan2(nx * side, nz * side)]); // arm points over the road
+              break;
+            }
+          }
         }
         acc = (acc + len) % 35;
       }
@@ -311,14 +322,35 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
 
   // Buildings.
   let skipped = 0;
+  // Footprints of every drawn building, so trees are never planted inside one.
+  const footprintCells = new Map(), FOOT = 40;
+  const addFootprint = (ring) => {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const [x, z] of ring) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
+    const e = { ring, minX, maxX, minZ, maxZ };
+    for (let i = Math.floor((minX - 2) / FOOT); i <= Math.floor((maxX + 2) / FOOT); i++)
+      for (let j = Math.floor((minZ - 2) / FOOT); j <= Math.floor((maxZ + 2) / FOOT); j++) bucket(footprintCells, `${i},${j}`).push(e);
+  };
+  const nearBuilding = (x, z, pad = 1.5) => (footprintCells.get(`${Math.floor(x / FOOT)},${Math.floor(z / FOOT)}`) || []).some((e) =>
+    x > e.minX - pad && x < e.maxX + pad && z > e.minZ - pad && z < e.maxZ + pad &&
+    [[0, 0], [pad, 0], [-pad, 0], [0, pad], [0, -pad]].some(([dx, dz]) => pointInRing(x + dx, z + dz, e.ring)));
   map.buildings.forEach((b) => {
     const ring = b.pts.slice(0, -1);
     if (ring.length < 3) return;
     const [x0, z0] = ring[0];
     if (clearings.some((c) => c.replacesBuilding?c.replacesBuilding(b):ring.some(([x,z]) => onClearing(c,x,z)))) { skipped++; return; }
+    // Misaligned OSM footprints that straddle a street's centre line (more than
+    // 2.5 m inside the carriageway) would hide the road under the building.
+    // Elevated metro stations legitimately span roads, so keep those.
+    if (b.kind !== 'train_station') {
+      const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;
+      const probes = [[cx, cz], ...ring, ...ring.map((p, i) => { const q = ring[(i + 1) % ring.length]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; })];
+      if (probes.some(([x, z]) => !roadClearanceForLights(x, z, -2.5))) { skipped++; return; }
+    }
     const h = Math.max(3.4, b.h);
     const geo = buildingGeo(ring, h, pickStyle(b.kind, h, rand()));
     if (!geo) return;
+    addFootprint(ring);
     const ch = C(key(x0, z0));
     ch.walls.push(geo.walls); ch.roofs.push(geo.roof);
   });
@@ -350,7 +382,7 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
   }
   const treeSpots = new Map();
   const offAsphalt=roadClearance(map);
-  const addTree = (x, z) => { if (offAsphalt(x,z,.7) && !roadCells.has(cell(x, z)) && !inLake(x, z) && !onSite(x, z)) bucket(treeSpots, key(x, z)).push([x, z]); };
+  const addTree = (x, z) => { if (offAsphalt(x,z,.7) && !roadCells.has(cell(x, z)) && !inLake(x, z) && !onSite(x, z) && !nearBuilding(x, z)) bucket(treeSpots, key(x, z)).push([x, z]); };
   for (const p of map.parks) {
     const ring = p.pts.slice(0, -1);
     if (ring.length < 3) continue;

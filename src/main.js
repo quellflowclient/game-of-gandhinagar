@@ -58,9 +58,28 @@ import {mapDestinations,safeMapArrival} from './systems/map-destinations.js';
 
 const loading = document.getElementById("loading");
 const tourMode = new URLSearchParams(location.search).has('tour');
-// Loader: stage text + a progress bar that never moves backwards.
-let loadPct=0;
-const setLoading = (t,pct) => { if (!loading) return; if(t)loading.querySelector("p").textContent = t; if(pct!=null){loadPct=Math.max(loadPct,Math.min(100,pct));loading.querySelector(".bar i").style.width=`${Math.max(4,loadPct)}%`;loading.querySelector(".meta b").textContent=`${Math.round(loadPct)}%`;} };
+// Loader: stage text + a counter that climbs smoothly and never moves backwards.
+// Each real milestone sets a target; the shown number counts up to it, then keeps
+// creeping slowly toward the next milestone so it never sits frozen on one value.
+const LOAD_STEPS=[3,10,22,45,66,70,90,93,97,100];
+let loadTarget=0,loadShown=0,loadRaf=0,loadLast=0;
+const loadBar=loading?.querySelector(".bar i"),loadNum=loading?.querySelector(".meta b"),loadText=loading?.querySelector(".meta p");
+if(loadBar)loadBar.style.transition='none';
+function drawLoading(now){
+  loadRaf=0;if(!loading?.isConnected)return;
+  const dt=Math.min(.1,(now-(loadLast||now))/1000);loadLast=now;
+  const next=LOAD_STEPS.find(s=>s>loadTarget)??100,cap=loadTarget>=100?100:Math.max(loadTarget,next-1);
+  if(loadShown<loadTarget)loadShown+=Math.max(.5,(loadTarget-loadShown)*Math.min(1,dt*5));
+  else if(loadShown<cap)loadShown+=(cap-loadShown)*Math.min(1,dt*.3);
+  loadShown=Math.min(loadShown,cap);
+  loadBar.style.width=`${Math.max(2,loadShown)}%`;loadNum.textContent=`${Math.floor(loadShown)}%`;loading.style.setProperty("--p",(loadShown/100).toFixed(3));
+  if(loadShown<99.95)loadRaf=requestAnimationFrame(drawLoading);
+}
+const setLoading=(t,pct)=>{if(!loading)return;if(t)loadText.textContent=t;if(pct!=null)loadTarget=Math.max(loadTarget,Math.min(100,pct));if(!loadRaf)loadRaf=requestAnimationFrame(drawLoading);};
+// Let the browser paint the new stage before the next block of heavy building.
+const paintLoading=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+// Resolve once the counter has visibly reached 100% (or after a short cap).
+const loadingFinished=()=>new Promise(resolve=>{const start=performance.now();(function wait(){if(loadShown>=99.5||performance.now()-start>1500)resolve();else requestAnimationFrame(wait);})();});
 setLoading("Connecting…",3);
 const backendReady = loadBackend();
 await loadGameContent(await backendReady);
@@ -72,7 +91,7 @@ await window.gogMusic.ready;
 // ---------- core ----------
 const { renderer, scene, camera, setHour, follow, lowEnd,recordFrame,resetFrameBudget } = createScene(document.getElementById("app"));
 let humanProgress=0,waitingHumans=false;
-const humanAssets=withDeadline(()=>preloadAvatarAssets(f=>{humanProgress=f;setLoading(waitingHumans?'Bringing people to the streets…':null,waitingHumans?70+f*28:null);}),90000);
+const humanAssets=withDeadline(()=>preloadAvatarAssets(f=>{humanProgress=f;setLoading(waitingHumans?'Bringing people to the streets…':null,waitingHumans?70+f*20:null);}),90000);
 // These downloads run while the world builds; handle an early rejection until awaited.
 void humanAssets.catch(()=>{});
 const parkedAssets=withDeadline(()=>preloadParkedModels(renderer),60000);
@@ -80,7 +99,7 @@ void parkedAssets.catch(()=>{});
 setLoading("Loading the map of Gandhinagar…",10);
 const mapData = alignMetroRoads(createLiveMap(await loadMap()));
 setLoading("Building campuses, gardens, Swagat Mall and GIFT City…",22);
-await new Promise(resolve=>setTimeout(resolve,0));
+await paintLoading();
 await parkedAssets;
 const world = buildLandmarks(scene, mapData);
 const entertainmentWorld=buildEntertainment(scene);world.entertainment=entertainmentWorld;
@@ -94,16 +113,20 @@ const metroGarden=buildMetroGarden(scene,metro.piers||[],placePos(placeById('ldr
 world.navigation.zones.push(metroGarden.zone);world.clearings.push(metroGarden.zone.clearing);
 world.navigation.addObstacles(metroGarden.obstacles);
 setLoading("Laying roads and planting trees…",45);
+await paintLoading();
 const cityObj = await buildCity(scene, world.clearings, mapData, { lowEnd });
 world.cameraObstacles.push(...cityObj.cameraObstacles);
 setLoading("Lighting the city…",66);
+await paintLoading();
 world.map = cityObj.map;
 const traffic = createTraffic(scene, mapData, { count: lowEnd ? 12 : 30, zones:world.navigation.zones });
 world.navigation.addObstacles(metro.obstacles);
 world.navigation.zones.push({id:'metro-supports',contains:()=>false,heights:()=>[],forbidsVehicles:(x,z,margin=0)=>world.navigation.obstacleAt(x,z,margin)});
 world.cameraObstacles.push(...metro.cameraObstacles);
-waitingHumans=true;setLoading('Bringing people to the streets…',70+humanProgress*28);
+waitingHumans=true;setLoading('Bringing people to the streets…',70+humanProgress*20);
 await humanAssets;
+setLoading('Placing residents, traffic and the metro…',93);
+await paintLoading();
 entertainmentWorld.clubInterior.initPeople();
 const anisotropy=Math.min(lowEnd?2:4,renderer.capabilities.getMaxAnisotropy());
 scene.traverse(o=>{for(const m of [].concat(o.material||[]))for(const key of ['map','normalMap','roughnessMap'])if(m[key]?.isTexture){m[key].anisotropy=anisotropy;m[key].needsUpdate=true;}});
@@ -122,8 +145,10 @@ const sound = createSound();
 const clock = createClock();
 setHour(clock.hour(),clock.solar); // live IST, local seasonal sunrise/sunset
 const festival = createFestival(scene);
-clock.loadWeather().then(updateTicker);
-setInterval(() => clock.loadWeather().then(updateTicker), 15 * 60 * 1000);
+clock.loadWeather().then(onWeatherLoaded);
+// Retry sooner than the old 15-minute gap: a flaky first attempt used to leave
+// the HUD on "Weather unavailable" for a quarter of an hour.
+setInterval(() => clock.loadWeather().then(onWeatherLoaded), 2 * 60 * 1000);
 
 // ---------- app context shared with panels ----------
 const backend=await backendReady;
@@ -223,7 +248,10 @@ function openNamed(name) {
     plans: () => city.openPlans(app), events:()=>app.entertainment.open(), utsav: () => city.openUtsav(app), travel: () => city.openTravel(app), map: () => city.openMap(app),
     time: () => city.openTime(app), sound: () => city.openSound(app),camera:()=>openCamera(app),controls:()=>openControlGuide(),fullscreen:()=>landscape.toggleFullscreen(),vehicles:()=>openVehicles(app,hud),campus:()=>app.campus?.inventory(), suggest: () => city.openSuggest(app), ads: () => city.openAds(app),
   };
-  (map[name] || (() => toast("Coming soon")))();
+  Promise.resolve().then(map[name] || (() => toast("Coming soon"))).catch((e) => {
+    console.error(`Panel "${name}" failed to open:`, e);
+    toast("This could not open right now. Please try again in a moment.", "bad");
+  });
 }
 
 // ---------- actions ----------
@@ -277,7 +305,7 @@ function travelToDestination(id){
   if(app.entertainment?.attending)return toast('Leave your concert spot before taking the metro.');
   if(app.entertainment?.joining)return toast('Your concert entry is being confirmed. Please wait.');
   if(metroJourney.active)return;
-  if(player.sitting||player.carrying)return toast('Pehle table se utho ya carry ki hui table rakh do.');
+  if(player.sitting||player.carrying)return toast(player.sitting?'Pehle utho, phir ride chuno.':'Pehle carry ki hui table rakh do.');
   if(player.crashed)return toast('Recover from the accident before travelling.');
   if(app.street?.service.meal?.item&&app.street.service.meal.phase!=='paid')return toast('Pehle apna khana aur pending bill complete karo.');
   const target=mapDestinations(world).find(p=>p.id===id);if(!target)return;
@@ -482,6 +510,17 @@ function updateTicker() {
   const w = clock.weather;
   if (el) el.textContent = w.loaded ? `${w.temp}°C · ${clock.aqiText()}` : "Gandhinagar · live";
 }
+// Weather landing must reach the HUD chip immediately, not wait for the next
+// hourly tick — and re-render the chip even while the arrival cinematic holds
+// the hourly tick back.
+function onWeatherLoaded() {
+  updateTicker();
+  try {
+    const hr = clock.hour(), { night } = lightingSchedule(hr);
+    const w = clock.weather;
+    hud.setTime(`${fmtHour(hr)} ${clock.mode==='live'?'IST':'PREVIEW'}`, night, w.loaded ? `${w.temp}°C${w.stale?' (last update)':''}` : 'Weather unavailable');
+  } catch { /* HUD not built yet; the hourly tick picks it up */ }
+}
 
 // ---------- landing ----------
 async function beginAt(placeId,authMode=null){
@@ -494,6 +533,8 @@ async function beginAt(placeId,authMode=null){
  else if(authMode==='signin')prof.openSignIn(app);
  else if(authMode==='account'&&app.me?.name)prof.openAccount(app);
 }
+setLoading('Opening the city…',97);
+await paintLoading();
 const titleScreen=createTitleScreen({
  signedIn:!!app.session,places:hubs(),renderer,scene,follow,world,cityObj,metro,lowEnd,tourMode,
  onPlay:id=>beginAt(id),onSignIn:id=>beginAt(id,app.session?'account':'signin'),onSignUp:id=>beginAt(id,'signup'),onCharacter:()=>prof.openCharacterPreview(app)
@@ -714,7 +755,7 @@ progress.track = (ev, payload) => {
 };
 let lastNightKey = "";
 
-setLoading('Ready',100);if(loading){setTimeout(()=>{loading.classList.add('done');setTimeout(()=>loading.remove(),650);},180);}
+setLoading("Ready",100);if(loading){loadingFinished().then(()=>{loading.classList.add("ld-burst");setTimeout(()=>{loading.classList.add("done");setTimeout(()=>loading.remove(),650);},480);});}
 
 // Handy for debugging in the browser console. `?tour` skips the landing and popups and
 // adds shot(placeId) to frame a landmark from the south.
@@ -751,9 +792,11 @@ if (new URLSearchParams(location.search).has("tour")) {
     tourCamera={position:new THREE.Vector3(cp.x,isClub?from[1]:36,cp.z),target:new THREE.Vector3(tp.x,isClub?to[1]:8,tp.z)};
   }
   if(params.get('place')==='swarnim'&&params.get('view')?.startsWith('underpass-')){
-    const {fromCivic,underpassHeight,underpassLaneV,UNDERPASS_ID}=await import('./world/swarnim-layout.js'),view=params.get('view');
-    const poses={'underpass-west':{camera:[-105,1.7,underpassLaneV(UNDERPASS_ID)],target:[-35,2.2,1777]},'underpass-east':{camera:[129,1.7,1772.15],target:[55,2.2,1777]},'underpass-inside':{camera:[0,1.7,underpassLaneV(UNDERPASS_ID)],target:[105,2.0,underpassLaneV(UNDERPASS_ID)]},'underpass-aerial':{camera:[-145,110,1650],target:[10,0,1777]}};
-    const pose=poses[view]||poses['underpass-west'],cp=fromCivic(pose.camera[0],pose.camera[2]),tp=fromCivic(pose.target[0],pose.target[2]),aerial=view==='underpass-aerial',sp=aerial?fromCivic(5,1777):fromCivic(pose.camera[0]+(view==='underpass-east'?3:-3),pose.camera[2]);
+    const {fromCivic,underpassHeight,underpassLaneV,UNDERPASS_ID,GUNDERPASS_ID}=await import('./world/swarnim-layout.js'),view=params.get('view');
+    const onG=view.startsWith('g-underpass'),centreV=onG?968:1777,westBore=onG?underpassLaneV(GUNDERPASS_ID):underpassLaneV(UNDERPASS_ID),eastBore=onG?underpassLaneV(386748566):underpassLaneV(326048215);
+    const poses={'underpass-west':{camera:[-105,1.7,underpassLaneV(UNDERPASS_ID)],target:[-35,2.2,1777]},'underpass-east':{camera:[129,1.7,1772.15],target:[55,2.2,1777]},'underpass-inside':{camera:[0,1.7,underpassLaneV(UNDERPASS_ID)],target:[105,2.0,underpassLaneV(UNDERPASS_ID)]},'underpass-aerial':{camera:[-145,110,1650],target:[10,0,1777]},
+      'g-underpass-west':{camera:[-105,1.7,westBore],target:[-35,2.2,centreV]},'g-underpass-east':{camera:[129,1.7,eastBore],target:[55,2.2,centreV]},'g-underpass-inside':{camera:[0,1.7,westBore],target:[105,2.0,westBore]},'g-underpass-aerial':{camera:[-145,110,centreV-127],target:[10,0,centreV]}};
+    const pose=poses[view]||poses['underpass-west'],cp=fromCivic(pose.camera[0],pose.camera[2]),tp=fromCivic(pose.target[0],pose.target[2]),aerial=view.endsWith('aerial'),sp=aerial?fromCivic(5,centreV):fromCivic(pose.camera[0]+(view.endsWith('east')?3:-3),pose.camera[2]);
     player.teleport(sp.x,sp.z,1.04+Math.PI/2,aerial?.133:underpassHeight(sp.x,sp.z));
     tourCamera={position:new THREE.Vector3(cp.x,pose.camera[1]+(aerial?0:underpassHeight(cp.x,cp.z)),cp.z),target:new THREE.Vector3(tp.x,pose.target[1]+(aerial?0:underpassHeight(tp.x,tp.z)),tp.z)};
   }

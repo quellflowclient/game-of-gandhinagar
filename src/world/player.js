@@ -30,7 +30,7 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
     if(jumpHeight>0)return{error:'Pehle zameen par land hone do.'};
     if(crashed)return{error:'Accident ke baad pehle safe jagah recover karo.'};
     if(!(type in VEHICLES))return{error:'Unknown vehicle'};
-    if(sitting||carrying)return{error:'Pehle table se utho ya table rakh do.'};
+    if(sitting||carrying)return{error:sitting?'Pehle utho, phir ride chuno.':'Pehle table rakh do, phir ride chuno.'};
     if(type===vehicle)return{ok:true};
     if(['car','auto','bike','scooter'].includes(type)){
       const two=['bike','scooter'].includes(type);
@@ -180,9 +180,12 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
     const len = Math.hypot(ix, iz);
     if (len > 1) { if(vehicleRoot){ix=THREE.MathUtils.clamp(ix,-1,1);iz=THREE.MathUtils.clamp(iz,-1,1);}else{ix /= len; iz /= len;} }
     const run = runToggle||Math.hypot(joy.x,joy.y)>0.88||keys.has("ShiftLeft") || keys.has("ShiftRight");
-    const maxSpeed = carrying?1.2:cycling ? VEHICLES.cycle.maxKmh/3.6 : run ? 5.2 : 1.8;
+    // Bicycles obey the same campus limit as bikes and scooters.
+    const cycleKmh=cycling&&navigation?.zones.some(z=>z.id==='ldrp-campus'&&z.contains(pos.x,pos.z))?Math.min(VEHICLES.cycle.maxKmh,CONTENT.gameplay.campusMaxKmh):VEHICLES.cycle.maxKmh;
+    const maxSpeed = carrying?1.2:cycling ? cycleKmh/3.6 : run ? 5.2 : 1.8;
     const target = Math.min(len, 1) * maxSpeed;
-    speedNow += (target - speedNow) * Math.min(1, dt * 6);
+    // Walking responds instantly; a bicycle builds up and coasts down over ~2 s.
+    speedNow += (target - speedNow) * Math.min(1, dt * (cycling ? 1.1 : 6));
 
     if(vehicleRoot){
       const oldX=pos.x,oldZ=pos.z;
@@ -205,6 +208,10 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
         if(!pose){driveSpeed=0;break;}pos.set(x,pose.y,z);heading=angle;vehiclePitch=pose.pitch||0;
       }
       actualSpeed=Math.hypot(pos.x-oldX,pos.z-oldZ)/Math.max(dt,.001);vehicleRoot.position.copy(pos);vehicleRoot.rotation.set(vehiclePitch,heading,0,'YXZ');
+      // The rider must always face the vehicle's front. Mounting snaps the
+      // vehicle to the road's yaw, so without this a bike/scooter rider kept
+      // their on-foot facing and could sit backwards.
+      avatar.root.rotation.y=heading;
       if(actualSpeed>0)for(const fn of listeners.move)fn(actualSpeed*dt,pos);
     } else if (len > 0.05) {
       // Move relative to where the camera is looking.

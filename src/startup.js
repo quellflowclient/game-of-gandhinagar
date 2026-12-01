@@ -1,6 +1,13 @@
 import {browserProblem} from './browser-support.js';
 import {BRAND} from './brand.js';
 
+// The game is a full-screen app: a pinch or trackpad-zoom must never zoom the
+// whole page (iOS Safari ignores user-scalable=no). The map and the 3D view
+// handle their own pinch zoom on their canvases.
+for(const type of ['gesturestart','gesturechange','gestureend'])document.addEventListener(type,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
+addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault();},{passive:false});
+
 function showFailure(message){
  window.gogMusic?.setMaster(false);
  const musicDialog=document.getElementById('music-choice');if(musicDialog?.open)musicDialog.close();

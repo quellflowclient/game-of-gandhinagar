@@ -1,57 +1,287 @@
-/* Game title screen: the playable 3D world stays visible behind the menu. */
-#landing.game-title-screen{position:fixed;inset:0;z-index:50;display:block;width:auto;max-width:none;height:100vh;height:100dvh;min-height:0;padding:0;margin:0;transform:none;overflow:hidden;background:transparent;color:#f4f5e8;text-align:left;isolation:isolate}
-#landing .title-vignette{position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,#091a23d9 0%,#0c20269c 31%,#112b3210 67%),linear-gradient(0deg,#081c26f5 0%,#0e253744 34%,transparent 65%),linear-gradient(180deg,#0a213775,transparent 25%)}
-#landing .title-header{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:calc(24px + env(safe-area-inset-top)) 36px 20px}
-#landing .title-mode{display:flex;align-items:center;gap:10px;color:#e9d4a4;font:700 10px/1.5 Inter,system-ui;letter-spacing:.17em}
-#landing .title-mode>span{font-size:23px;line-height:1;color:#f2d699}
-#landing .title-tools{display:flex;align-items:center;gap:10px}
-#landing #music-mute,#landing .title-pause{position:static;inset:auto;z-index:auto;min-height:40px;min-width:45px;padding:9px 13px;border:1px solid #f0e8ce38;border-radius:9px;background:#0c263879;backdrop-filter:blur(12px);color:#e0eddf;box-shadow:none;font:500 10px/1.5 Inter,system-ui;white-space:nowrap}
-#landing .title-main{position:absolute;inset:0;pointer-events:none}
-#landing .title-logo{position:absolute;top:25%;left:6%;max-width:60%;pointer-events:auto;animation:title-appear .7s ease-out both}
-#landing .title-logo>p{margin:0 0 7px;color:#c8dcd0;font:800 16px/1.3 Inter,system-ui;letter-spacing:.3em}
-#landing .title-logo h1{display:block;margin:0;color:#f7f4e5;font:800 clamp(38px,5.3vw,82px)/.98 Inter,system-ui;letter-spacing:-.065em;text-shadow:0 4px 22px #0610196b;white-space:normal;overflow-wrap:normal}
-#landing .title-logo>span{display:block;margin-top:18px;color:#edce96;font:600 23px/1.5 'Baloo Bhai 2',system-ui;letter-spacing:.01em;text-shadow:0 2px 8px #071a2966}
-#landing .title-actions{position:absolute;left:6%;bottom:26%;display:grid;gap:11px;width:290px;pointer-events:auto;animation:title-appear .7s .15s ease-out both}
-#landing .title-play{display:flex;align-items:center;justify-content:flex-start;gap:21px;width:100%;min-height:76px;padding:14px 24px;border:1px solid #fff0bd;border-radius:12px;background:linear-gradient(130deg,#f8dfa8,#dcb775);color:#183429;box-shadow:0 9px 24px #05182245,inset 0 1px #ffffff87;text-align:left;transition:transform .18s,filter .18s}
-#landing .title-play-icon{font-size:25px;color:#30533c;filter:drop-shadow(0 2px 0 #fff6)}
-#landing .title-play>span:last-child{display:grid;gap:3px}#landing .title-play b{font:800 24px/1.1 Inter,system-ui;letter-spacing:.06em}#landing .title-play small{color:#48613f;font:500 10px/1.5 Inter,system-ui}
-#landing .title-play:hover{transform:translateY(-2px);filter:brightness(1.08)}
-#landing .title-signin{min-height:44px;width:100%;padding:11px 20px;border:1px solid #d0e6d34d;border-radius:10px;background:#123d3873;backdrop-filter:blur(12px);color:#d9ecdb;font:600 12px/1.5 Inter,system-ui;text-align:center}
-#landing .title-signin:hover{background:#2d5e4c9c}
-#landing .title-play-note{position:absolute;left:6%;bottom:calc(26% - 35px);margin:0;color:#b9d0c1;font:400 10px/1.5 Inter,system-ui;letter-spacing:.06em}
-#landing .title-now{position:absolute;top:112px;right:36px;display:grid;gap:6px;max-width:240px;padding:15px 18px;border:1px solid #d4e4d535;border-left:2px solid #e1c38c;border-radius:3px 10px 10px 3px;background:#122f3b91;backdrop-filter:blur(12px);color:#eff2df}
-#landing .title-now>span{color:#b6cbbc;font:600 7px/1.5 Inter,system-ui;letter-spacing:.18em}#landing .title-area-name{color:#f5e7c7;font:600 15px/1.4 Inter,system-ui}#landing .title-now>small{color:#99b6a9;font:400 9px/1.5 Inter,system-ui}
-#landing .title-footer{position:absolute;inset:auto 0 0;display:block;width:100%;max-width:none;min-width:0;margin:0;padding:20px 36px calc(15px + env(safe-area-inset-bottom));border:0;color:#b0c8bb;font:400 10px/1.5 Inter,system-ui;box-sizing:border-box}
-#landing .title-area-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;max-width:1050px;margin:0 auto 12px;color:#cbd6bd;font:600 8px/1.5 Inter,system-ui;letter-spacing:.16em}
-#landing .title-area-heading>span:last-child{color:#80a79b;font-size:7px}
-#landing .title-areas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;width:100%;max-width:1050px;margin:auto}
-#landing .title-area{display:flex;align-items:center;gap:12px;min-width:0;min-height:62px;padding:12px 15px;border:1px solid #96bcb148;border-radius:10px;background:#0f2b3cc9;backdrop-filter:blur(12px);color:#cfdfd1;box-shadow:0 4px 14px #07142020;text-align:left;transition:border-color .15s,background .15s,transform .15s}
-#landing .title-area>span{color:#7fa797;font:500 9px/1.3 Inter,system-ui;font-variant-numeric:tabular-nums}
-#landing .title-area>b{color:inherit;font:600 12px/1.4 Inter,system-ui;white-space:normal}
-#landing .title-area[aria-pressed=true]{border-color:#e5c889;background:#d9bb7b;color:#203d32;box-shadow:0 0 20px #c5ab6830,inset 0 1px #fff6}
-#landing .title-area[aria-pressed=true]>span{color:#65704e}
-#landing .title-area:hover{border-color:#d6d8ac;transform:translateY(-2px)}
-#landing .title-bottom{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:17px;color:#7d9e91;font:400 8px/1.6 Inter,system-ui}
-#landing .title-bottom a{color:#94b0a0;text-decoration:none}#landing .title-bottom a:hover{text-decoration:underline}
-#landing .title-bottom nav{display:flex;align-items:center;gap:22px}#landing .title-bottom nav>a{display:inline-flex;align-items:center;min-height:28px}
-#landing button:focus-visible,#landing a:focus-visible{outline:3px solid #f1db9d;outline-offset:4px}
-@keyframes title-appear{from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:translateY(0)}}
-@media(max-width:1000px){#landing .title-logo{left:5%;top:24%;max-width:75%}#landing .title-logo h1{font-size:clamp(35px,5.5vw,64px)}#landing .title-actions{left:5%;bottom:27%;width:260px}#landing .title-play-note{left:5%;bottom:calc(27% - 32px)}#landing .title-area{gap:8px;padding:11px;min-height:59px}#landing .title-area>b{font-size:11px}}
-@media(max-width:700px){
- #landing .title-header{padding:calc(17px + env(safe-area-inset-top)) 19px 15px;gap:10px}#landing .title-mode{font-size:8px;letter-spacing:.13em;gap:7px}#landing .title-mode>span{font-size:20px}#landing .title-tools{gap:6px}#landing #music-mute,#landing .title-pause{padding:8px 10px;font-size:9px;min-height:37px;border-radius:8px}
- #landing .title-vignette{background:linear-gradient(0deg,#071e2dfc 0%,#0b263e8a 26%,#0c243829 52%,#0a1c33b5 100%),linear-gradient(90deg,#0a24326e,transparent 85%)}
- #landing .title-logo{top:100px;left:22px;right:20px;max-width:none}#landing .title-logo>p{font-size:11px;letter-spacing:.23em;margin-bottom:8px}#landing .title-logo h1{font-size:clamp(33px,9.2vw,57px);line-height:1.05;letter-spacing:-.06em}#landing .title-logo>span{font-size:17px;margin-top:10px}
- #landing .title-actions{left:20px;right:20px;bottom:180px;display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:9px;width:auto}#landing .title-play{min-height:64px;padding:11px 17px;gap:16px;border-radius:10px}#landing .title-play-icon{font-size:20px}#landing .title-play b{font-size:22px}#landing .title-play small{font-size:8px}#landing .title-signin{height:64px;padding:9px;font-size:11px;border-radius:10px}
- #landing .title-play-note{left:22px;bottom:157px;font-size:9px;letter-spacing:.04em}#landing .title-now{display:none}
- #landing .title-footer{padding:0 20px calc(8px + env(safe-area-inset-bottom))}#landing .title-area-heading{gap:10px;margin-bottom:9px;font-size:7px;letter-spacing:.12em}#landing .title-area-heading>span:last-child{font-size:6px}
- #landing .title-areas{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#landing .title-area{display:block;min-height:42px;padding:7px 8px;border-radius:7px}#landing .title-area>span{display:none}#landing .title-area>b{font-size:9px;line-height:1.3}#landing .title-area[aria-pressed=true]{box-shadow:0 0 11px #e7bd5e22}
- #landing .title-bottom{margin-top:8px;font-size:6px;gap:8px}#landing .title-bottom nav{gap:14px;font-size:8px}#landing .title-bottom nav>a{min-height:25px}
+/* BRO title screen. The live 3D city renders behind this layer.
+   Layouts: desktop (>900px), tablet (701–900px), phone portrait (≤700px, bottom
+   sheet) and short landscape phones (height ≤500px). Every layout is a grid or
+   flex flow, so nothing overlaps at any size. */
+#landing.game-title-screen{
+ --ink:#071722;--glass:rgba(9,27,38,.62);--glass-strong:rgba(8,23,33,.86);--line:rgba(214,232,222,.16);--line-strong:rgba(214,232,222,.28);
+ --cream:#f5f1e3;--muted:#a9bfb5;--soft:#cfdcd4;--gold:#e9c98a;--gold-hi:#f8e2ad;--gold-lo:#cfa45a;--gold-ink:#1b3226;--live:#7fe0b0;
+ --pad:clamp(20px,4vw,56px);--radius:16px;--blur:blur(16px) saturate(1.25);
+ position:fixed;inset:0;z-index:50;display:grid;gap:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;width:auto;max-width:none;height:100vh;height:100dvh;min-height:0;margin:0;padding:0;transform:none;overflow:hidden;
+ background:transparent;color:var(--cream);text-align:left;isolation:isolate;font:400 14px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;
 }
-@media(max-width:359px){#landing .title-header{padding-left:16px;padding-right:16px}#landing .title-mode{font-size:7px}#landing #music-mute,#landing .title-pause{font-size:8px;padding:8px}#landing .title-logo{left:18px;right:18px;top:86px}#landing .title-logo h1{font-size:31px}#landing .title-logo>span{font-size:15px;margin-top:7px}#landing .title-actions{left:16px;right:16px;bottom:174px;grid-template-columns:minmax(0,1fr) 76px;gap:7px}#landing .title-play{padding:10px 14px;gap:12px;min-height:60px}#landing .title-play b{font-size:21px}#landing .title-play small{font-size:7px}#landing .title-signin{height:60px;font-size:10px}#landing .title-play-note{left:18px;bottom:153px;font-size:8px}#landing .title-footer{padding-left:16px;padding-right:16px}#landing .title-area{padding:7px 6px;min-height:41px}#landing .title-area>b{font-size:8px}#landing .title-bottom{font-size:5px}#landing .title-bottom nav{font-size:7px;gap:11px}}
-@media(orientation:landscape) and (max-height:600px) and (min-width:701px){#landing .title-header{padding:12px 24px}#landing .title-logo{top:21%;left:5%}#landing .title-logo>p{font-size:10px;margin-bottom:4px}#landing .title-logo h1{font-size:40px}#landing .title-logo>span{font-size:16px;margin-top:7px}#landing .title-actions{bottom:31%;left:5%;width:245px;display:grid;grid-template-columns:1fr 76px;gap:7px}#landing .title-play{min-height:53px;padding:9px 13px;gap:13px;border-radius:9px}#landing .title-play b{font-size:19px}#landing .title-play small{font-size:7px}#landing .title-play-icon{font-size:19px}#landing .title-signin{min-height:53px;font-size:10px;padding:9px}#landing .title-play-note{bottom:calc(31% - 21px);font-size:8px}#landing .title-now{top:72px;right:24px;padding:11px 14px}#landing .title-now small{display:none}#landing .title-footer{padding:10px 24px 5px}#landing .title-area-heading{margin-bottom:7px;font-size:7px}#landing .title-area{min-height:43px;padding:8px 10px}#landing .title-area>b{font-size:10px}#landing .title-bottom{margin-top:6px;font-size:6px}#landing .title-bottom nav>a{min-height:22px}}
-@media(prefers-reduced-motion:reduce){#landing .title-logo,#landing .title-actions{animation:none}#landing .title-play,#landing .title-area{transition:none}}
-#landing .title-character{min-height:34px;padding:6px 10px;border:0;border-radius:8px;background:#102e3c66;color:#d0dfcc;font:500 10px/1.6 Inter,system-ui;text-align:center}#landing .title-character:hover{background:#244e4a99}@media(max-width:700px){#landing .title-character{grid-column:1/-1;min-height:31px;font-size:9px}}
-#landing .title-auth{display:flex;gap:9px;min-width:0}#landing .title-auth>.title-signin{flex:1;min-width:0}
-#landing .title-signup{background:#e6e8d9;color:#203f34;border-color:#f5edd3b0}#landing .title-signup:hover{background:#fff3d2}
-@media(max-width:700px){#landing .title-actions{grid-template-columns:1fr}#landing .title-auth>.title-signin{height:auto;min-height:44px}#landing .title-character{grid-column:auto}}
-@media(orientation:landscape) and (max-height:600px) and (min-width:701px){#landing .title-actions{width:min(410px,52vw);grid-template-columns:1.15fr 1fr}#landing .title-auth{gap:6px}#landing .title-auth>.title-signin{min-height:53px;padding:7px}#landing .title-character{grid-column:1/-1}}
+#landing.game-title-screen *,#landing.game-title-screen *::before,#landing.game-title-screen *::after{box-sizing:border-box}
+#landing.game-title-screen button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#landing.game-title-screen.gone{opacity:0;transition:opacity .5s}
+
+/* Readability shade over the 3D preview. */
+#landing.game-title-screen .bro-shade{position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:
+  radial-gradient(120% 90% at 0% 45%,rgba(5,16,24,.86) 0%,rgba(5,16,24,.55) 38%,rgba(5,16,24,0) 68%),
+  linear-gradient(0deg,rgba(4,14,21,.95) 0%,rgba(4,14,21,.55) 24%,rgba(4,14,21,0) 46%),
+  linear-gradient(180deg,rgba(4,14,21,.6) 0%,rgba(4,14,21,0) 18%)}
+
+/* ---------- header ---------- */
+#landing .bro-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(20px + env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right)) 12px max(var(--pad),env(safe-area-inset-left))}
+#landing .bro-mode{display:flex;align-items:center;gap:12px;min-width:0;color:var(--gold);font:700 11px/1 Inter,system-ui;letter-spacing:.2em;text-transform:uppercase}
+#landing .bro-mode-mark{font-size:20px;letter-spacing:0;color:var(--gold-hi)}
+#landing .bro-live{display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:var(--soft);font:600 11px/1 Inter,system-ui;letter-spacing:.04em;text-transform:none;white-space:nowrap}
+#landing .bro-live i{width:7px;height:7px;border-radius:50%;background:var(--live);box-shadow:0 0 0 3px rgba(127,224,176,.18);animation:bro-pulse 2.4s ease-in-out infinite}
+#landing .bro-tools{display:flex;align-items:center;gap:8px;flex:none}
+#landing #music-mute,#landing .bro-tool{position:static;inset:auto;z-index:auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;padding:0 14px;border:1px solid var(--line-strong);border-radius:12px;background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:var(--cream);box-shadow:none;font:600 12px/1 Inter,system-ui;white-space:nowrap;transition:background .15s,border-color .15s}
+#landing #music-mute[hidden]{display:none}
+#landing #music-mute:hover,#landing .bro-tool:hover{background:rgba(24,56,66,.8);border-color:rgba(233,201,138,.5)}
+#landing .bro-pause-glyph{display:block;width:10px;height:11px;border-left:3px solid currentColor;border-right:3px solid currentColor}
+#landing .bro-pause[aria-pressed=true] .bro-pause-glyph{width:10px;border:0;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
+
+/* ---------- main grid (desktop) ---------- */
+#landing .bro-main{display:grid;min-width:0;min-height:0;padding:0 max(var(--pad),env(safe-area-inset-right)) 0 max(var(--pad),env(safe-area-inset-left));
+ grid-template-columns:minmax(0,500px) minmax(0,1fr) minmax(250px,330px);grid-template-rows:minmax(0,1fr) auto auto auto;
+ grid-template-areas:"hero . now" "actions . ." "ahead ahead ahead" "areas areas areas";column-gap:32px}
+#landing .bro-dock{display:contents}
+#landing .bro-hero{grid-area:hero;align-self:end;display:flex;flex-direction:column;align-items:flex-start;gap:14px;min-height:0;padding-bottom:22px;animation:bro-rise .7s cubic-bezier(.2,.7,.2,1) both}
+#landing .bro-logo-wrap{margin:0;line-height:0;width:clamp(280px,32vw,460px);max-width:100%}
+#landing .bro-logo-wrap .bro-logo{width:100%;height:auto;max-height:28dvh;object-fit:contain;object-position:left center;filter:drop-shadow(0 14px 28px rgba(2,10,16,.55))}
+#landing .bro-tagline{margin:-4px 0 0;color:var(--gold);font:600 22px/1.3 'Baloo Bhai 2',system-ui;letter-spacing:.01em;text-shadow:0 2px 12px rgba(4,14,21,.6)}
+#landing .bro-lede{margin:0;max-width:42ch;color:var(--soft);font:400 15px/1.6 Inter,system-ui;text-shadow:0 1px 10px rgba(4,14,21,.7)}
+#landing .bro-features{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 0;padding:0;list-style:none}
+#landing .bro-features li{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:6px 12px 6px 9px;border:1px solid var(--line);border-radius:999px;background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:var(--cream);font:600 12px/1 Inter,system-ui;letter-spacing:.02em}
+#landing .bro-ico{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;color:var(--gold)}
+#landing .bro-ico svg{width:100%;height:100%}
+
+/* Starting-area card. */
+#landing .bro-now{grid-area:now;align-self:start;margin-top:12px;display:grid;gap:12px;padding:20px 22px;border:1px solid var(--line);border-radius:var(--radius);background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:0 18px 40px rgba(2,10,16,.28);animation:bro-rise .7s .1s cubic-bezier(.2,.7,.2,1) both}
+#landing .bro-eyebrow{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font:700 11px/1 Inter,system-ui;letter-spacing:.18em;text-transform:uppercase}
+#landing .bro-eyebrow .bro-ico{width:15px;height:15px}
+#landing .bro-now-head{display:flex;align-items:center;gap:14px}
+#landing .bro-now-index{flex:none;display:grid;place-items:center;width:46px;height:46px;border:1px solid rgba(233,201,138,.45);border-radius:12px;background:rgba(233,201,138,.1);color:var(--gold-hi);font:700 15px/1 Inter,system-ui;font-variant-numeric:tabular-nums}
+#landing .bro-now-name{display:block;color:var(--cream);font:700 20px/1.2 Inter,system-ui;letter-spacing:-.01em}
+#landing .bro-now-tag{display:block;margin-top:3px;color:var(--gold);font:600 12px/1.3 Inter,system-ui}
+#landing .bro-now-about{margin:0;color:var(--soft);font:400 13px/1.6 Inter,system-ui}
+
+/* Actions. */
+#landing .bro-actions{grid-area:actions;display:grid;gap:10px;width:100%;max-width:400px;padding-bottom:26px;animation:bro-rise .7s .15s cubic-bezier(.2,.7,.2,1) both}
+#landing .bro-play{position:relative;display:flex;align-items:center;gap:16px;width:100%;min-height:74px;padding:12px 16px 12px 14px;border:1px solid rgba(255,240,200,.8);border-radius:var(--radius);overflow:hidden;
+ background:linear-gradient(135deg,var(--gold-hi) 0%,var(--gold) 48%,var(--gold-lo) 100%);color:var(--gold-ink);text-align:left;box-shadow:0 14px 34px rgba(207,164,90,.28),inset 0 1px rgba(255,255,255,.7);transition:transform .18s,box-shadow .18s}
+#landing .bro-play::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);transform:translateX(-120%);animation:bro-sheen 4.5s 1.2s ease-in-out infinite;pointer-events:none}
+#landing .bro-play:hover{transform:translateY(-2px);box-shadow:0 20px 40px rgba(207,164,90,.36),inset 0 1px rgba(255,255,255,.7)}
+#landing .bro-play:active{transform:translateY(0) scale(.99)}
+#landing .bro-play-icon{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:12px;background:var(--gold-ink);color:var(--gold-hi)}
+#landing .bro-play-icon .bro-ico{width:22px;height:22px;color:inherit;margin-left:2px}
+#landing .bro-play-text{display:grid;gap:4px;min-width:0;flex:1}
+#landing .bro-play-text b{font:800 22px/1 Inter,system-ui;letter-spacing:.12em}
+#landing .bro-play-text small{overflow:hidden;color:#3d5440;font:600 12px/1.3 Inter,system-ui;white-space:nowrap;text-overflow:ellipsis}
+#landing .bro-play-arrow{flex:none;font:600 22px/1 Inter,system-ui;opacity:.75;transition:transform .18s}
+#landing .bro-play:hover .bro-play-arrow{transform:translateX(3px)}
+#landing .bro-auth{display:flex;gap:10px}
+#landing .bro-btn{flex:1;min-width:0;min-height:48px;padding:12px 16px;border-radius:12px;font:600 14px/1 Inter,system-ui;text-align:center;transition:background .15s,border-color .15s}
+#landing .bro-btn-light{border:1px solid rgba(255,248,226,.9);background:var(--cream);color:var(--gold-ink)}
+#landing .bro-btn-light:hover{background:#fff7e0}
+#landing .bro-btn-glass{border:1px solid var(--line-strong);background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:var(--cream)}
+#landing .bro-btn-glass:hover{background:rgba(24,56,66,.8);border-color:rgba(233,201,138,.5)}
+#landing .bro-character{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 12px;border:0;border-radius:12px;background:transparent;color:var(--soft);font:600 13px/1 Inter,system-ui}
+#landing .bro-character:hover{background:rgba(255,255,255,.06);color:var(--cream)}
+#landing .bro-character .bro-ico{width:17px;height:17px}
+
+/* Area selector. */
+#landing .bro-areas-head{grid-area:ahead;display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
+#landing .bro-count{color:var(--muted);font:500 12px/1 Inter,system-ui}
+#landing .bro-areas{grid-area:areas;position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+#landing .bro-area{position:relative;display:flex;align-items:center;gap:12px;min-width:0;min-height:72px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:var(--cream);text-align:left;transition:border-color .15s,background .15s,transform .15s}
+#landing .bro-area:hover{border-color:rgba(233,201,138,.45);transform:translateY(-2px)}
+#landing .bro-area-index{flex:none;color:var(--muted);font:700 12px/1 Inter,system-ui;font-variant-numeric:tabular-nums}
+#landing .bro-area-text{display:grid;gap:4px;min-width:0}
+#landing .bro-area-text b{overflow:hidden;font:600 14px/1.2 Inter,system-ui;white-space:nowrap;text-overflow:ellipsis}
+#landing .bro-area-text small{overflow:hidden;color:var(--muted);font:500 12px/1.2 Inter,system-ui;white-space:nowrap;text-overflow:ellipsis}
+#landing .bro-area[aria-pressed=true]{border-color:var(--gold);background:linear-gradient(160deg,rgba(233,201,138,.28),rgba(233,201,138,.1));box-shadow:0 0 0 1px rgba(233,201,138,.35),0 10px 26px rgba(207,164,90,.18)}
+#landing .bro-area[aria-pressed=true] .bro-area-index,#landing .bro-area[aria-pressed=true] small{color:var(--gold-hi)}
+
+/* ---------- footer ---------- */
+#landing .bro-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px max(var(--pad),env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left));color:var(--muted);font:500 12px/1.4 Inter,system-ui}
+#landing .bro-footer a{display:inline-flex;align-items:center;min-height:32px;color:var(--muted);text-decoration:none}
+#landing .bro-footer a:hover{color:var(--cream);text-decoration:underline}
+#landing .bro-footer nav{display:flex;align-items:center;gap:22px}
+
+#landing button:focus-visible,#landing a:focus-visible{outline:3px solid var(--gold-hi);outline-offset:3px}
+
+@keyframes bro-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes bro-sheen{0%,70%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+@keyframes bro-pulse{0%,100%{box-shadow:0 0 0 3px rgba(127,224,176,.18)}50%{box-shadow:0 0 0 6px rgba(127,224,176,.05)}}
+
+/* Shorter desktop/tablet windows: drop secondary copy before anything overlaps. */
+@media(min-width:701px) and (max-height:780px){#landing .bro-lede{display:none}#landing .bro-hero{gap:10px;padding-bottom:16px}}
+@media(min-width:701px) and (max-height:700px){#landing .bro-features{display:none}#landing .bro-logo-wrap .bro-logo{max-height:22dvh}#landing .bro-actions{padding-bottom:18px}#landing .bro-play{min-height:64px}}
+@media(min-width:701px) and (max-height:600px){#landing .bro-tagline{display:none}#landing .bro-logo-wrap .bro-logo{max-height:18dvh}}
+
+/* ---------- tablet ---------- */
+@media(max-width:1100px){#landing .bro-main{grid-template-columns:minmax(0,460px) minmax(0,1fr) minmax(230px,290px);column-gap:24px}#landing .bro-area{gap:10px;padding:12px}#landing .bro-area-text b{font-size:13px}}
+@media(max-width:900px){
+ #landing .bro-main{grid-template-columns:minmax(0,1fr);grid-template-areas:"hero" "actions" "ahead" "areas"}
+ #landing .bro-now{display:none}
+ #landing .bro-areas{gap:8px}#landing .bro-area{display:grid;gap:6px;min-height:76px;padding:12px}
+}
+
+/* ---------- phone portrait: hero on top, bottom sheet below ---------- */
+@media(max-width:700px){
+ #landing.game-title-screen{--pad:18px}
+ #landing .bro-shade{background:linear-gradient(180deg,rgba(4,14,21,.88) 0%,rgba(4,14,21,.55) 28%,rgba(4,14,21,.08) 52%,rgba(4,14,21,.5) 72%,rgba(4,14,21,.9) 100%)}
+ #landing .bro-header{padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:6px;gap:10px}
+ #landing .bro-mode{gap:9px}#landing .bro-mode>span:nth-child(2){display:none}
+ #landing .bro-live{padding:6px 11px}
+ #landing #music-mute,#landing .bro-tool{padding:0 12px}
+ #landing .bro-pause .label{display:none}
+ #landing .bro-main{display:flex;flex-direction:column;padding:0}
+ #landing .bro-hero{align-self:stretch;align-items:center;gap:10px;padding:6px 20px 12px;text-align:center}
+ #landing .bro-logo-wrap{width:min(340px,80vw)}
+ #landing .bro-logo-wrap .bro-logo{max-height:21dvh;object-position:center}
+ #landing .bro-tagline{margin:-2px 0 0;font-size:19px}
+ #landing .bro-lede{max-width:34ch;font-size:14px}
+ #landing .bro-features{justify-content:center;gap:6px}
+ #landing .bro-features li{min-height:30px;padding:5px 10px 5px 8px;font-size:12px}
+ #landing .bro-ico{width:16px;height:16px}
+ /* bottom sheet */
+ #landing .bro-dock{display:flex;flex-direction:column;gap:12px;min-width:0;margin-top:auto;padding:16px 16px 4px;border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;background:var(--glass-strong);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:0 -18px 40px rgba(2,10,16,.35);animation:bro-rise .6s .1s cubic-bezier(.2,.7,.2,1) both}
+ #landing .bro-areas-head{margin:0;padding:0 2px}
+ #landing .bro-areas{display:none}
+ #landing .bro-picker{display:grid}
+ #landing .bro-actions{max-width:none;gap:10px;padding:0;animation:none}
+ #landing .bro-play{min-height:64px;gap:14px;padding:10px 14px 10px 10px}
+ #landing .bro-play-icon{width:44px;height:44px}
+ #landing .bro-play-text b{font-size:20px}
+ #landing .bro-character{justify-self:center}
+ #landing .bro-footer{justify-content:center;flex-wrap:wrap;gap:2px 16px;padding-top:2px;background:var(--glass-strong);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border-left:1px solid var(--line);border-right:1px solid var(--line);font-size:11px}
+ #landing .bro-footer nav{gap:18px}
+ #landing .bro-footer a{min-height:36px}
+}
+/* Shorter phones: keep the essentials above the sheet. */
+@media(max-width:700px) and (max-height:760px){#landing .bro-lede{display:none}}
+@media(max-width:700px) and (max-height:680px){#landing .bro-features{display:none}#landing .bro-logo-wrap .bro-logo{max-height:17dvh}#landing .bro-tagline{font-size:17px}#landing .bro-play{min-height:58px}#landing .bro-btn{min-height:44px}#landing .bro-character{min-height:40px}}
+@media(max-width:700px) and (max-height:600px){#landing .bro-tagline{display:none}#landing .bro-logo-wrap .bro-logo{max-height:14dvh}#landing .bro-dock{gap:9px;padding-top:12px}}
+@media(max-width:374px){#landing .bro-live{display:none}#landing .bro-play-text small{font-size:11px}#landing .bro-btn{font-size:13px}}
+
+/* ---------- landscape phones (short screens) ---------- */
+@media(orientation:landscape) and (max-height:500px){
+ #landing.game-title-screen{--pad:20px}
+ #landing .bro-shade{background:radial-gradient(130% 120% at 0% 40%,rgba(5,16,24,.88) 0%,rgba(5,16,24,.5) 45%,rgba(5,16,24,.15) 75%),linear-gradient(0deg,rgba(4,14,21,.85),rgba(4,14,21,0) 40%)}
+ #landing .bro-header{padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:4px}
+ #landing .bro-mode>span:nth-child(2){display:none}#landing .bro-pause .label{display:none}
+ #landing .bro-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"hero ahead" "actions areas";column-gap:24px;row-gap:8px;align-content:center;padding-top:0}
+ #landing .bro-now,#landing .bro-lede,#landing .bro-features,#landing .bro-tagline{display:none}
+ #landing .bro-dock{display:contents}
+ #landing .bro-hero{align-self:end;padding:0}
+ #landing .bro-logo-wrap{width:min(260px,38vw)}#landing .bro-logo-wrap .bro-logo{max-height:22dvh}
+ #landing .bro-actions{align-self:start;gap:7px;padding:0;max-width:none}
+ #landing .bro-play{min-height:52px;padding:6px 12px 6px 8px;gap:12px}#landing .bro-play-icon{width:38px;height:38px}#landing .bro-play-text b{font-size:18px}
+ #landing .bro-btn{min-height:42px;padding:8px}#landing .bro-character{min-height:34px;font-size:12px}
+ #landing .bro-areas-head{align-self:end;margin:0}
+ #landing .bro-areas{align-self:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #landing .bro-area{display:flex;min-height:44px;padding:7px 10px;gap:8px}#landing .bro-area-text small{display:none}
+ #landing .bro-footer{padding-top:4px;padding-bottom:calc(6px + env(safe-area-inset-bottom));font-size:11px}#landing .bro-footer a{min-height:28px}
+}
+
+@media(prefers-reduced-motion:reduce){
+ #landing .bro-hero,#landing .bro-now,#landing .bro-actions,#landing .bro-dock{animation:none}
+ #landing .bro-play::after,#landing .bro-live i{animation:none}
+ #landing .bro-play,#landing .bro-area,#landing .bro-play-arrow{transition:none}
+}
+
+/* PLAY subtitle: "Explore as a visitor · Area" on wide screens, "Start at Area" on phones. */
+#landing .bro-play-area::before{content:' · '}
+@media(max-width:700px){
+ #landing .bro-play-mode{display:none}
+ #landing .bro-play-area::before{content:'Start at '}
+ #landing .bro-hero{overflow:hidden}
+ #landing .bro-footer{gap:0 14px}
+}
+/* Phone heights / widths where the feature chips would wrap under the sheet. */
+@media(max-width:700px) and (max-height:740px){#landing .bro-features{display:none}}
+@media(max-width:374px){
+ #landing .bro-features{display:none}
+ #landing .bro-mode>span:nth-child(2){display:inline}
+ #landing .bro-footer{font-size:11px;gap:0 12px}
+ #landing .bro-footer nav{gap:14px}
+}
+
+/* Phone area picker (replaces the swipe strip): ‹ card › plus dots. */
+#landing .bro-picker{display:none;gap:10px}
+#landing .bro-pick-row{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:stretch;gap:8px}
+#landing .bro-pick-arrow{display:grid;place-items:center;min-height:64px;border:1px solid var(--line-strong);border-radius:14px;background:rgba(255,255,255,.04);color:var(--gold-hi);font:300 30px/1 Inter,system-ui;transition:background .15s,border-color .15s,transform .12s}
+#landing .bro-pick-arrow:hover{background:rgba(233,201,138,.12);border-color:rgba(233,201,138,.5)}
+#landing .bro-pick-arrow:active{transform:scale(.94)}
+#landing .bro-pick-card{position:relative;display:flex;align-items:center;min-width:0;min-height:64px;padding:10px 14px;overflow:hidden;border:1px solid var(--gold);border-radius:14px;background:linear-gradient(160deg,rgba(233,201,138,.26),rgba(233,201,138,.08));box-shadow:0 0 0 1px rgba(233,201,138,.3),0 10px 26px rgba(207,164,90,.16);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#landing .bro-pick-body{display:flex;align-items:center;gap:12px;min-width:0}
+#landing .bro-pick-body.from-right{animation:bro-pick-r .32s cubic-bezier(.2,.8,.2,1)}
+#landing .bro-pick-body.from-left{animation:bro-pick-l .32s cubic-bezier(.2,.8,.2,1)}
+#landing .bro-pick-index{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--gold-ink);color:var(--gold-hi);font:700 13px/1 Inter,system-ui;font-variant-numeric:tabular-nums}
+#landing .bro-pick-text{display:grid;gap:4px;min-width:0}
+#landing .bro-pick-text b{overflow:hidden;color:var(--cream);font:700 16px/1.2 Inter,system-ui;white-space:nowrap;text-overflow:ellipsis}
+#landing .bro-pick-text small{overflow:hidden;color:var(--gold-hi);font:600 12px/1.2 Inter,system-ui;white-space:nowrap;text-overflow:ellipsis}
+#landing .bro-dots{display:flex;justify-content:center;gap:6px}
+#landing .bro-dot{width:30px;height:24px;padding:0;border:0;background:transparent;display:grid;place-items:center}
+#landing .bro-dot::before{content:'';width:8px;height:8px;border-radius:999px;background:rgba(214,232,222,.3);transition:width .25s,background .25s}
+#landing .bro-dot[aria-pressed=true]::before{width:22px;background:var(--gold)}
+@keyframes bro-pick-r{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes bro-pick-l{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+@media(max-width:700px){#landing .bro-picker{display:grid}}
+@media(orientation:landscape) and (max-height:500px){#landing .bro-picker{display:none}#landing .bro-areas{display:grid}}
+@media(prefers-reduced-motion:reduce){#landing .bro-pick-body.from-right,#landing .bro-pick-body.from-left{animation:none}#landing .bro-dot::before{transition:none}}
+
+/* ---------- night backdrop: drifting glow, twinkling stars, phone skyline ---------- */
+#landing .bro-bg{position:absolute;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
+#landing .bro-glow{position:absolute;display:block;border-radius:50%;filter:blur(60px);mix-blend-mode:screen}
+#landing .bro-glow.g1{top:-18%;right:-10%;width:60vmax;height:60vmax;background:radial-gradient(closest-side,rgba(233,201,138,.34),rgba(233,201,138,0));animation:bro-drift-a 22s ease-in-out infinite alternate}
+#landing .bro-glow.g2{bottom:-30%;left:-20%;width:70vmax;height:70vmax;background:radial-gradient(closest-side,rgba(64,170,160,.26),rgba(64,170,160,0));animation:bro-drift-b 26s ease-in-out infinite alternate}
+#landing .bro-stars{position:absolute;inset:0 0 35% 0;display:block;opacity:.9;
+ background-image:radial-gradient(1.2px 1.2px at 20px 30px,#fff 50%,transparent 51%),radial-gradient(1px 1px at 90px 110px,#fff 50%,transparent 51%),radial-gradient(1.6px 1.6px at 160px 60px,#fbe7b8 50%,transparent 51%),radial-gradient(1px 1px at 210px 160px,#fff 50%,transparent 51%),radial-gradient(1.2px 1.2px at 60px 190px,#fff 50%,transparent 51%);
+ background-size:240px 220px;-webkit-mask-image:linear-gradient(180deg,#000 40%,transparent);mask-image:linear-gradient(180deg,#000 40%,transparent);animation:bro-twinkle 4.5s ease-in-out infinite}
+#landing .bro-stars.s2{background-size:330px 290px;background-position:70px 40px;opacity:.6;animation-duration:6.5s;animation-delay:-2s}
+#landing .bro-skyline{display:none}
+@keyframes bro-drift-a{from{transform:translate(0,0) scale(1)}to{transform:translate(-8vmax,6vmax) scale(1.15)}}
+@keyframes bro-drift-b{from{transform:translate(0,0) scale(1.1)}to{transform:translate(10vmax,-6vmax) scale(.95)}}
+@keyframes bro-twinkle{0%,100%{opacity:.9}50%{opacity:.35}}
+@keyframes bro-train{from{transform:translateX(-90px)}to{transform:translateX(420px)}}
+@keyframes bro-window{0%,100%{opacity:.95}50%{opacity:.25}}
+@media(max-width:700px){
+ /* Lighter top so the sky, glow and stars read; the skyline crowns the sheet. */
+ #landing .bro-shade{background:linear-gradient(180deg,rgba(4,14,21,.55) 0%,rgba(4,14,21,.2) 30%,rgba(4,14,21,.05) 55%,rgba(4,14,21,.4) 80%,rgba(4,14,21,.85) 100%)}
+ #landing .bro-dock{position:relative}
+ #landing.game-title-screen{--sky-h:clamp(84px,27vw,130px)}
+ #landing .bro-hero{padding-bottom:calc(var(--sky-h) + 6px)}
+ #landing .bro-skyline{display:block;position:absolute;left:0;right:0;bottom:calc(100% - 1px);height:var(--sky-h);pointer-events:none;border-radius:0}
+ #landing .bro-skyline svg{display:block;width:100%;height:100%}
+ #landing .bro-skyline .bro-train{animation:bro-metro 15s infinite;will-change:transform}
+ #landing .bro-skyline .bro-win rect:nth-child(3n){animation:bro-window 3.2s ease-in-out infinite}
+ #landing .bro-skyline .bro-win rect:nth-child(4n+1){animation:bro-window 4.6s 1s ease-in-out infinite}
+ #landing .bro-dock{border-top-color:rgba(233,201,138,.35)}
+}
+@media(max-width:700px) and (max-height:600px){#landing.game-title-screen{--sky-h:64px}}
+@media(prefers-reduced-motion:reduce){#landing .bro-glow,#landing .bro-stars,#landing .bro-skyline .bro-train,#landing .bro-skyline .bro-win rect{animation:none}}
+/* Phone hero fills exactly the space above the sheet; only the logo shrinks to fit. */
+@media(max-width:700px){
+ #landing .bro-hero{flex:1 1 0;min-height:0;justify-content:center}
+ #landing .bro-logo-wrap{flex:0 1 21dvh;min-height:44px;width:auto;max-width:80vw;display:flex;justify-content:center}
+ #landing .bro-logo-wrap .bro-logo{width:auto;height:100%;max-height:none;max-width:min(340px,80vw)}
+ #landing .bro-dock{margin-top:0}
+}
+@media(orientation:landscape) and (max-height:500px){#landing .bro-logo-wrap{flex:none;height:auto}#landing .bro-logo-wrap .bro-logo{width:100%;height:auto}}
+/* Area skyline layers: the selected area's scene cross-fades; the metro runs on top. */
+#landing .bro-skyline>.bro-scene-wrap,#landing .bro-skyline .bro-scene,#landing .bro-skyline .bro-rail{position:absolute;inset:0;display:block;width:100%;height:100%}
+#landing .bro-skyline .bro-scene{opacity:0;transition:opacity .55s ease}
+#landing .bro-skyline .bro-scene.on{opacity:1}
+#landing .bro-skyline .bro-lamp{animation:bro-window 3.6s ease-in-out infinite}
+#landing .bro-skyline .bro-cars{animation:bro-cars 5s linear infinite}
+#landing .bro-skyline .bro-shimmer{animation:bro-window 2.4s ease-in-out infinite}
+/* Metro: brakes into the platform, dwells, accelerates away, then the line is clear. */
+@keyframes bro-metro{
+ 0%{transform:translateX(-130px);animation-timing-function:cubic-bezier(.2,.65,.35,1)}
+ 34%{transform:translateX(174px);animation-timing-function:linear}
+ 50%{transform:translateX(174px);animation-timing-function:cubic-bezier(.6,0,.8,.45)}
+ 80%{transform:translateX(430px)}
+ 100%{transform:translateX(430px)}
+}
+@keyframes bro-cars{from{transform:translateX(-30px);opacity:0}15%{opacity:1}85%{opacity:1}to{transform:translateX(50px);opacity:0}}
+@media(prefers-reduced-motion:reduce){#landing .bro-skyline .bro-train{animation:none;transform:translateX(174px)}#landing .bro-skyline .bro-scene{transition:none}#landing .bro-skyline .bro-lamp,#landing .bro-skyline .bro-cars,#landing .bro-skyline .bro-shimmer{animation:none}}
+/* Solid night backing so the live 3D city never shows through the illustration. */
+@media(max-width:700px){
+ #landing .bro-skyline::before{content:'';position:absolute;left:0;right:0;bottom:0;top:-40px;background:linear-gradient(180deg,#0c2131 0%,#0b2030 30%,#0a1f2d 65%,#08202c 100%);-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 40px);mask-image:linear-gradient(180deg,transparent 0,#000 40px)}
+ #landing .bro-skyline>.bro-scene-wrap,#landing .bro-skyline .bro-rail{z-index:1}
+}

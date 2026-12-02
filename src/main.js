@@ -7,7 +7,7 @@ import { buildCity, loadMap } from "./world/city.js";
 import { createTraffic } from "./world/traffic.js";
 import { trafficDensity } from "./world/traffic-routes.js";
 import { buildMetro } from "./world/metro.js";
-import { buildLandmarks, setLandmarksNight } from "./world/landmarks.js";
+import { buildLandmarksAsync, setLandmarksNight } from "./world/landmarks.js";
 import { createPlayer, isTyping } from "./world/player.js";
 import { createPeople } from "./world/people.js";
 import { preloadAvatarAssets,createAvatar } from './world/avatar.js';
@@ -61,7 +61,7 @@ const tourMode = new URLSearchParams(location.search).has('tour');
 // Loader: stage text + a counter that climbs smoothly and never moves backwards.
 // Each real milestone sets a target; the shown number counts up to it, then keeps
 // creeping slowly toward the next milestone so it never sits frozen on one value.
-const LOAD_STEPS=[3,10,22,45,66,70,90,93,97,100];
+const LOAD_STEPS=[3,10,22,45,66,70,90,93,97,98,100];
 let loadTarget=0,loadShown=0,loadRaf=0,loadLast=0;
 const loadBar=loading?.querySelector(".bar i"),loadNum=loading?.querySelector(".meta b"),loadText=loading?.querySelector(".meta p");
 if(loadBar)loadBar.style.transition='none';
@@ -85,8 +85,8 @@ const backendReady = loadBackend();
 await loadGameContent(await backendReady);
 applyGameContent();document.title=CONTENT.labels.gameName;installTextOverrides();
 window.gogMusic.configure(CONTENT.music);
-// The button gesture starts audio first; either answer then starts the world.
-await window.gogMusic.ready;
+// The music answer is awaited just before the title screen, so the city builds
+// in the background while the player is still reading the music question.
 
 // ---------- core ----------
 const { renderer, scene, camera, setHour, follow, lowEnd,recordFrame,resetFrameBudget } = createScene(document.getElementById("app"));
@@ -101,7 +101,9 @@ const mapData = alignMetroRoads(createLiveMap(await loadMap()));
 setLoading("Building campuses, gardens, Swagat Mall and GIFT City…",22);
 await paintLoading();
 await parkedAssets;
-const world = buildLandmarks(scene, mapData);
+// One landmark site per step, painting in between so the page never freezes for long.
+let siteStep=0;
+const world = await buildLandmarksAsync(scene, mapData, ()=>{setLoading(null,Math.min(44,22+(++siteStep)*1.5));return paintLoading();});
 const entertainmentWorld=buildEntertainment(scene);world.entertainment=entertainmentWorld;
 world.navigation.zones.unshift(entertainmentWorld.zone);world.clearings.push(entertainmentWorld.zone.clearing);world.cameraObstacles.push(...entertainmentWorld.cameraObstacles);
 const updateLandmarks=world.update;world.update=(t,p)=>{updateLandmarks(t,p);entertainmentWorld.update(t,p);};
@@ -533,6 +535,8 @@ async function beginAt(placeId,authMode=null){
  else if(authMode==='signin')prof.openSignIn(app);
  else if(authMode==='account'&&app.me?.name)prof.openAccount(app);
 }
+if(document.getElementById('music-choice')?.open)setLoading('City ready · choose music to continue',96);
+await window.gogMusic.ready;
 setLoading('Opening the city…',97);
 await paintLoading();
 const titleScreen=createTitleScreen({
@@ -755,7 +759,6 @@ progress.track = (ev, payload) => {
 };
 let lastNightKey = "";
 
-setLoading("Ready",100);if(loading){loadingFinished().then(()=>{loading.classList.add("ld-burst");setTimeout(()=>{loading.classList.add("done");setTimeout(()=>loading.remove(),650);},480);});}
 
 // Handy for debugging in the browser console. `?tour` skips the landing and popups and
 // adds shot(placeId) to frame a landmark from the south.
@@ -854,4 +857,28 @@ if (new URLSearchParams(location.search).has("tour")) {
     }
   }
 }
+
+// Start the loop with drawing paused: the first updates create lazily built
+// objects (people, parked vehicles), then every shader compiles in the background
+// and textures upload in small batches, all behind the loading screen. Without
+// this the first visible frame froze the title screen for several seconds.
+setLoading('Preparing graphics…',98);
+await paintLoading();
+const drawScene=renderer.render;
+renderer.render=()=>{};
 frame();
+await paintLoading();
+try{
+  // compileAsync skips hidden objects (night lights, idle people…), so show them
+  // just while compiling. Lights stay as they are: they change shader variants.
+  const hidden=[];scene.traverse(o=>{if(!o.visible&&!o.isLight){hidden.push(o);o.visible=true;}});
+  try{await Promise.race([renderer.compileAsync(scene,camera),new Promise(resolve=>setTimeout(resolve,8000))]);}
+  finally{for(const o of hidden)o.visible=false;}
+  const textures=new Set();
+  scene.traverse(o=>{for(const m of [].concat(o.material||[]))for(const value of Object.values(m))if(value?.isTexture)textures.add(value);});
+  let uploaded=0;for(const texture of textures){try{renderer.initTexture(texture);}catch{}if(++uploaded%6===0)await paintLoading();}
+}catch(error){console.warn('Graphics warm-up skipped:',error);}
+renderer.render=drawScene;
+// One real frame under the loading screen, then reveal the city.
+await paintLoading();await paintLoading();
+setLoading("Ready",100);if(loading){loadingFinished().then(()=>{loading.classList.add("ld-burst");setTimeout(()=>{loading.classList.add("done");setTimeout(()=>loading.remove(),650);},480);});}

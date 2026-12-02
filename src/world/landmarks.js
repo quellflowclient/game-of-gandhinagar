@@ -424,12 +424,14 @@ function stageModel() {
   return g;
 }
 
-export function buildLandmarks(scene, map) {
+// Built as steps so the game can let the browser paint between landmark sites.
+function* landmarkSteps(scene, map) {
   const clearings = [], stalls = [], checkpoints = [], spawns = {};
   const navigationZones = [], cameraObstacles = [], animations = [],markets=[],campuses=[];
   let stage = null;
 
   for (const p of placedPlaces()) {
+    yield p.id;
     const { x, z } = placePos(p);
     const g = new THREE.Group();
     g.position.set(x, 0, z);
@@ -500,6 +502,7 @@ export function buildLandmarks(scene, map) {
     }
   }
 
+  yield "navigation";
   const mappedObstacles=map.buildings.filter(b=>!clearings.some(c=>c.replacesBuilding?c.replacesBuilding(b):b.pts.some(([x,z])=>c.contains?.(x,z))));
   const navigation = createNavigation(navigationZones,{roads:map.roads,parks:map.parks,buildings:mappedObstacles,playArea:(x,z,r)=>!!explorationAreaAt(x,z,r)});
   for (const s of STORIES) {
@@ -526,4 +529,19 @@ export function buildLandmarks(scene, map) {
   return { clearings, stalls, checkpoints, spawns, navigation, cameraObstacles,markets,campuses,
     update(time,playerPos) { for (const detail of animations) detail.update(time,playerPos); },
     stage: stage ? { x: stage.position.x, z: stage.position.z } : null };
+}
+
+export function buildLandmarks(scene, map) {
+  const steps = landmarkSteps(scene, map);
+  let step;
+  do step = steps.next(); while (!step.done);
+  return step.value;
+}
+
+// Same result, but awaits pause() between sites so loading never freezes for long.
+export async function buildLandmarksAsync(scene, map, pause) {
+  const steps = landmarkSteps(scene, map);
+  let step;
+  while (!(step = steps.next()).done) await pause(step.value);
+  return step.value;
 }

@@ -6,9 +6,9 @@
     <title>BRO — Beyond Reality Online</title>
     <meta name="description" content="Explore BRO — Beyond Reality Online, a living 3D Gandhinagar. Walk LDRP campus and Mahatma Mandir, ride, stop for chai and meet real people." />
     <meta name="theme-color" content="#06121b" />
-    <link rel="icon" type="image/png" href="/art/bro-logo.png" />
-    <link rel="apple-touch-icon" href="/art/bro-logo.png" />
-    <link rel="preload" href="/art/bro-logo.png" as="image" fetchpriority="high" />
+    <link rel="icon" type="image/png" href="/art/bro-icon.png" />
+    <link rel="apple-touch-icon" href="/art/bro-icon.png" />
+    <link rel="preload" href="/art/bro-logo.webp" as="image" type="image/webp" fetchpriority="high" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="BRO — Beyond Reality Online" />
     <meta property="og:description" content="Explore BRO — Beyond Reality Online, a living 3D Gandhinagar. Walk, ride, stop for chai and meet real people." />
@@ -28,6 +28,12 @@
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/premium.css" />
     <link rel="stylesheet" href="/src/game-shell.css" />
+    <link rel="stylesheet" href="/src/title-screen.css" />
+    <link rel="stylesheet" href="/branding.css" />
+    <script type="module" src="/src/ui/landscape.js"></script>
+  </head>
+  <body>
+    <!-- Loading styles live in <body> so they load after the bundled CSS in dev and in the live build alike. -->
     <style>
       /* Loading screen: same night-and-gold look as the title screen. */
       html,body{background:#06121b;touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -52,7 +58,7 @@
         -webkit-mask:radial-gradient(closest-side,#000 18%,rgba(0,0,0,.5) 45%,transparent 72%);mask:radial-gradient(closest-side,#000 18%,rgba(0,0,0,.5) 45%,transparent 72%);
         animation:ld-fade-in 1.2s 1s ease forwards,ld-turn 60s linear infinite}
       #loading .ld-aura{position:absolute;z-index:1;left:10%;right:10%;top:18%;bottom:6%;border-radius:50%;background:radial-gradient(closest-side,rgba(246,214,150,.6),rgba(233,180,90,.18) 60%,rgba(233,201,138,0));filter:blur(28px);opacity:calc(.2 + var(--p,0)*.8);transform:scale(calc(.8 + var(--p,0)*.35));transition:opacity .4s,transform .4s}
-      #loading .ld-logo::after{content:"";position:absolute;z-index:4;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,250,232,.85) 50%,transparent 60%) no-repeat;background-size:260% 100%;background-position:170% 0;-webkit-mask:url(/art/bro-logo.png) center/100% 100% no-repeat;mask:url(/art/bro-logo.png) center/100% 100% no-repeat;mix-blend-mode:screen;animation:ld-shine 3.6s 1.9s ease-in-out infinite}
+      #loading .ld-logo::after{content:"";position:absolute;z-index:4;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,250,232,.85) 50%,transparent 60%) no-repeat;background-size:260% 100%;background-position:170% 0;-webkit-mask:url(/art/bro-logo.webp) center/100% 100% no-repeat;mask:url(/art/bro-logo.webp) center/100% 100% no-repeat;mix-blend-mode:screen;animation:ld-shine 3.6s 1.9s ease-in-out infinite}
       #loading .ld-embers{position:absolute;z-index:1;inset:-10% 0 0;pointer-events:none;overflow:hidden;-webkit-mask:linear-gradient(0deg,transparent,#000 25%,#000 70%,transparent);mask:linear-gradient(0deg,transparent,#000 25%,#000 70%,transparent)}
       #loading .ld-embers i{position:absolute;bottom:0;width:3px;height:3px;border-radius:50%;background:#f8e2ad;box-shadow:0 0 6px 1px rgba(248,226,173,.8);opacity:0;animation:ld-ember 4.2s ease-in infinite}
       #loading .ld-embers i:nth-child(1){left:12%;animation-delay:1.4s}#loading .ld-embers i:nth-child(2){left:27%;animation-delay:2.6s;animation-duration:5s}#loading .ld-embers i:nth-child(3){left:41%;animation-delay:1.9s;width:2px;height:2px}#loading .ld-embers i:nth-child(4){left:58%;animation-delay:3.1s}#loading .ld-embers i:nth-child(5){left:71%;animation-delay:2.2s;animation-duration:4.8s;width:2px;height:2px}#loading .ld-embers i:nth-child(6){left:86%;animation-delay:3.6s}
@@ -93,11 +99,6 @@
       @media(max-height:560px){#loading .ld .loading-logo,#loading .ld-logo{width:min(220px,60vw)}#loading .ld-tag{display:none}#loading .ld h1{margin-bottom:14px}.metro-loader{height:46px;margin-bottom:12px}}
       @media(prefers-reduced-motion:reduce){.metro-train{animation:none;left:50%;transform:translateX(-50%)}#loading .bar i{transition:none}#loading .ld{animation:none}#loading .ld-logo .loading-logo{animation:none;opacity:1}#loading .ld-line{animation:none;transform:none;opacity:.45}#loading .ld-rays{animation:none;opacity:1}#loading .ld-logo::after,#loading .ld-embers,#loading .ld-ring{display:none}#loading.ld-burst .ld-logo .loading-logo{animation:none}}
     </style>
-    <link rel="stylesheet" href="/src/title-screen.css" />
-    <link rel="stylesheet" href="/branding.css" />
-    <script type="module" src="/src/ui/landscape.js"></script>
-  </head>
-  <body>
     <audio id="gog-theme" src="/audio/gog-theme.mp3" preload="none" loop playsinline crossorigin="anonymous"></audio>
     <style>
       #music-choice{width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:28px 26px 24px;border:1px solid rgba(214,232,222,.18);border-radius:24px;background:linear-gradient(180deg,rgba(16,40,52,.97),rgba(8,23,33,.98));color:#f5f1e3;font:14px/1.6 Inter,system-ui;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 1px rgba(255,255,255,.06)}
@@ -112,7 +113,7 @@
       #music-mute,#music-enable{position:fixed;z-index:125;right:max(16px,env(safe-area-inset-right));min-height:44px;padding:0 14px;border:1px solid rgba(214,232,222,.28);border-radius:12px;background:rgba(9,27,38,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#f5f1e3;font:600 12px Inter,system-ui;cursor:pointer}#music-mute{top:calc(76px + env(safe-area-inset-top))}#music-enable{bottom:calc(100px + env(safe-area-inset-bottom));border-color:rgba(255,240,200,.8);background:linear-gradient(135deg,#f8e2ad,#e9c98a 50%,#cfa45a);color:#1b3226}#music-mute:focus-visible,#music-enable:focus-visible{outline:3px solid #f8e2ad;outline-offset:3px}
     </style>
     <dialog id="music-choice" aria-labelledby="music-title" aria-describedby="music-description">
-      <img class="bro-logo music-logo" src="/art/bro-logo.png" alt="BRO — Beyond Reality Online" width="1774" height="887" />
+      <img class="bro-logo music-logo" src="/art/bro-logo.webp" alt="BRO — Beyond Reality Online" width="1774" height="887" />
       <h2 id="music-title">Would you like to play music?</h2>
       <p id="music-description">Enjoy the city with its soundtrack. You can mute it anytime.</p>
       <div class="music-actions"><button id="music-yes" type="button" autofocus>Yes, play music</button><button id="music-no" type="button">No, continue quietly</button></div>
@@ -124,7 +125,7 @@
     <div id="labels"></div>
     <div id="loading" role="status" aria-live="polite">
       <div class="ld">
-        <div class="ld-logo"><span class="ld-rays" aria-hidden="true"></span><span class="ld-aura" aria-hidden="true"></span><span class="ld-embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><img class="bro-logo loading-logo" src="/art/bro-logo.png" alt="BRO — Beyond Reality Online" width="1774" height="887" fetchpriority="high" /><span class="ld-line" aria-hidden="true"></span><span class="ld-ring" aria-hidden="true"></span></div>
+        <div class="ld-logo"><span class="ld-rays" aria-hidden="true"></span><span class="ld-aura" aria-hidden="true"></span><span class="ld-embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><img class="bro-logo loading-logo" src="/art/bro-logo.webp" alt="BRO — Beyond Reality Online" width="1774" height="887" fetchpriority="high" /><span class="ld-line" aria-hidden="true"></span><span class="ld-ring" aria-hidden="true"></span></div>
         <span class="ld-tag" lang="gu">આપણું શહેર. આપણી રમત.</span>
         <h1>Entering Gandhinagar</h1>
         <div class="metro-loader" aria-hidden="true"><div class="metro-track"></div><div class="metro-train"><span class="metro-car"><i></i><i></i><i></i></span><span class="metro-car"><i></i><i></i><i></i></span><span class="metro-car"><i></i><i></i><i></i></span></div></div>

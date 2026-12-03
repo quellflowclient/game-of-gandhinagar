@@ -1,7 +1,6 @@
 import { defineConfig, loadEnv } from "vite";
 
-// Dev-only: serve api/ai.js at /api/ai so AI twins and residents work with `npm run dev`
-// when ANTHROPIC_API_KEY is set in .env. In production the host (e.g. Vercel) runs api/ai.js.
+// The same API handlers run locally and in Vercel. Secrets stay in the server.
 function devApi(env) {
   return {
     name: "dev-api",
@@ -11,24 +10,30 @@ function devApi(env) {
         const shim={setHeader:(...a)=>res.setHeader(...a),status(code){res.statusCode=code;return shim;},json(data){res.setHeader("Content-Type","application/json");res.end(JSON.stringify(data));}};
         await createTurnHandler(env)(req,shim);
       });
-      server.middlewares.use("/api/ai", async (req, res) => {
-        if (!env.ANTHROPIC_API_KEY) {
-          res.statusCode = 503;
-          res.setHeader("Content-Type", "application/json");
-          res.end(JSON.stringify({ error: "No ANTHROPIC_API_KEY set; using offline replies." }));
-          return;
-        }
-        process.env.ANTHROPIC_API_KEY = env.ANTHROPIC_API_KEY;
-        let raw = "";
-        for await (const chunk of req) raw += chunk;
-        req.body = raw ? JSON.parse(raw) : {};
+      for (const endpoint of ['ai', 'characters', 'leads']) {
+      let handler;
+      server.middlewares.use(`/api/${endpoint}`, async (req, res) => {
         const shim = {
+          setHeader: (...args) => res.setHeader(...args),
           status(code) { res.statusCode = code; return shim; },
           json(obj) { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(obj)); },
         };
-        const { default: handler } = await server.ssrLoadModule("/api/ai.js");
-        await handler(req, shim);
+        try {
+          let raw = '', size = 0;
+          for await (const chunk of req) { size += chunk.length; if (size > 64000) return shim.status(413).json({ error: 'Request too large.' }); raw += chunk; }
+          req.body = raw ? JSON.parse(raw) : {};
+          req.query = Object.fromEntries(new URL(req.url, 'http://localhost').searchParams);
+          if (!handler) {
+            const module = await server.ssrLoadModule(`/api/${endpoint}.js`);
+            handler = module[{ai:'createAIHandler',characters:'createCharactersHandler',leads:'createLeadsHandler'}[endpoint]](env);
+          }
+          await handler(req, shim);
+        } catch { shim.status(400).json({ error: 'Invalid API request.' }); }
       });
+      // Handlers close over shared validation modules. Refresh those closures
+      // when their schemas change, so new admin fields are not silently dropped.
+      server.watcher.on('change', file => { if (/[/\\](api|server)[/\\]|[/\\]src[/\\](systems|data)[/\\]/.test(file)) handler = null; });
+      }
     },
   };
 }

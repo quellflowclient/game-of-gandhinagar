@@ -48,6 +48,7 @@ export function createHud({ open, act }) {
 
   const context = h("div", { class: "context" });
   const nearBtn = h("button", { type: "button", class: "ctx glass", hidden: true, onclick: () => act("nearest") });
+  const aiChatBtn=h('button',{type:'button',class:'ctx glass ai-chat-nearby',hidden:true,onclick:()=>act('chat-ai')});
   const interactBtn = h("button", { type: "button", class: "ctx glass green", hidden: true, onclick: () => act("interact") });
   context.append(nearBtn, interactBtn);
 
@@ -55,7 +56,7 @@ export function createHud({ open, act }) {
   const quickButton=(icon,label,aria,onclick)=>h('button',{type:'button',class:`city-action city-action-${icon}`,'aria-label':aria,title:aria,onclick},h('span',{class:'city-action-icon',html:gameIcon(icon)}),h('span',{class:'city-action-label'},label));
   const waveQuick=quickButton('wave','Wave','Wave and say hi (Q)',()=>act('wave'));
   const metroQuick=quickButton('metro','Metro','Travel by metro (M)',()=>open('travel'));
-  const chatQuick=quickButton('chat','Chat','Open chat (T)',()=>open('world'));
+  const chatQuick=quickButton('chat','AI chat','Open AI chat (T)',()=>open('ai'));
   const chatsBadge = h("span", { class: "badge quick-chat-badge", hidden: true });chatQuick.append(chatsBadge);
   const quickActions=h('nav',{class:'city-quick-actions','aria-label':'Wave, metro and chat'},waveQuick,metroQuick,chatQuick);
   const greeting=h('div',{class:'player-greeting',hidden:true,role:'status','aria-live':'polite'},h('span',{html:gameIcon('wave')}),h('strong',{},'Hi!'));
@@ -67,7 +68,7 @@ export function createHud({ open, act }) {
   // Grouped, trimmed menu. Every entry opens a real, working panel.
   const MENU = [
     ["You", [["🙂","Sign up / Sign in","profile"],["🪪","Campus ID","campus"],["🪞","AI twin","twin"]]],
-    ["People", [["🤝","Private chats","chats"],["🔍","Find people","find"],["👥","Online now","online"]]],
+    ["People", [["💬","AI chat","ai"],["🌍","City chat","world"],["🤝","Private chats","chats"],["🔍","Find people","find"],["👥","Online now","online"]]],
     ["Explore", [["🗺","City map","map"],["♫","Concerts & club","events"],["🚗","Choose ride","vehicles"]]],
     ["Settings", [["✥","Controls","controls"],["◉","Camera","camera"],["🔊","Sound","sound"],["🕒","Time & weather","time"],["⛶","Fullscreen","fullscreen"]]],
   ];
@@ -92,7 +93,7 @@ export function createHud({ open, act }) {
   const arrival = h("div", { class: "arrival", hidden: true });
   const activity = h("div", { class: "activity" });
 
-  root.append(topLeft,rideBar, minimap,cameraBtn, actions, joystick, hint, context, quickActions,dock, more, arrival, activity,speed,area,boundaryHint,greeting);
+  root.append(topLeft,rideBar, minimap,cameraBtn, actions, joystick, hint, context,aiChatBtn, quickActions,dock, more, arrival, activity,speed,area,boundaryHint,greeting);
   document.body.append(root);
 
   let arrivalTimer = 0;
@@ -130,7 +131,7 @@ export function createHud({ open, act }) {
     setBadge(which, n) {
       unread[which]=Math.max(0,Number(n)||0);const total=unread.chats+unread.world;
       chatsBadge.hidden=!total;chatsBadge.textContent=total>9?'9+':String(total);
-      chatQuick.setAttribute('aria-label',`Open chat (T)${total?`, ${total} unread`:''}`);
+      chatQuick.setAttribute('aria-label',`Open AI chat (T)${total?`, ${total} unread city/private messages`:''}`);
       const b=moreBadges[which];if(b){b.hidden=!unread[which];b.textContent=unread[which]>9?'9+':String(unread[which]);}
     },
     setMoreBadge(which, text) { const b = moreBadges[which]; if (b) { b.hidden = !text; b.textContent = text || ""; } },
@@ -138,6 +139,14 @@ export function createHud({ open, act }) {
     setNearest(p) {
       nearBtn.hidden = !p;
       if (p) nearBtn.replaceChildren(h("span", { class: "i" }, p.data.ai ? "🤖" : "🙂"), h("span", {}, "Say hi to ", h("b", {}, p.data.firstName || p.data.name.split(" ")[0])), h("kbd", {}, "E"));
+    },
+    setNearbyAi(p){
+      aiChatBtn.hidden=!p;
+      if(!p){aiChatBtn.removeAttribute('aria-label');return;}
+      const name=p.data.name,previous=aiChatBtn.getAttribute('aria-label');
+      if(previous===`Chat with ${name}`)return;
+      aiChatBtn.setAttribute('aria-label',`Chat with ${name}`);
+      aiChatBtn.replaceChildren(h('span',{class:'i','aria-hidden':'true'},'💬'),h('span',{},'Chat with ',h('b',{},name)),h('small',{},'AI'));
     },
     setInteract(label) {
       interactBtn.hidden = !label;

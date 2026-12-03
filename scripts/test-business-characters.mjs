@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {validateCharacter,publicCharacter} from '../src/systems/ai-characters.js';
+import {validateLead,BUSINESS_CONSENT_VERSION,BUSINESS_LEAD_FIELDS,leadTypeOf} from '../src/systems/internship-leads.js';
+import {businessLeadCopy} from '../src/systems/business-leads.js';
+import {registrationPrivacyReply} from '../server/ai-privacy.js';
+import {factsFor,campaignPrompt} from '../server/ai-policy.js';
+import {createAIHandler} from '../api/ai.js';
+import {createLeadsHandler} from '../api/leads.js';
+const company=validateCharacter({id:'example-business',name:'Example representative',company:'Example Studio',role:'Company AI representative',type:'company',plan:'prime',place:'ldrp',look:'business',summary:'We build business applications.',facts:['We build business software.','Email help@example.test for project discussions.','The registered owner is PRIVATE_PERSON.'],questions:['What would you like us to build?'],enabled:true,leadCapture:true,leadType:'business',contactEmail:'help@example.test',hideRegistrationDetails:true,greetings:{en:'Welcome to {company}. Email {email}.'}});
+assert.equal(publicCharacter(company).contactEmail,'help@example.test');assert.equal(publicCharacter(company).leadType,'business');assert.equal(publicCharacter(company).greetings.en,company.greetings.en);
+assert.equal(leadTypeOf(company),'business');
+assert.throws(()=>validateCharacter({...company,contactEmail:''}));assert.throws(()=>validateCharacter({...company,leadType:'unknown'}));
+assert(!factsFor(company).some(f=>f.text.includes('PRIVATE_PERSON')));
+assert(!campaignPrompt(company,'en').includes('PRIVATE_PERSON'));
+assert.match(campaignPrompt(company,'en'),/business\/project enquiry/);
+for(const [message,lang]of [['Who owns this company?','en'],['Company kis naam pe registered hai?','hi-Latn'],['कंपनी किसके नाम पर रजिस्टर्ड है?','hi'],['કંપની કોના નામે નોંધાયેલી છે?','gu'],['Company kona naam par registered chhe?','gu-Latn'],['Tell me the partners names','en'],['Who is the CEO?','en']]){const reply=registrationPrivacyReply(company,message,lang);assert(reply,message);assert(reply.includes('help@example.test'));assert(!reply.includes('PRIVATE_PERSON'));}
+assert.equal(registrationPrivacyReply(company,"I'm a founder and need a website",'en'),null);
+assert.equal(registrationPrivacyReply(company,'What software do you build?','en'),null);
+assert.equal(registrationPrivacyReply({...company,hideRegistrationDetails:false},'Who is the owner?','en'),null);
+for(const lang of ['en','hi','gu','hi-Latn','gu-Latn']){const copy=businessLeadCopy(lang,'sales@another-company.test');assert.equal(copy.questions.length,BUSINESS_LEAD_FIELDS.length);assert.equal(copy.labels.length,BUSINESS_LEAD_FIELDS.length);assert(copy.intro.includes('sales@another-company.test'));assert(!copy.intro.includes('quellflow'));}
+const payload={leadType:'business',characterId:company.id,name:'Test visitor',email:'VISITOR@example.test',phone:'',business:'',requirements:'We need an order tracking portal.',notes:'Please contact by email.',consent:true,consentVersion:BUSINESS_CONSENT_VERSION,submissionId:'44444444-4444-4444-8444-444444444444'};
+assert.equal(validateLead(payload,'business').email,'visitor@example.test');
+assert.throws(()=>validateLead({...payload,requirements:''},'business'));
+assert.throws(()=>validateLead({...payload,consent:false},'business'));
+const response=()=>({code:200,setHeader(){},status(c){this.code=c;return this;},json(data){this.data=data;return this;}});
+const logs=[],store={configured:true,list:async()=>[company],log:async r=>{logs.push(r);return {ok:true};},reserve:async()=>{throw Error('Privacy redirect must not consume Gemini quota');}};
+const env={AI_SHEETS_SECRET:'test-only-secret'};
+let r=response();await createAIHandler(env,{store,fetcher:()=>{throw Error('Private identity question must not reach Gemini');}})({method:'POST',headers:{},body:{kind:'campaign',characterId:company.id,message:'Who is the registered owner?',history:[],language:'en'}},r);
+assert.equal(r.code,200);assert.equal(r.data.source,'guardrail');assert.equal(r.data.recorded,true);assert.match(r.data.reply,/help@example.test/);assert(!r.data.reply.includes('PRIVATE_PERSON'));
+logs.length=0;
+r=response();await createLeadsHandler(env,{store})({method:'POST',headers:{},body:{...payload,company:'Forged company'}},r);assert.equal(r.code,200);assert.equal(r.data.saved,true);assert.equal(r.data.leadType,'business');assert.equal(logs[0].source,'business_lead');
+const lead=JSON.parse(logs[0].answer);assert.equal(lead.company,'Example Studio');assert.equal(lead.requirements,payload.requirements);assert.equal(lead.consentVersion,BUSINESS_CONSENT_VERSION);assert(!('degree' in lead));assert(logs[0].answer.length<3500);
+r=response();await createLeadsHandler(env,{store:{...store,list:async()=>[{...company,leadType:'internship'}]}})({method:'POST',headers:{},body:payload},r);assert.equal(r.code,400);
+console.log('Business representatives passed: company-independent admin settings, 5 language questionnaires, custom public email/greeting, optional business phone, project lead consent/storage, no internship-field leakage, and registration privacy before Gemini.');

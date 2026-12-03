@@ -4,6 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "test:ai": "node scripts/test-ai-characters.mjs",
+    "test:leads": "node scripts/test-internship-leads.mjs",
+    "test:business": "node scripts/test-business-characters.mjs",
+    "test:campaign-appearance": "node scripts/test-campaign-appearance.mjs",
+    "check:ai": "node scripts/check-ai-live.mjs",
     "map": "node scripts/build-map.mjs",
     "test:navigation": "node scripts/test-navigation.mjs",
     "test:traffic": "node scripts/test-traffic.mjs",
@@ -47,7 +52,6 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.12.0",
     "@supabase/supabase-js": "^2.45.4",
     "three": "^0.169.0"
   },

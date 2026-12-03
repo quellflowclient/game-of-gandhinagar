@@ -5,6 +5,7 @@ import { h } from "../ui/dom.js";
 import {emailOtpCode,EMAIL_OTP_LENGTH} from '../backend/email.js';
 import {createContentEditor} from './content-editor.js';
 import {createEventEditor} from './event-editor.js';
+import {createCharacterEditor} from './character-editor.js';
 
 // BRO — Beyond Reality Online · admin console.
 // Read-only views over admin_* RPCs (supabase/admin.sql). Only accounts listed in
@@ -102,13 +103,14 @@ function notAdmin(email, why) {
 // ---------------- console ----------------
 function app(email) {
   // Clean URLs: /admin, /admin/live, /admin/users, /admin/connections
-  const ROUTES = { overview: "/admin", live: "/admin/live", locations: "/admin/locations", users: "/admin/users", connections: "/admin/connections", content:'/admin/content',events:'/admin/events', settings:"/admin/settings" };
+  const ROUTES = { overview: "/admin", live: "/admin/live", locations: "/admin/locations", users: "/admin/users", connections: "/admin/connections", content:'/admin/content',events:'/admin/events',characters:'/admin/characters', settings:"/admin/settings" };
   const viewFromPath = () => { const seg = location.pathname.replace(/\/+$/, "").split("/")[2] || "overview"; return ROUTES[seg] ? seg : "overview"; };
   const state = { view: viewFromPath(), overview: null, users: [], connections: [], live: [], locations: [], updated: 0, error: "", map: null, area: 0, query: "" };
-  const views = [["overview", "📊", "Overview"], ["live", "🛰", "Live map"], ["locations", "📍", "Real location"], ["users", "👤", "Users"], ["connections", "🔗", "Connections"], ['content','✏️','Game content'], ['events','♫','Club & concerts'], ["settings", "⚙", "Settings"]];
+  const views = [["overview", "📊", "Overview"], ["live", "🛰", "Live map"], ["locations", "📍", "Real location"], ["users", "👤", "Users"], ["connections", "🔗", "Connections"], ['content','✏️','Game content'], ['events','♫','Club & concerts'], ['characters','✦','AI characters'], ["settings", "⚙", "Settings"]];
   let contentEditor=null;
   const editContent=()=>[contentEditor||(contentEditor=createContentEditor(sb,{mock:MOCK}))];
   let eventEditor=null;const editEvents=()=>[eventEditor||(eventEditor=createEventEditor(sb,{mock:MOCK}))];
+  let characterEditor=null;const editCharacters=()=>[characterEditor||(characterEditor=createCharacterEditor(sb,{mock:MOCK}))];
   const navs = {};
   const content = h("div", { class: "main" });
   const liveChip = h("span", { class: "live" }, h("i", { class: "dot" }), h("span", {}, "Connecting…"));
@@ -140,7 +142,7 @@ function app(email) {
   function render() {
     for (const [id, el] of Object.entries(navs)) el.classList.toggle("on", id === state.view);
     stamp();
-    const v = { overview, live, locations, users, connections, content:editContent,events:editEvents, settings }[state.view];
+    const v = { overview, live, locations, users, connections, content:editContent,events:editEvents,characters:editCharacters, settings }[state.view];
     document.title=`${state.view[0].toUpperCase()+state.view.slice(1)} · BRO Admin`;
     for(const [id,el] of Object.entries(navs))el.setAttribute("aria-current",id===state.view?"page":"false");
     content.replaceChildren(...v());

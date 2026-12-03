@@ -1,143 +1,105 @@
-// Serverless endpoint (Vercel style: deploys as /api/ai) that writes replies for
-// AI twins and AI residents with Claude. The Anthropic key stays on the server.
-//
-// Env: ANTHROPIC_API_KEY (required)
-//      SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (optional; when set, twin data is loaded
-//      from the database instead of trusting the browser, and twin chats are logged).
-import Anthropic from "@anthropic-ai/sdk";
-import { createClient } from "@supabase/supabase-js";
+import { createHash } from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
+import { createSheetStore } from '../server/ai-sheets.js';
+import { createAuth } from '../server/ai-auth.js';
+import { campaignPrompt, REPLY_SCHEMA, groundedReply, languageOf, notice } from '../server/ai-policy.js';
+import { characterIsLive, validateCharacter } from '../src/systems/ai-characters.js';
+import { residentsFor } from '../src/data/content.js';
+import { placeById } from '../src/data/places.js';
+import {registrationPrivacyReply} from '../server/ai-privacy.js';
 
-const client = new Anthropic();
-const MODEL = "claude-opus-5-5";
-const CONTACT = /(\+?\d[\d\s-]{7,}\d)|([\w.+-]+@[\w-]+\.[\w.]+)|(https?:\/\/|www\.)/i;
-const SEXUAL = /\b(sex|nude|nudes|porn)\b/i;
+const TWIN_CONTACT = /(\+?\d[\d\s-]{7,}\d)|([\w.+-]+@[\w-]+\.[\w.]+)|(https?:\/\/|www\.)/i;
 
-const db = process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
-  ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
-  : null;
-
-// Very small per-instance rate limit (serverless instances do not share memory; use a
-// shared store such as Upstash Redis for a real limit).
-const hits = new Map();
-function limited(key, max = 20, windowMs = 60_000) {
-  const now = Date.now();
-  const list = (hits.get(key) || []).filter((t) => now - t < windowMs);
-  list.push(now);
-  hits.set(key, list);
-  return list.length > max;
-}
-
-const TWIN_RULES = `You are an AI twin on BRO — Beyond Reality Online, a small 3D city where people meet.
-You answer signed-in members on behalf of one member while they are offline.
-
-Rules:
-- Answer only from the profile and notes below. If they do not cover the question, say "I'll tell {first} when they are back" and suggest sending a connect request.
-- Always be clear you are {first}'s AI twin, never {first} themselves.
-- Never share a phone number, email, link, social handle or address.
-- Never agree to a meeting, call, price, job, deal or any promise.
-- Never make things up about {first}, and never say anything about other people.
-- Keep it friendly and short: two or three sentences, plain text, no lists. A little Gujarati warmth ("kem cho", "saras") is welcome.`;
-
-const RESIDENT_RULES = `You are an AI resident of BRO — Beyond Reality Online, a small 3D city where people walk around and meet.
-You are a friendly, fictional character, and you are labelled as an AI resident.
-Stay in character, keep replies to one to three short sentences of plain text, and mix in light Gujarati or Hinglish ("kem cho", "majama", "chalo") naturally.
-You can talk about your work, your corner of the city, Gandhinagar life, food and plans.
-Never claim to be a real person, never share contact details or links, never agree to real-world meetings, payments or promises, and do not invent facts about real people.`;
-
-function personaPrompt(kind, persona) {
-  if (kind === "twin") {
-    const first = (persona.name || "this member").split(" ")[0];
-    const a = persona.answers || {};
-    return TWIN_RULES.replaceAll("{first}", first) + `
-
-Public profile:
-- Name: ${persona.name || ""}
-- Work: ${persona.role || ""}
-- Home district: ${persona.home || ""}
-- Status line: ${persona.oneLiner || ""}
-- Open to: ${persona.openTo || ""}
-
-What ${first} wrote for the twin:
-- What I do and what I am working on: ${a.work || "(not written)"}
-- What I am looking for: ${a.looking || "(not written)"}
-- Ask me about: ${a.askMe || "(not written)"}
-- Best way to work with me: ${a.workWith || "(not written)"}
-- One fun Gandhinagar thing about me: ${a.fun || "(not written)"}`;
-  }
-  return RESIDENT_RULES + `
-
-Your character:
-- Name: ${persona.name}
-- Work: ${persona.role}
-- You hang out at: ${persona.placeName || "Gandhinagar"}
-- Your status line: ${persona.oneLiner || ""}`;
-}
-
-async function loadTwin(ownerId) {
-  const [{ data: twin }, { data: prof }] = await Promise.all([
-    db.from("twins").select("*").eq("owner", ownerId).maybeSingle(),
-    db.from("profiles").select("name, role, home, one_liner, open_to, last_seen").eq("id", ownerId).maybeSingle(),
-  ]);
-  if (!twin?.enabled || !twin.adult || !prof) return null;
-  const online = prof.last_seen && Date.now() - new Date(prof.last_seen).getTime() < 2 * 60_000;
-  if (online) return { online: true };
-  return { name: prof.name, role: prof.role, home: prof.home, oneLiner: prof.one_liner, openTo: prof.open_to, answers: twin.answers };
-}
-
-export default async function handler(req, res) {
-  if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
-  const ip = req.headers["x-forwarded-for"]?.split(",")[0] || "anon";
-  if (limited(ip)) return res.status(429).json({ error: "Too many messages, try again in a minute." });
-
-  const { kind, persona = {}, ownerId, message, history = [] } = req.body || {};
-  if (!["twin", "resident"].includes(kind) || typeof message !== "string" || !message.trim()) {
-    return res.status(400).json({ error: "Bad request" });
-  }
-
-  // For twins in live mode, trust the database, not the browser.
-  let who = persona;
-  let askerId = null;
-  if (kind === "twin" && db) {
-    const token = (req.headers.authorization || "").replace(/^Bearer /, "");
-    const { data } = token ? await db.auth.getUser(token) : { data: null };
-    askerId = data?.user?.id;
-    if (!askerId) return res.status(401).json({ error: "Sign in to chat with twins." });
-    const loaded = await loadTwin(ownerId);
-    if (!loaded) return res.status(404).json({ error: "This twin is switched off." });
-    if (loaded.online) return res.json({ reply: "They are online right now, so say hi to them directly!", online: true });
-    who = loaded;
-  }
-
-  const messages = [
-    ...history.slice(-8).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content).slice(0, 600) })),
-    { role: "user", content: message.slice(0, 600) },
-  ];
-
-  try {
-    const response = await client.beta.messages.create({
-      model: MODEL,
-      max_tokens: 4000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "low" },
-      system: personaPrompt(kind, who),
-      messages,
-    });
-
-    if (response.stop_reason === "refusal") {
-      return res.json({ reply: "Hmm, I can't help with that one. Ask me something else?" });
+// Native REST keeps the key server-side. No paid-provider fallback or web tools.
+export function createAIHandler(env = process.env, deps = {}) {
+  const store = deps.store || createSheetStore(env), auth = deps.auth || createAuth(env), fetcher = deps.fetcher || fetch;
+  const db = deps.db || (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY ? createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY) : null);
+  const hits = new Map();
+  return async function handler(req, res) {
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ error: 'POST only.' }); }
+    const body = req.body || {}, { kind, message, characterId, ownerId } = body;
+    if (!['campaign', 'resident', 'twin'].includes(kind) || typeof message !== 'string' || !message.trim() || message.length > 600 || !Array.isArray(body.history || [])) return res.status(400).json({ error: 'Invalid message.' });
+    if (Buffer.byteLength(JSON.stringify(body)) > (kind==='campaign'&&body.previewCharacter?64000:14000)) return res.status(413).json({ error: 'Message is too long.' });
+    const history = (body.history || []).slice(-6).filter(m => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string').map(m => ({ role: m.role, content: m.content.slice(0, 600) }));
+    const lang = languageOf(message, String(body.language || 'en').slice(0, 20), history);
+    const ip = String(req.headers?.['x-real-ip'] || req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+    // Never retain the raw IP or account identity in the campaign Sheet.
+    const visitorHash = createHash('sha256').update(`${env.AI_SHEETS_SECRET || 'local'}:${ip}`).digest('hex').slice(0, 32);
+    const now = Date.now(), times = (hits.get(visitorHash) || []).filter(t => now - t < 60000);
+    if (hits.size > 2000) for (const [k, v] of hits) if (v.at(-1) < now - 60000) hits.delete(k);
+    if (times.length >= 6 || hits.size > 4000) return res.status(429).json({ reply: notice('busy', lang), retryAfter: 60, source: 'unavailable' });
+    times.push(now); hits.set(visitorHash, times);
+    try {
+      let character, askerId;
+      if (kind === 'campaign') {
+        if (body.previewCharacter) { await auth.admin(req); character = validateCharacter(body.previewCharacter); }
+        else character = (await store.list()).find(c => c.id === characterId && characterIsLive(c));
+        if (!character) return res.status(404).json({ reply: notice('paused', lang), source: 'unavailable' });
+      } else if (kind === 'resident') {
+        const match = /^ai-([a-z]+)-(\d{1,2})$/.exec(body.residentId || '');
+        const place = match && placeById(match[1]);
+        if (!place || Number(match[2]) > 11) return res.status(404).json({ reply: notice('offline', lang), source: 'unavailable' });
+        const p = residentsFor(place, Number(match[2]) + 1).at(-1);
+        character = { ...p, company: place.name, summary: p.oneLiner, facts: [`This fictional resident spends time at ${place.name}.`], questions: ['What would you like to know about my work?'], type: 'resident' };
+      } else {
+        const u = await auth.user(req);
+        if (!u) return res.status(401).json({ reply: notice('offline', lang), source: 'unavailable' });
+        askerId = u.id;
+        if (!db || typeof ownerId !== 'string' || !/^[a-f0-9-]{36}$/i.test(ownerId)) return res.status(503).json({ reply: notice('offline', lang), source: 'unavailable' });
+        const [{ data: twin, error: te }, { data: profile, error: pe }] = await Promise.all([
+          db.from('twins').select('enabled,adult,answers').eq('owner', ownerId).maybeSingle(),
+          db.from('profiles').select('name,role,one_liner,last_seen').eq('id', ownerId).maybeSingle(),
+        ]);
+        if (te || pe || !twin?.enabled || !twin.adult || !profile) return res.status(404).json({ reply: notice('offline', lang), source: 'unavailable' });
+        if(profile.last_seen&&Date.now()-Date.parse(profile.last_seen)<120000)return res.json({reply:notice('online',lang),online:true,source:'guardrail'});
+        character = { name: `${profile.name}'s AI twin`, company: profile.name, role: profile.role, summary: profile.one_liner,
+          facts: ['work', 'looking', 'askMe', 'workWith', 'fun'].map(k => twin.answers?.[k]).filter(v => typeof v === 'string').map(v => v.slice(0, 500)),
+          questions: ['Would you like to send a connect request?'], type: 'twin' };
+      }
+      async function respond(reply,source){
+        let recorded=true;
+        try{
+          if(kind==='twin'){const{error}=await db.from('twin_chats').insert({owner:ownerId,asker:askerId,question:message.trim(),answer:reply});if(error)throw error;}
+          else await store.log({at:new Date().toISOString(),characterId:character.id||body.residentId||'admin-preview',kind:kind==='campaign'&&body.previewCharacter?'preview':kind,visitorHash,language:lang,question:message.trim(),answer:reply,source});
+        }catch{recorded=false;}
+        return res.json({reply,source,recorded});
+      }
+      const privateReply=registrationPrivacyReply(character,message,lang);
+      if(privateReply)return respond(privateReply,'guardrail');
+      if (!env.GEMINI_API_KEY) return res.status(503).json({ reply: notice('offline', lang), source: 'unavailable' });
+      // Shared, atomic reservations across all serverless instances. Fail closed.
+      const model = env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
+      if (!/^gemini-[\w.-]*flash[\w.-]*$/.test(model) || /image|tts|live|native-audio/.test(model)) throw Error('Use a text Flash model.');
+      const budget = await store.reserve({ visitorHash, model, rpm: Math.max(1, Math.min(60, Number(env.GEMINI_RPM) || 5)), rpd: Math.max(1, Math.min(10000, Number(env.GEMINI_RPD) || 20)) });
+      if (!budget.allowed) { res.setHeader('Retry-After', String(budget.retryAfter || 60)); return res.status(429).json({ reply: notice('busy', lang), retryAfter: budget.retryAfter || 60, source: 'unavailable' }); }
+      const r = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+        signal: AbortSignal.timeout(18000), body: JSON.stringify({
+          systemInstruction: { parts: [{ text: campaignPrompt(character, lang) }] },
+          contents: [{ role: 'user', parts: [{ text: JSON.stringify({ conversation: history, latestMessage: message.trim() }) }] }],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 2048, responseMimeType: 'application/json', responseSchema: REPLY_SCHEMA,
+            ...(model.startsWith('gemini-2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : model.startsWith('gemini-3') ? { thinkingConfig: { thinkingLevel: 'low' } } : {}) },
+        }),
+      });
+      if (!r.ok) {
+        const busy = r.status === 429 || r.status === 503;
+        const reason = r.status === 429 ? 'provider_quota' : r.status === 503 ? 'provider_busy' : [401,403].includes(r.status) ? 'provider_auth' : r.status === 404 ? 'provider_model' : 'provider_request';
+        if(busy)res.setHeader('Retry-After', '60');
+        return res.status(r.status === 429 ? 429 : 503).json({ reply: notice(busy ? 'busy' : 'offline', lang), reason, ...(busy ? {retryAfter:60} : {}), source: 'unavailable' });
+      }
+      const generated = await r.json(), candidate = generated.candidates?.[0];
+      let result = null;
+      if (candidate?.finishReason === 'STOP') {
+        try { result = JSON.parse(candidate.content.parts.filter(p => !p.thought && typeof p.text === 'string').map(p => p.text).join('')); } catch { /* fail closed */ }
+      }
+      let grounded = groundedReply(result, character, lang);
+      if(kind==='twin'&&grounded&&TWIN_CONTACT.test(grounded))grounded=null;
+      const reply = grounded || notice('unknown', lang, character.company);
+      return respond(reply,grounded?'gemini':'guardrail');
+    } catch (e) {
+      return res.status([400, 401, 403].includes(e.status) ? e.status : 503).json({ reply: notice('offline', lang), source: 'unavailable' });
     }
-    let reply = response.content.filter((b) => b.type === "text").map((b) => b.text).join(" ").trim();
-    // Never pass contact details or sexual content through, even if the model slips.
-    if (!reply || CONTACT.test(reply) || SEXUAL.test(reply)) {
-      reply = kind === "twin" ? "I'll pass that on. Send them a connect request to talk directly." : "Majama! Ask me about my work or this part of the city.";
-    } else if (kind === "twin" && db && askerId) {
-      await db.from("twin_chats").insert({ owner: ownerId, asker: askerId, question: message.slice(0, 600), answer: reply });
-    }
-    return res.json({ reply });
-  } catch (err) {
-    if (err instanceof Anthropic.RateLimitError) return res.status(429).json({ error: "The city is busy, try again in a moment." });
-    if (err instanceof Anthropic.APIError) return res.status(502).json({ error: `AI error ${err.status}` });
-    return res.status(500).json({ error: "Something went wrong." });
-  }
+  };
 }
+export default createAIHandler();

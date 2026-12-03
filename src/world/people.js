@@ -4,21 +4,29 @@ import { placedPlaces, placePos } from "../data/places.js";
 import { residentsFor, OPEN_TO } from "../data/content.js";
 import {createVehicleModel} from './vehicle-models.js';
 import {standingSpot,venueAt,CLUB} from './entertainment-layout.js';
+import {createCampaignPeople} from './campaign-people.js';
+import {campaignTarget} from '../systems/ai-characters.js';
+import {campaignGreeting,languageOf} from '../systems/ai-language.js';
+import {createCampaignAvatar} from './campaign-avatar.js';
+import {campaignAppearance} from '../systems/campaign-appearance.js';
+import '../ui/campaign-identity.css';
 
 // AI residents (spawned only around the place you are near, to keep the frame rate up),
 // other members' avatars from presence, and HTML name tags above everyone nearby.
 const SPAWN_R = 380, DESPAWN_R = 520, PER_PLACE = 9, LABEL_R = 40, MAX_LABELS = 8;
 
-export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navigation,lowEnd=false,furniture=()=>[] }) {
+export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navigation,lowEnd=false,furniture=()=>[],canGreet=()=>true }) {
   const active = new Map(); // id -> person
   const loadedPlaces = new Set();
+  const campaigns = createCampaignPeople({ active, addPerson, removePerson, spawns, navigation, lowEnd });
+  const greetedCampaigns=new Map();let nextCampaignGreeting=0;
   let venueStates=new Map(),venueClock=0,venueStamp=0;
   function setVenueStates(states,serverNow){venueStates=new Map(states);venueClock=serverNow;venueStamp=performance.now();}
 
   function addPerson(data, x, z, home) {
     const safe = navigation && data.ai ? navigation.safePoint(x, z, data.y || 0) : { x, y:data.y||0, z };
     x = safe.x; z = safe.z;
-    const avatar = createAvatar(data.look, data.skin);
+    const avatar = data.campaignId ? createCampaignAvatar(data) : createAvatar(data.look, data.skin);
     avatar.root.position.set(x, safe.y, z);
     scene.add(avatar.root);
     const el = document.createElement("button");
@@ -55,10 +63,13 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
 
   function renderTag(p) {
     const chip = OPEN_TO.find((o) => o.id === p.data.openTo)?.chip;
+    const style=p.data.campaignId?campaignAppearance(p.data.plan):null;
+    if(style){p.el.className=`tag ai sponsored campaign-${style.id}`;p.el.style.setProperty('--bot-accent',style.accent);p.el.style.setProperty('--bot-shell',style.shell);p.el.style.setProperty('--bot-dark',style.dark);p.el.setAttribute('aria-label',`${p.data.name} · Sponsored AI · ${p.data.company}`);}
     p.el.innerHTML =
       (p.bubble ? `<span class="bubble">${esc(p.bubble)}</span>` : "") +
       (chip ? `<span class="chip">${chip}</span>` : "") +
       `<span class="nm">${p.data.ai ? '<i class="ai-badge">AI</i>' : ""}${esc(p.data.name)}</span>` +
+      (style?'<span class="campaign-tier">COMPANY AI</span>':'')+
       `<span class="role">${esc(p.data.role || "")}</span>`;
   }
 
@@ -67,7 +78,13 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
   }
 
   // Spawn residents for places near the player, despawn far ones.
-  function manage(playerPos) {
+  function manage(playerPos, placeId) {
+    campaigns.manage(playerPos, placeId);
+    const now=Date.now();
+    if(now>=nextCampaignGreeting&&canGreet()){
+      const p=[...active.values()].filter(p=>p.data.campaignId&&!p.chatting&&now-(greetedCampaigns.get(p.data.campaignId)||0)>300000&&Math.hypot(p.x-playerPos.x,p.z-playerPos.z)<11).sort((a,b)=>Math.hypot(a.x-playerPos.x,a.z-playerPos.z)-Math.hypot(b.x-playerPos.x,b.z-playerPos.z))[0];
+      if(p){say(p,campaignGreeting(p.data.company,languageOf('',globalThis.navigator?.language||'en')),6);greetedCampaigns.set(p.data.campaignId,now);nextCampaignGreeting=now+20000;}
+    }
     for (const place of placedPlaces()) {
       const { x, z } = spawns[place.id]||placePos(place);
       const d = Math.hypot(playerPos.x - x, playerPos.z - z);
@@ -84,7 +101,7 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
         });
       } else if (d > DESPAWN_R && loadedPlaces.has(place.id)) {
         loadedPlaces.delete(place.id);
-        for (const [id, p] of active) if (p.data.ai && p.data.place === place.id) removePerson(id);
+        for (const [id, p] of active) if (p.data.ai && !p.data.campaignId && p.data.place === place.id) removePerson(id);
       }
     }
   }
@@ -136,6 +153,15 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
         continue;
       }
       if (p.data.ai && p.home) {
+        if(p.data.campaignId){
+          p.followClock += dt;
+          if(!p.chatting && p.followClock >= 1.5){
+            p.followClock=0;
+            if(p.data.plan!=='basic'&&Math.hypot(playerPos.x-p.home.x,playerPos.z-p.home.z)>65){p.home.x=playerPos.x;p.home.z=playerPos.z;}
+            const target=campaignTarget(p,playerPos,performance.now()/1000);
+            if(target&&(!navigation||navigation.canTravel(p,target))){p.tx=target.x;p.tz=target.z;p.wait=0;}
+          }
+        }
         // Wander: pick a point near home, walk there, wait a bit.
         if (p.wait > 0) p.wait -= dt;
         else if (Math.hypot(p.tx - p.x, p.tz - p.z) < 0.5) {
@@ -157,7 +183,7 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
       const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz);
       const near = Math.hypot(playerPos.x - p.x, playerPos.z - p.z);
       // AI residents stop and face you when you come close.
-      const stop = p.data.ai && near < 3.5;
+      const stop = p.data.ai && (near < (p.data.campaignId ? 4.5 : 3.5) || p.chatting);
       if (d > 0.05 && !stop && (p.wait <= 0 || !p.data.ai)) {
         const sp = p.data.ai ? 1.4 : Math.min(30, d * 10);
         const step = Math.min(d, sp * dt);
@@ -198,11 +224,12 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
     for (const { p, d } of list) {
       const hide = () => { p.el.style.display = "none"; };
       if (p.hideVenue||d > LABEL_R || shown >= MAX_LABELS) { hide(); continue; }
-      v.set(p.x, (p.y || 0) + 2.35, p.z).project(camera);
+      v.set(p.x, (p.y || 0) + (p.avatar.labelHeight||2.35), p.z).project(camera);
       if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { hide(); continue; }
       const sx = (v.x * 0.5 + 0.5) * w, sy = (-v.y * 0.5 + 0.5) * h;
       const full = shown < 3 && d < 16;
-      const bw = full ? 170 : 110, bh = full ? 62 : 26;
+      const sponsored=!!p.data.campaignId;
+      const bw = sponsored?(full?225:205):full ? 170 : 110, bh = sponsored?(full?86:60):full ? 62 : 26;
       if (placed.some((r) => Math.abs(r.x - sx) < (r.w + bw) / 2 && Math.abs(r.y - sy) < (r.h + bh) / 2)) { hide(); continue; }
       placed.push({ x: sx, y: sy - bh / 2, w: bw, h: bh });
       p.el.classList.toggle("full", full);
@@ -215,9 +242,10 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
     }
   }
 
-  function nearest(playerPos, maxD = 12) {
+  function nearest(playerPos, maxD = 12, accepts = () => true) {
     let best = null, bd = maxD;
     for (const p of active.values()) {
+      if(!accepts(p))continue;
       const d = Math.hypot(playerPos.x - p.x, playerPos.z - p.z);
       if (d < bd) { bd = d; best = p; }
     }
@@ -226,7 +254,8 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
 
   function all() { return [...active.values()]; }
 
-  return { manage, syncMembers, setVenueStates, update, nearest, all, say, get: (id) => active.get(id) };
+  const nearestAi=(playerPos,maxD=8)=>nearest(playerPos,maxD,p=>p.data.ai);
+  return { manage, setCharacters:campaigns.setCharacters, syncMembers, setVenueStates, update, nearest,nearestAi, all, say, get: (id) => active.get(id) };
 }
 
 export function esc(s) {

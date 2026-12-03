@@ -231,10 +231,20 @@ app.street=world.markets?.[0]?createStreetLife(app,world.markets[0]):null;
 app.campus=world.campuses?.[0]?createCampusLife(app,world.campuses[0],{scene,renderer,lowEnd}):null;
 app.garden=createGardenLife(app);
 const campusWeather=world.campuses?.[0]?createCampusWeather(scene,world.campuses[0],{lowEnd}):null;
-const people = createPeople({ scene, camera, labelsEl, spawns: world.spawns, navigation: world.navigation,lowEnd,furniture:()=>app.street?.seats.all()||[], onTap: (p) => social.openCard(app, p) });
+const people = createPeople({ scene, camera, labelsEl, spawns: world.spawns, navigation: world.navigation,lowEnd,furniture:()=>app.street?.seats.all()||[],canGreet:()=>!panelOpen()&&!document.body.classList.contains('on-landing'), onTap: (p) => social.openCard(app, p) });
 app.voice=createVoice(app);
 app.voiceRoom=createVoiceRoom(app);
 app.people = people;
+// Campaign settings and chat records live in Google Sheets, not the game DB.
+let charactersLoadedAt=0,charactersLoading=false;
+async function refreshCharacters(){
+  if(charactersLoading||document.hidden)return;
+  charactersLoading=true;
+  try{const r=await fetch('/api/characters',{signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Characters unavailable');const data=await r.json();if(!Array.isArray(data.characters))throw Error('Invalid characters');app.aiCharacters=data.characters;people.setCharacters(data.characters);charactersLoadedAt=Date.now();}
+  catch{if(Date.now()-charactersLoadedAt>120000){app.aiCharacters=[];people.setCharacters([]);}}
+  finally{charactersLoading=false;}
+}
+refreshCharacters();setInterval(refreshCharacters,45000);
 app.entertainment=createEntertainment(app,{onMap:venue=>city.openMap(app,venue)});
 
 // Start at Infocity's welcome sign.
@@ -246,7 +256,7 @@ function openNamed(name) {
   if(metroJourney.active)return;
   const map = {
     profile: () => app.session?prof.openAccount(app):prof.openSignUp(app), about: () => prof.openAbout(app), twin: () => prof.openTwin(app), card: () => prof.openResidentCard(app),
-    find: () => social.openFind(app), online: () => social.openOnline(app), chats: () => social.openChats(app), world: () => social.openWorld(app),
+    ai: () => social.openAiDirectory(app),find: () => social.openFind(app), online: () => social.openOnline(app), chats: () => social.openChats(app), world: () => social.openWorld(app),
     plans: () => city.openPlans(app), events:()=>app.entertainment.open(), utsav: () => city.openUtsav(app), travel: () => city.openTravel(app), map: () => city.openMap(app),
     time: () => city.openTime(app), sound: () => city.openSound(app),camera:()=>openCamera(app),controls:()=>openControlGuide(),fullscreen:()=>landscape.toggleFullscreen(),vehicles:()=>openVehicles(app,hud),campus:()=>app.campus?.inventory(), suggest: () => city.openSuggest(app), ads: () => city.openAds(app),
   };
@@ -269,7 +279,10 @@ function act(name) {
     if (p) waveAt(p); else greet();
   } else if (name === "nearest") {
     const p = people.nearest(player.position, 12);
-    if (p) social.openCard(app, p);
+    if (p) p.data.ai?social.openAiChat(app,p):social.openCard(app, p);
+  } else if(name==='chat-ai'){
+    const p=people.nearestAi(player.position,8);
+    if(p)social.openAiChat(app,p);else social.openAiDirectory(app);
   } else if (name === "interact") {
     if (nearStall) game.openStall(app, nearStall);
     else if (nearStage) toast("🎤 Open mic: live voice is coming soon. For now, say something in 🌍 World chat!", "info", 5000, { label: "World chat", fn: () => openNamed("world") });
@@ -452,7 +465,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyE" || e.code === "Enter") act(nearStall || nearStage ? "interact" : "nearest");
   if (e.code === "KeyL") openNamed("map");
   if (e.code === "KeyM") openNamed("travel");
-  if (e.code === "KeyT") openNamed("world");
+  if (e.code === "KeyT") openNamed("ai");
 });
 // Freeze walking while a panel is open so typing does not move you.
 const controls=createGameControls({player,hud});
@@ -495,7 +508,8 @@ function proximity() {
   nearStage = !!world.stage && Math.hypot(p.x - world.stage.x, p.z - world.stage.z) < 9;
   hud.setInteract(nearStall ? nearStall.street?null:`${nearStall.emoji} ${nearStall.name} · Order (E)` : nearStage ? "🎤 Open mic stage (E)" : null);
   const n = people.nearest(p, 6);
-  hud.setNearest(nearStall || nearStage ? null : n);
+  hud.setNearest(nearStall || nearStage || n?.data.ai ? null : n);
+  hud.setNearbyAi(people.nearestAi(p,8));
   // Story checkpoints.
   const active = progress.missionsEnabled && progress.state.activeStory;
   if (active) for (const c of world.checkpoints) {
@@ -568,7 +582,7 @@ async function enter() {
   if(!tourMode)locationSharing.begin();
   if (app.session) await app.refreshMe();
   backend.joinPresence(presenceState());
-  if (!app.session && !skipVisitorToast) toast("Exploring as a visitor. Create an account to chat, call and save your character.", "info", 6000, { label: "Sign up", fn: () => prof.openSignUp(app) });
+  if (!app.session && !skipVisitorToast) toast("Exploring as a visitor. You can chat with AI assistants without signing in.", "info", 6000, { label: "AI chat", fn: () => openNamed("ai") });
   else if (app.session&&!app.me?.name) prof.openQuickJoin(app);
 }
 
@@ -666,7 +680,7 @@ function frame(stamp=performance.now()) {
   app.campus?.update(dt);
   app.garden.update();
   if (player.cycling) { cycAcc += player.speed * dt; if (cycAcc >= 25) { progress.track("cycle_m", { m: cycAcc }); cycAcc = 0; } }
-  if(t-lastPeopleManage>=.5){lastPeopleManage=t;people.manage(player.position);}
+  if(t-lastPeopleManage>=.5){lastPeopleManage=t;people.manage(player.position,localPlaceAt(player.position.x,player.position.z)||player.areaId||app.currentPlace?.id);}
   people.update(dt, player.position);
   for(const subject of tourSubjects)subject.update(dt,0);
   festival.update(dt, t);

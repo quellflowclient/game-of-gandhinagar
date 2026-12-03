@@ -1,5 +1,6 @@
 import {browserProblem} from './browser-support.js';
 import {BRAND} from './brand.js';
+import {humanModelPath} from './world/device-tier.js';
 
 // The game is a full-screen app: a pinch or trackpad-zoom must never zoom the
 // whole page (iOS Safari ignores user-scalable=no). The map and the 3D view
@@ -29,7 +30,7 @@ else{
  // a browser that cannot create this game. These requests overlap the JS bundle.
  for(const gender of ['male','female']){
   const link=document.createElement('link');link.rel='preload';link.as='fetch';link.crossOrigin='anonymous';
-  link.href='/models/humans/'+gender+'.glb'+('DecompressionStream' in window?'.gz':'');document.head.append(link);
+  link.href=humanModelPath(gender,window)+('DecompressionStream' in window?'.gz':'');document.head.append(link);
  }
  import('./main.js').catch(error=>{
   console.error('Game startup:',error);

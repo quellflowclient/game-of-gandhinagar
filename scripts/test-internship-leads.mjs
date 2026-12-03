@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {createLeadsHandler} from '../api/leads.js';
+import {LEAD_CONSENT_VERSION,LEAD_FIELDS,LEAD_COPY,validateLead,validateLeadField} from '../src/systems/internship-leads.js';
+import {validateCharacter,publicCharacter} from '../src/systems/ai-characters.js';
+const character=validateCharacter({id:'example-internships',name:'Example internship guide',company:'Example Studio',type:'hiring',plan:'prime',place:'ldrp',role:'General interest guide',summary:'General internship interest for Example Studio.',facts:['The team reviews general internship interest.'],questions:['Which role interests you?'],enabled:true,leadCapture:true});
+assert.equal(publicCharacter(character).leadCapture,true);
+for(const lang of ['en','hi','gu','hi-Latn','gu-Latn']){assert.equal(LEAD_COPY[lang].questions.length,LEAD_FIELDS.length);assert.equal(LEAD_COPY[lang].labels.length,LEAD_FIELDS.length);}
+const submission={characterId:character.id,name:'Test applicant',email:'APPLICANT@example.test',phone:'+12025550123',role:'Frontend development',degree:'B.Tech',semester:'6',college:'Example Institute',notes:'React projects; available in June.',consent:true,consentVersion:LEAD_CONSENT_VERSION,submissionId:'11111111-1111-4111-8111-111111111111'};
+assert.equal(validateLead(submission).email,'applicant@example.test');
+assert.equal(validateLeadField('phone','98765 43210'),'9876543210');
+for(const [key,value]of [['name',''],['email','not-an-email'],['phone','12345'],['college','a'.repeat(161)],['notes','a'.repeat(701)]])assert.throws(()=>validateLead({...submission,[key]:value}));
+assert.throws(()=>validateLead({...submission,consent:false}));
+assert.throws(()=>validateLead({...submission,consentVersion:'wrong'}));
+assert.throws(()=>validateLead({...submission,submissionId:'bad'}));
+assert.equal(validateLead({...submission,semester:'Graduated'}).semester,'Graduated');
+const logs=[];
+const store={list:async()=>[character],log:async record=>{logs.push(record);return {ok:true};}};
+const env={AI_SHEETS_SECRET:'test-only-secret'};
+const response=()=>({code:200,headers:{},setHeader(k,v){this.headers[k]=v;},status(v){this.code=v;return this;},json(v){this.data=v;return this;}});
+const request=(body=submission,extra={})=>({method:'POST',headers:{},socket:{remoteAddress:'127.0.0.1'},body,...extra});
+const handler=createLeadsHandler(env,{store});
+let r=response();await handler(request(),r);assert.equal(r.code,200);assert.equal(r.data.saved,true);assert.equal(logs.length,1);
+const record=JSON.parse(logs[0].answer);assert.equal(record.email,'applicant@example.test');assert.equal(record.company,'Example Studio');assert.equal(record.consent,true);assert(record.consentAt);assert.equal(logs[0].source,'internship_lead');assert.equal(logs[0].kind,'campaign');assert(logs[0].answer.length<3500);
+r=response();await handler(request(),r);assert.equal(r.data.reference,submission.submissionId);assert.equal(logs.length,1,'Retry does not duplicate within an instance');
+r=response();await handler(request({...submission,consent:false}),r);assert.equal(r.code,400);assert.equal(logs.length,1);
+r=response();await handler(request({...submission,website:'spam'}),r);assert.equal(r.code,400);
+r=response();await handler(request({...submission,company:'Forged company',submissionId:'22222222-2222-4222-8222-222222222222'}),r);assert.equal(r.code,200);assert.equal(JSON.parse(logs[1].answer).company,'Example Studio');
+r=response();await handler(request(submission,{headers:{origin:'https://attacker.example',host:'game.example'}}),r);assert.equal(r.code,403);
+r=response();await createLeadsHandler(env,{store:{...store,list:async()=>[{...character,enabled:false}]}})(request(),r);assert.equal(r.code,404);
+r=response();await createLeadsHandler(env,{store:{...store,list:async()=>[{...character,leadCapture:false}]}})(request(),r);assert.equal(r.code,404);
+r=response();await createLeadsHandler(env,{store:{...store,log:async()=>{throw Error('Sheet down');}}})(request(),r);assert.equal(r.code,503);assert.notEqual(r.data.saved,true);
+const limited=createLeadsHandler(env,{store});
+for(let i=0;i<6;i++){r=response();await limited(request({...submission,submissionId:`33333333-3333-4333-8333-${String(i).padStart(12,'0')}`}),r);assert.equal(r.code,i<5?200:429);}
+console.log('Internship leads passed: 5 questionnaire languages, required contact/education fields, consent, server-owned company, paused/disabled forms, retry receipt, rate limit, Sheet-only storage and truthful write failure.');

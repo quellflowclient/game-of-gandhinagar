@@ -1,7 +1,12 @@
 import { h, openPanel, setPanelBody, toast, initials, ago, chips, closePanel } from "./dom.js";
 import { OPEN_TO, MATCHES, REASONS } from "../data/content.js";
-import { askResident, askTwin, aiStatus } from "../systems/ai.js";
+import { askTwin, aiStatus, requestAi } from "../systems/ai.js";
 import { CONTACT_PATTERN } from "../config.js";
+import { characterAtPlace, characterIsLive } from '../systems/ai-characters.js';
+import {campaignGreeting,languageOf} from '../systems/ai-language.js';
+import {createInternshipIntake} from './internship-intake.js';
+import {businessLeadCopy} from '../systems/business-leads.js';
+import {campaignBadge} from './campaign-identity.js';
 
 const chipOf = (id) => OPEN_TO.find((o) => o.id === id)?.chip;
 
@@ -33,7 +38,7 @@ export async function openCard(app, target) {
 
   const actions = h("div", { class: "row wrap" });
   const wave = h("button", { type: "button", class: "btn", onclick: () => app.waveAt(target) }, "👋 Wave");
-  actions.append(wave);
+  if(!data.campaignId||target.el)actions.append(wave);
   if (ai) {
     actions.append(h("button", { type: "button", class: "btn primary", onclick: () => openAiChat(app, target) }, "💬 Chat"));
   } else {
@@ -48,11 +53,11 @@ export async function openCard(app, target) {
   const body = h("div", { class: "card" },
     h("div", { class: "card-head" }, avatarDot(full.name, ai),
       h("div", {}, h("div", { class: "nm" }, ai ? h("i", { class: "ai-badge" }, "AI") : null, full.name),
-        h("div", { class: "muted" }, full.role || "Gandhinagari"),
+        h("div", { class: "muted" }, full.role || "Gandhinagari"),full.campaignId?campaignBadge(full.plan):null,
         online ? h("div", { class: "here" }, "● HERE NOW") : !ai ? h("div", { class: "muted small" }, "Away") : null)),
     chipOf(full.openTo) ? h("div", { class: "chip" }, chipOf(full.openTo)) : null,
     full.oneLiner ? h("p", { class: "says" }, "“", full.oneLiner, "”") : null,
-    ai ? h("p", { class: "muted small" }, "AI resident. Keeps the streets lively; replies are written by AI.") : null,
+    ai ? h("p", { class: "muted small" }, full.campaignId ? `Sponsored AI representative · ${full.company}. Talks only about this campaign.` : "AI resident. Keeps the streets lively; replies are written by AI.") : null,
     (full.interests || []).length ? h("div", {}, h("h3", {}, "Into"), h("div", { class: "tags" }, full.interests.map((i) => h("span", { class: "tag-s" }, i)))) : null,
     (full.reasons || []).length ? h("div", {}, h("h3", {}, "Looking for"), h("div", { class: "tags" },
       full.reasons.map((r) => h("span", { class: "tag-s" }, REASONS.find((x) => x.id === r)?.label || r)))) : null,
@@ -89,8 +94,10 @@ function reportFlow(app, p) {
 
 // ---------- AI resident chat ----------
 export function openAiChat(app, person) {
+  if(!person.data)person=app.people.get(person.id)||{data:person};
   const history = [];
-  const log = h("div", { class: "chat-log" });
+  let busy=false,closed=false,chatLanguage=languageOf('',navigator.language),intake;
+  const log = h("div", { class: "chat-log",role:'log','aria-live':'polite' });
   const input = h("input", { type: "text", placeholder: `Say kem cho to ${person.data.firstName || person.data.name}`, maxlength: 300 });
   const add = (role, text) => {
     log.append(h("div", { class: `msg ${role === "user" ? "me" : "them"}` }, text));
@@ -98,23 +105,39 @@ export function openAiChat(app, person) {
   };
   async function send() {
     const text = input.value.trim();
-    if (!text) return;
+    if (!text || busy) return;
+    if(intake?.active){input.value='';intake.answer(text);return;}
+    chatLanguage=languageOf(text,navigator.language,history);intake?.refresh();
+    busy=true;input.disabled=true;sendButton.disabled=true;
     input.value = "";
     add("user", text);
     const typing = h("div", { class: "msg them typing" }, "…");
     log.append(typing);
-    const reply = await askResident(person, text, history);
+    const result = await requestAi(person.data.campaignId ? {kind:'campaign',characterId:person.data.campaignId,message:text,history} : {kind:'resident',residentId:person.data.id,message:text,history});
+    const reply=result.reply;
     typing.remove();
+    busy=false;input.disabled=false;sendButton.disabled=false;
+    if(closed)return;
     history.push({ role: "user", content: text }, { role: "assistant", content: reply });
+    if(history.length>12)history.splice(0,history.length-12);
     add("assistant", reply);
-    app.people.say(person, reply.slice(0, 60) + (reply.length > 60 ? "…" : ""), 5);
+    if(result.recorded===false)storageNote.textContent='Reply received. Chat could not be saved to the campaign Sheet.';
+    input.focus();
+    if(person.el)app.people.say(person, reply.slice(0, 60) + (reply.length > 60 ? "…" : ""), 5);
     app.progress.track("chat_ai", { place: person.data.place });
   }
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
+  const sendButton=h("button", { type: "button", class: "btn primary", onclick: send,'aria-label':'Send message' }, "➤");
+  const storageNote=h('p',{class:'muted small'},'AI chats are saved in the operator’s Google Sheet. Please share only what is needed for this conversation.');
+  const contact=person.data.contactEmail?h('a',{class:'btn',href:`mailto:${person.data.contactEmail}`},person.data.contactEmail):null;
+  if(person.data.leadCapture)intake=createInternshipIntake({character:person.data,input,add,getLanguage:()=>chatLanguage,canStart:()=>!busy&&!closed,restoreComposer:()=>{input.type='text';input.maxLength=300;input.placeholder=`Message ${person.data.name}`;}});
   openPanel(`💬 ${person.data.name.toUpperCase()} · AI`, h("div", { class: "chat" },
-    h("p", { class: "muted small" }, `AI resident · ${person.data.role}. Replies by ${aiStatus()}.`),
-    log, h("div", { class: "composer" }, input, h("button", { type: "button", class: "btn primary", onclick: send }, "➤"))));
-  add("assistant", `Kem cho! Hu ${person.data.firstName}. ${person.data.oneLiner}.`);
+    h("p", { class: "muted small" }, `${person.data.campaignId?'Sponsored AI representative':'AI resident'} · ${person.data.role}. ${aiStatus()}.`),
+    storageNote,contact,log,intake?.root, h("div", { class: "composer" }, input, sendButton)),{onClose:()=>{closed=true;person.chatting=false;intake?.cancel(true);}});
+  person.chatting=true;
+  const customGreeting=person.data.greetings?.[chatLanguage]?.replaceAll('{company}',person.data.company||'').replaceAll('{email}',person.data.contactEmail||'');
+  add("assistant", customGreeting||(person.data.leadType==='business'?businessLeadCopy(chatLanguage,person.data.contactEmail).intro.replaceAll('{company}',person.data.company):person.data.campaignId?campaignGreeting(person.data.company,languageOf('',navigator.language)):`${person.data.name} · ${person.data.role}\n${person.data.oneLiner}`));
+  if(intake&&person.data.type==='hiring')intake.start();
   setTimeout(() => input.focus(), 50);
 }
 
@@ -142,6 +165,30 @@ export function openTwinChat(app, owner, twin) {
   add("assistant", `Kem cho! I'm ${owner.name.split(" ")[0]}'s AI twin. Ask me what they do or what they're looking for.`);
 }
 
+// Public AI entry point. It never calls member-only profile/auth APIs and chat
+// availability is independent of the campaign's world placement subscription.
+export function openAiDirectory(app){
+  let closed=false,loading=false,error='',characters=app.aiCharacters||[];
+  const list=h('div',{class:'ai-directory'}),status=h('p',{class:'muted small',role:'status'});
+  const retry=h('button',{type:'button',class:'btn',onclick:load,hidden:true},'Try again');
+  const row=data=>h('button',{type:'button',class:'person-row',onclick:()=>openAiChat(app,data)},avatarDot(data.name,true),h('div',{class:'grow'},h('div',{class:'nm'},h('i',{class:'ai-badge'},'AI'),data.name),h('div',{class:'muted small'},data.company||data.role),h('p',{class:'muted small'},data.oneLiner||data.summary||'')),h('span',{class:'ai-directory-action'},'Chat'));
+  function render(){
+    const campaigns=characters.filter(c=>characterIsLive(c)).map(c=>({...c,id:`campaign-${c.id}`,campaignId:c.id,ai:true,oneLiner:c.summary}));
+    const residents=(app.people?.all()||[]).filter(p=>p.data.ai&&!p.data.campaignId).map(p=>p.data);
+    list.replaceChildren(...(campaigns.length?[h('h3',{},'Company AI assistants'),...campaigns.map(row)]:[]),...(residents.length?[h('h3',{},'AI residents near you'),...residents.map(row)]:[]));
+    status.textContent=loading?'Loading AI assistants…':error||(!campaigns.length&&!residents.length?'No AI assistants are available right now. Please try again shortly.':'Choose an AI to start chatting. No sign-in needed.');
+    retry.hidden=loading||(!error&&(campaigns.length>0||residents.length>0));
+  }
+  async function load(){
+    if(loading||closed)return;loading=true;error='';render();
+    try{const response=await fetch('/api/characters',{signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error('Unavailable');const result=await response.json();if(!Array.isArray(result.characters))throw Error('Invalid characters');if(closed)return;characters=result.characters;app.aiCharacters=characters;}
+    catch{error='AI assistants could not refresh. Please try again.';}
+    finally{loading=false;if(!closed)render();}
+  }
+  openPanel('AI chat',h('div',{},h('div',{class:'chat-channels'},h('button',{type:'button',class:'on','aria-current':'page'},'AI assistants'),h('button',{type:'button',onclick:()=>openWorld(app)},'City chat'),h('button',{type:'button',onclick:()=>openChats(app)},'Private chats')),h('p',{class:'muted small'},'Talk to company representatives and AI residents as a guest. Company assistants are available here from any location.'),status,list,retry),{onClose:()=>{closed=true;}});
+  render();load();
+}
+
 // ---------- Find someone ----------
 export async function openFind(app) {
   let filter = "all", query = "";
@@ -158,7 +205,7 @@ export async function openFind(app) {
     if (filter === "plan" && !hosts.has(p.id)) return false;
     if (filter !== "all" && filter !== "plan" && p.openTo !== filter) return false;
     if (query) {
-      const hay = [p.name, p.role, p.oneLiner, ...(p.interests || [])].join(" ").toLowerCase();
+      const hay = [p.name, p.company, p.role, p.oneLiner, ...(p.interests || [])].join(" ").toLowerCase();
       if (!hay.includes(query)) return false;
     }
     return true;
@@ -168,7 +215,7 @@ export async function openFind(app) {
     return h("button", { type: "button", class: "person-row", onclick: () => openCard(app, p) },
       avatarDot(p.name, p.ai),
       h("div", { class: "grow" },
-        h("div", { class: "nm" }, p.ai ? h("i", { class: "ai-badge" }, "AI") : null, p.name, app.isOnline(p.id) ? h("span", { class: "here" }, " ● HERE NOW") : null),
+        h("div", { class: "nm" }, p.ai ? h("i", { class: "ai-badge" }, "AI") : null, p.name,p.campaignId?campaignBadge(p.plan):null, app.isOnline(p.id) ? h("span", { class: "here" }, " ● HERE NOW") : null),
         chipOf(p.openTo) ? h("div", { class: "chip sm" }, chipOf(p.openTo)) : null,
         h("div", { class: "muted small" }, p.role || "Gandhinagari"),
         extra ? h("div", { class: "small dir" }, extra) : null));
@@ -182,6 +229,9 @@ export async function openFind(app) {
     const forYou = me ? members.filter((p) => wants.has(p.openTo) || (p.interests || []).some((i) => me.interests?.includes(i)))
       .filter(matches).slice(0, 6) : [];
     const everyone = members.filter(matches);
+    const campaigns=(app.aiCharacters||[]).filter(c=>characterIsLive(c)&&characterAtPlace(c,app.currentPlace?.id)).map(c=>({
+      ...c,id:`campaign-${c.id}`,campaignId:c.id,ai:true,firstName:c.name.split(' ')[0],oneLiner:c.summary,
+    })).filter(matches);
     listEl.replaceChildren(
       h("h3", {}, `NEAREST FIRST · ${onlineRows.length + nearbyAi.length + everyone.length}`),
       h("h3", { class: "sec" }, "ONLINE NOW · GO AND TALK"),
@@ -192,6 +242,7 @@ export async function openFind(app) {
         forYou.map((p) => row(p, (p.interests || []).some((i) => me.interests?.includes(i)) ? "✨ You share interests" : "✨ Open to what you are looking for"))] : null,
       h("h3", { class: "sec" }, "AI RESIDENTS NEAR YOU"),
       nearbyAi.length ? nearbyAi.map(({ p, dir }) => row(p.data, dir.text)) : h("p", { class: "muted small" }, "Walk to a place to meet its residents."),
+      campaigns.length?[h('h3',{class:'sec'},'Sponsored AI campaigns at this location'),...campaigns.map(c=>row(c,`${c.company} · AI representative`))]:null,
       h("h3", { class: "sec" }, "EVERYONE"),
       everyone.length ? everyone.map((p) => row(p)) : h("p", { class: "muted small" }, "No members match yet."));
   }
@@ -227,7 +278,7 @@ export async function openChats(app, tab = "chats") {
   const render = () => {
     const rows = data[tab];
     body.replaceChildren(
-      h('div',{class:'chat-channels'},h('button',{type:'button',class:'on','aria-current':'page'},'Private chats'),h('button',{type:'button',onclick:()=>openWorld(app)},'City chat')),
+      h('div',{class:'chat-channels'},h('button',{type:'button',onclick:()=>openAiDirectory(app)},'AI assistants'),h('button',{type:'button',onclick:()=>openWorld(app)},'City chat'),h('button',{type:'button',class:'on','aria-current':'page'},'Private chats')),
       h("div", { class: "tabs" }, ["chats", "requests", "sent"].map((t) => h("button", { type: "button", class: t === tab ? "on" : "", onclick: () => { tab = t; render(); } },
         `${t.toUpperCase()}${data[t].length ? " " + data[t].length : ""}`))),
       rows.length ? rows.map((r) => h("div", { class: "person-row static" }, avatarDot(r.other.name),
@@ -296,7 +347,7 @@ export async function openWorld(app) {
   }
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
   openPanel("Chat", h("div", { class: "chat" },
-    h('div',{class:'chat-channels'},h('button',{type:'button',class:'on','aria-current':'page'},'City chat'),h('button',{type:'button',onclick:()=>openChats(app)},'Private chats')),
+    h('div',{class:'chat-channels'},h('button',{type:'button',onclick:()=>openAiDirectory(app)},'AI assistants'),h('button',{type:'button',class:'on','aria-current':'page'},'City chat'),h('button',{type:'button',onclick:()=>openChats(app)},'Private chats')),
     h("p", { class: "muted small" }, "Everyone in the city can read this. Be kind. No numbers, emails or links."),
     log, emo,
     h("div", { class: "composer" }, h("button", { type: "button", class: "btn", "aria-label": "Emoji", onclick: () => { emo.hidden = !emo.hidden; } }, "😊"),

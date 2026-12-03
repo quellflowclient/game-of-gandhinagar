@@ -46,8 +46,11 @@ Useful extras:
      update it. Email templates must render the full `{{ .Token }}`. Request a fresh
      code after changing the OTP length.
    - Optional: turn on `pg_cron` and the two retention jobs at the end of the schema.
-2. **Claude** (AI residents and AI twins): set `ANTHROPIC_API_KEY` (server only). Without it,
-   simple offline replies are used.
+2. **Gemini Flash**: set server-only `GEMINI_API_KEY` and connect a private Google
+   Sheet with `AI_SHEETS_URL` / `AI_SHEETS_SECRET`. See [AI character setup](docs/AI-CHARACTERS.md)
+   for the setup script, free-tier budgets and `/admin/characters`. Campaigns and
+   campaign chat records use Sheets. Missing credentials show an availability
+   message. Admin selects Basic, Reach or Premium placement; no prices are shown.
 3. **Hosting**: Vercel works as is. It serves `dist/` and runs `api/ai.js` as `/api/ai`. Set
    the same env vars in the Vercel project. Build command `npm run build`, output `dist`.
 4. Review `public/terms.html` and `public/privacy.html` (both drafts) and add your contact email.
@@ -76,7 +79,8 @@ npm run map
 | `src/systems/` | `progress.js` (missions, passport, badges, wallet), `sound.js`, `clock.js` (time, weather, AQI), `festival.js`, `ai.js` |
 | `src/backend/` | `local.js` (demo), `supabase.js` (live), `index.js` picks one |
 | `src/data/` | `places.js` (coordinates), `content.js` (residents, stalls, missions, events) |
-| `api/ai.js` | Serverless endpoint that writes AI replies with Claude |
+| `api/ai.js` | Gemini Flash endpoint with approved-fact grounding and shared quotas |
+| `api/characters.js` | Sheet-backed campaigns with server-verified admin access |
 | `supabase/schema.sql` | Tables, row-level security, limits |
 | `docs/FEATURES.md` | Feature list taken from the reference site |
 
@@ -88,7 +92,8 @@ Built and tested in the browser (demo mode):
 - One-time-code sign-in (demo shows the code), 18+ and terms check, sign out
 - 3D Gandhinagar from OpenStreetMap, plus 16 recognisable landmarks
 - Walking, running and cycling; touch joystick; third-person camera; live mini-map; arrival banners
-- AI residents at every place, with name tags, chat (Claude or offline replies) and waves
+- AI residents at every place, with name tags, Gemini Flash chat and waves
+- Sheet-backed sponsored characters for ads, hiring and cofounder searches; three placement plans, visitor following and admin test chat
 - Profile in 8 steps with voice fill (Chrome and Edge), 12 characters, 5 skin tones
 - About you, profile views, resident card in 3 sizes with download and caption
 - AI twin: voice interview, settings, rules, test chat, chat log, clear
@@ -103,8 +108,9 @@ Built and tested in the browser (demo mode):
 - Time of day, 24h timelapse, day and night lighting; sound (music, city, Gujarati voice guide)
 - Suggest a feature; advertising lead form
 
-Written but **not yet run against live services**: the Supabase adapter and schema, and the
-Claude endpoint with a real key.
+Campaign AI has been verified locally with real Gemini replies, admin Sheet
+saves and guest enquiries. Production requires the hosting environment variables
+in `.env.example` and a deployment of this code.
 
 Not built yet:
 

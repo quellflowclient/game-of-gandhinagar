@@ -1,4 +1,5 @@
 {
+  "functions": { "api/ai.js": { "maxDuration": 60 }, "api/characters.js": { "maxDuration": 30 }, "api/leads.js": { "maxDuration": 30 } },
   "headers": [
     {
       "source": "/models/(.*)",

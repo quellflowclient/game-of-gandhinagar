@@ -47,7 +47,7 @@ for(let u=-100;u<100;u+=2)for(let v=-85;v<90;v+=2)if(K.pointInPolygon(u,v,LDRP.a
 assert.ok(lawns+paving>1000); // open campus ground is rideable since the 2026-11-25 campus pass
 const nav=createNavigation([],{roads:[{kind:'residential',pts:[[-50,0],[50,0]]}]});
 assert.notEqual(nav.surface(0,0,.236,0.52),undefined);assert.equal(nav.surface(0,15,0,0.52),undefined);assert.notEqual(nav.surface(0,15,0,0.38),undefined);
-assert.ok(Math.abs(nav.surface(0,0,0,0.38)-(0.2+7*0.004+0.008))<1e-8,'Feet must sit on the rendered road ribbon');
+assert.ok(Math.abs(nav.surface(0,0,0,0.38)-.26)<1e-8,'Feet must sit on the shared rendered road surface');
 const publicRoad=createNavigation([],{roads:[{kind:'secondary',pts:[[-50,0],[50,0]]}]});
 assert.ok(Math.abs(publicRoad.surface(0,7.4,0)-(0.3+13*0.004+0.008))<1e-8,'Feet must rise onto the public footpath');
 assert.ok(paths.height(...LDRP.hub)>=0.138,'Campus hub has a raised rendered surface');

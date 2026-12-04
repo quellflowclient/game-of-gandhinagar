@@ -80,7 +80,7 @@ function roadPolygonGeo(rings,y){
 }
 
 // Ribbon along a polyline. u across (0..1), v along (metres / tileLen).
-function ribbonGeo(pts, width, y, tileLen, offset = 0) {
+function ribbonGeo(pts, width, y, tileLen, offset = 0,worldUV=false) {
   const pos = [], uv = [];
   const left=offsetPath(pts,offset+width/2),right=offsetPath(pts,offset-width/2);
   let along = 0;
@@ -96,7 +96,8 @@ function ribbonGeo(pts, width, y, tileLen, offset = 0) {
     const c = [left[i+1][0],elevation(left[i+1]),left[i+1][1]], d = [right[i+1][0],elevation(right[i+1]),right[i+1][1]];
     const v0 = along / tileLen, v1 = (along + len) / tileLen;
     pos.push(...a, ...c, ...b, ...b, ...c, ...d);
-    uv.push(0, v0, 0, v1, 1, v0, 1, v0, 0, v1, 1, v1);
+    if(worldUV)for(const p of [a,c,b,b,c,d])uv.push(p[0]/8,p[2]/8);
+    else uv.push(0, v0, 0, v1, 1, v0, 1, v0, 0, v1, 1, v1);
     along += len;
   }
   if (!pos.length) return null;
@@ -284,12 +285,12 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
   for (const r of sorted) {
     const [defaultWidth, baseClass] = ROAD[r.kind] || [6, 0],cls=r.laneCount===4?4:r.onewayLanes===2?2:baseClass;
     const width=r.width||defaultWidth;
-    const y = r.underpass?(x,z)=>roadElevation(r,x,z):(r.surfaceHeight??(.2+width*.004));
+    const y = r.underpass?(x,z)=>roadElevation(r,x,z):roadElevation({...r,width},...r.pts[0]);
     // Split long roads by chunk so culling works.
     let seg = [r.pts[0]], k0 = key(r.pts[0][0], r.pts[0][1]);
     const flush = () => {
       if (seg.length < 2) return;
-      const g = !ROAD_WIDTHS[r.kind]||r.underpass||r.bridge?ribbonGeo(seg, width, y, 8):null;
+      const g = !ROAD_WIDTHS[r.kind]||r.underpass||r.bridge?ribbonGeo(seg, width, y, 8,0,!!ROAD_WIDTHS[r.kind]):null;
       if (g) (C(k0).roads[cls] ||= []).push(g);
       if (MAJOR.has(r.kind)) {
         for (const side of r.sidewalkSides||[-1, 1])for(const points of sidewalk.sections(r,seg,side)){
@@ -435,7 +436,8 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
     return m;
   };
   let treeCount = 0;
-  const markingMaterials={white:new THREE.MeshStandardMaterial({color:0xe2e3d8,roughness:.95}),yellow:new THREE.MeshStandardMaterial({color:0xd8b34d,roughness:.95})};
+  const paintMaterial=color=>new THREE.MeshStandardMaterial({color,roughness:.95,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  const markingMaterials={white:paintMaterial(0xe2e3d8),yellow:paintMaterial(0xd8b34d)};
   for(const chunk of markings.values())for(const [color,geometries] of Object.entries(chunk)){
     addMesh(merge(geometries),markingMaterials[color],false,true);
     geometries.forEach(geometry=>geometry.dispose());

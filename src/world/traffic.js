@@ -20,6 +20,7 @@ export function createTraffic(scene,map,{count=40,zones=[]}={}) {
       const mesh=new THREE.InstancedMesh(part.geometry,part.material,members.length);
       mesh.name=`Road traffic ${type}`;mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
       mesh.userData.paint=part.paint;mesh.userData.part=part;
+      mesh.userData.paintSlots=[];
       members.forEach((vehicle,i)=>{mesh.setMatrixAt(i,hidden);if(part.paint)mesh.setColorAt(i,new THREE.Color(type==='auto'?0x2f7a3c:type==='bus'?0xd6a21e:palette[vehicle.id%palette.length]));});
       scene.add(mesh);instances.push(mesh);
     }
@@ -28,6 +29,8 @@ export function createTraffic(scene,map,{count=40,zones=[]}={}) {
   const instanceMeshes=[...new Set([...entries.values()].flatMap(e=>e.instances))];
   const grade=new THREE.Euler(0,0,0,'YXZ');
   const matrix=new THREE.Matrix4(),rotation=new THREE.Quaternion(),position=new THREE.Vector3(),up=new THREE.Vector3(0,1,0),scale=new THREE.Vector3(1,1,1);
+  const partTransform=new THREE.Matrix4(),instanceTransform=new THREE.Matrix4();
+  const instanceColor=new THREE.Color();
   function update(dt,center,options) {
     simulation.update(dt,center,options);
     for(const v of simulation.vehicles){
@@ -45,17 +48,22 @@ export function createTraffic(scene,map,{count=40,zones=[]}={}) {
     if(!options?.deferRender)render();
   }
   function render() {
+    // Zero-scale instances still execute their vertex shaders. Compact only
+    // visible traffic into the GPU buffers, then set the actual draw count.
+    for(const mesh of instanceMeshes){mesh.count=0;mesh.visible=false;}
     for(const v of simulation.vehicles) {
-      const {i,instances,motion}=entries.get(v.id);
+      const {instances,motion}=entries.get(v.id);
       if(v.damageRoot&&(!v.pose||(v.damageLast&&Math.hypot(v.pose.x-v.damageLast.x,v.pose.z-v.damageLast.z)>25))){scene.remove(v.damageRoot);v.damageRoot.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});v.damageRoot=null;}
-      if(v.pose&&v.damageRoot){v.damageRoot.position.set(v.pose.x,v.pose.y,v.pose.z);v.damageRoot.rotation.y=v.pose.yaw;v.damageRoot.rotation.z=v.crashTime>20?Math.sin(v.crashTime*35)*.025*Math.min(1,(v.crashTime-20)/4):0;v.damageLast={...v.pose};matrix.copy(hidden);}
+      if(v.pose&&v.damageRoot){v.damageRoot.position.set(v.pose.x,v.pose.y,v.pose.z);v.damageRoot.rotation.y=v.pose.yaw;v.damageRoot.rotation.z=v.crashTime>20?Math.sin(v.crashTime*35)*.025*Math.min(1,(v.crashTime-20)/4):0;v.damageLast={...v.pose};continue;}
       else if(v.pose){position.set(v.pose.x,v.pose.y,v.pose.z);grade.set(v.pose.pitch||0,v.pose.yaw,['bike','scooter'].includes(v.type)?motion.roll:0);rotation.setFromEuler(grade);matrix.compose(position,rotation,scale);}
-      else matrix.copy(hidden);
-      for(const mesh of instances)mesh.setMatrixAt(i,new THREE.Matrix4().multiplyMatrices(matrix,vehiclePartMatrix(mesh.userData.part,motion)));
+      else continue;
       const damaged=(v.crashTime||0)>0;
-      if(damaged!==v.damageRendered){v.damageRendered=damaged;for(const mesh of instances)if(mesh.userData.paint){mesh.setColorAt(i,new THREE.Color(damaged?0x59534e:v.type==='auto'?0x2f7a3c:v.type==='bus'?0xd6a21e:palette[v.id%palette.length]));mesh.instanceColor.needsUpdate=true;}}
+      const slot=instances[0].count;
+      for(const mesh of instances){mesh.setMatrixAt(slot,instanceTransform.multiplyMatrices(matrix,vehiclePartMatrix(mesh.userData.part,motion,partTransform)));mesh.count=slot+1;mesh.visible=true;
+        if(mesh.userData.paint){const color=damaged?0x59534e:v.type==='auto'?0x2f7a3c:v.type==='bus'?0xd6a21e:palette[v.id%palette.length];if(mesh.userData.paintSlots[slot]!==color){mesh.setColorAt(slot,instanceColor.setHex(color));mesh.instanceColor.needsUpdate=true;mesh.userData.paintSlots[slot]=color;}}
+      }
     }
-    for(const mesh of instanceMeshes)mesh.instanceMatrix.needsUpdate=true;
+    for(const mesh of instanceMeshes)if(mesh.count)mesh.instanceMatrix.needsUpdate=true;
   }
   return {update,render,
     recover(id){const v=simulation.vehicles.find(v=>v.id===id);if(!v?.pose)return;

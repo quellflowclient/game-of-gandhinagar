@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import './load-parking-test-assets.mjs';
+import {parkedTwoWheeler,updateParkedVehicles} from '../src/world/parked-models.js';
+const scene=new THREE.Scene(),lot=new THREE.Group();scene.add(lot);
+for(let row=0;row<10;row++)for(let col=0;col<25;col++)parkedTwoWheeler(lot,col*1.1-13,row*2-10,0,0x364547);
+scene.updateMatrixWorld(true);const phone=updateParkedVehicles(scene,new THREE.Vector3(),{lowEnd:true});
+assert.equal(phone.visible,48);assert(phone.triangles<280000,'Phone lots have a bounded triangle budget');assert.equal(lot.children.length,250,'Rendering limits preserve all actual parking anchors');
+const desktop=updateParkedVehicles(scene,new THREE.Vector3(),{lowEnd:false});assert.equal(desktop.visible,250,'Desktop retains the full parking lot');
+const distant=updateParkedVehicles(scene,new THREE.Vector3(1000,0,0),{lowEnd:true});assert.equal(distant.visible,0);assert.equal(distant.triangles,0,'No draw work for off-screen lots');
+console.log(`Parking budget passed: ${desktop.visible} full lot records, ${phone.visible} nearest phone models, ${phone.triangles.toLocaleString()} triangles vs ${desktop.triangles.toLocaleString()}, off-screen pools hidden.`);

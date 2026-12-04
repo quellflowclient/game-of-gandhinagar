@@ -159,7 +159,7 @@ export const groundDirt = () => make("dirt", 256, 256, (c, w, h) => noise(c, w, 
 
 // Asphalt with lane markings. u runs across the road (0..1), v along it (one tile = 8 m).
 export const asphalt = (lanes) => make("asphalt" + lanes, 256, 512, (c, w, h) => {
-  noise(c, w, h, ["#4a4b4e", "#545558", "#404144", "#5a5b5e", "#47484b"], [[16, 0.5], [64, 0.35], [256, 0.3]], 7);
+  noise(c, w, h, ["#494d52", "#4c5055", "#474b50", "#4e5257", "#494d52"], [[16, 0.5], [64, 0.35], [256, 0.3]], 7);
   c.fillStyle = "rgba(240,240,235,0.9)";
   if (lanes >= 2) {
     c.fillRect(w * 0.035, 0, 5, h);       // edge lines
@@ -170,7 +170,7 @@ export const asphalt = (lanes) => make("asphalt" + lanes, 256, 512, (c, w, h) =>
     if (lanes >= 4) for (const u of [0.27, 0.73]) c.fillRect(w * u - 2, 0, 4, h * 0.4);
   }
   c.fillStyle = "rgba(0,0,0,0.12)";
-  for (let i = 0; i < 6; i++) c.fillRect(w * (0.2 + Math.random() * 0.6), Math.random() * h, 20 + Math.random() * 30, 3);
+  if(lanes>0)for (let i = 0; i < 6; i++) c.fillRect(w * (0.2 + rand() * 0.6), rand() * h, 20 + rand() * 30, 3);
 }, [1, 1]);
 
 export const pavers = () => make("pavers", 256, 256, (c, w, h) => {

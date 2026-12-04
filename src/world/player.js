@@ -2,7 +2,7 @@ import {CONTENT} from '../systems/game-content.js';
 import * as THREE from "three";
 import { createAvatar } from "./avatar.js";
 import {cameraMode as modeDefinition} from './camera-modes.js';
-import {VEHICLES,drivingSpeed,vehicleSpec} from './driving.js';
+import {VEHICLES,drivingSpeed,vehicleSpec,moveDrivenVehicle} from './driving.js';
 import {createVehicleRig} from './vehicle-rig.js';
 import {createVehicleMotion,advanceVehicleMotion,steeringAngle} from './vehicle-motion.js';
 import {createVehicleModel} from './vehicle-models.js';
@@ -160,7 +160,7 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
     if(frozen||crashed||sitting||carrying||eventSpot||vehicle!=='walk'||jumpHeight>0||jumpVelocity>0)return false;
     jumpVelocity=4.2;jumpHeight=.001;return true;
   }
-  function update(dt) {
+  function update(dt,elapsedDt=dt) {
     actualSpeed = 0;
     if(!frozen&&(jumpHeight>0||jumpVelocity>0)){jumpVelocity-=9.8*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);if(jumpHeight===0)jumpVelocity=0;}
     mountT=Math.min(2,mountT+dt);gestureTime=Math.max(0,gestureTime-dt);
@@ -196,7 +196,6 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
     speedNow += (target - speedNow) * Math.min(1, dt * (cycling ? 1.1 : 6));
 
     if(vehicleRoot){
-      const oldX=pos.x,oldZ=pos.z;
       const forward=driveInput.throttle>0||keys.has('KeyW')||keys.has('ArrowUp');
       const backward=driveInput.brake>0||keys.has('KeyS')||keys.has('ArrowDown');
       const braking=keys.has('Space')||(forward&&backward);
@@ -208,14 +207,9 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
       // the opposite way when reversing, like a real car or bike.
       const spec=vehicleSpec(vehicle,vehicleStyle),wheelbase=spec.wheelbase||(vehicle==='auto'?1.74:vehicleRoot.userData.physics?.wheelbase||1.29);
       const sp=Math.abs(driveSpeed),steer=steeringAngle(steeringNow,sp,vehicle,wheelbase);
-      const turn=driveSpeed/wheelbase*Math.tan(steer)*dt,steps=Math.max(1,Math.ceil(sp*dt/.12));
-      for(let i=0;i<steps;i++){
-        const angle=heading+turn/steps,x=pos.x+Math.sin(angle)*driveSpeed*dt/steps,z=pos.z+Math.cos(angle)*driveSpeed*dt/steps;
-        const pose=withinArea(x,z)&&driving.pose(x,z,angle,vehicle,pos.y,spec);
-        if(!pose){driveSpeed=0;break;}pos.set(x,pose.y,z);heading=angle;vehiclePitch=pose.pitch||0;
-      }
-      actualSpeed=Math.hypot(pos.x-oldX,pos.z-oldZ)/Math.max(dt,.001);
-      const distance=(pos.x-oldX)*Math.sin(heading)+(pos.z-oldZ)*Math.cos(heading);
+      const moved=moveDrivenVehicle({x:pos.x,y:pos.y,z:pos.z,yaw:heading,pitch:vehiclePitch},{speed:driveSpeed,steer,wheelbase,dt,elapsed:elapsedDt,type:vehicle,spec,surface:driving,allowed:withinArea});
+      pos.set(moved.x,moved.y,moved.z);heading=moved.yaw;vehiclePitch=moved.pitch;driveSpeed=moved.speed;actualSpeed=moved.actualSpeed;
+      const distance=moved.distance;
       advanceVehicleMotion(vehicleMotion,{dt,distance,speed:driveSpeed,steer,type:vehicle,wheelbase});
       vehicleRoot.userData.updateMotion?.(vehicleMotion);
       if(vehicleRoot.userData.rider){vehicleRoot.userData.rider.type=vehicle;vehicleRoot.userData.rider.steer=steer;vehicleRoot.userData.rider.frontZ=spec.frontAxleZ??(twoWheeler?.65:.96);}
@@ -224,7 +218,7 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
       // vehicle to the road's yaw, so without this a bike/scooter rider kept
       // their on-foot facing and could sit backwards.
       avatar.root.rotation.y=heading;
-      if(actualSpeed>0)for(const fn of listeners.move)fn(actualSpeed*dt,pos);
+      if(actualSpeed>0)for(const fn of listeners.move)fn(Math.abs(distance),pos);
     } else if (len > 0.05) {
       // Move relative to where the camera is looking.
       const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
@@ -248,7 +242,7 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
       else { pos.x = nx; pos.z = nz; }
       if(!withinArea(pos.x,pos.z)){pos.x=oldX;pos.z=oldZ;}
       const moved = Math.hypot(pos.x-oldX, pos.z-oldZ);
-      actualSpeed = dt > 0 ? moved / dt : 0;
+      actualSpeed = elapsedDt > 0 ? moved / elapsedDt : 0;
       if (!cycling) {
         const want = Math.atan2(mx, mz);
         let d = want - heading;

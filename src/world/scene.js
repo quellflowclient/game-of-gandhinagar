@@ -26,17 +26,17 @@ export function createScene(container) {
   renderer.domElement.addEventListener('webglcontextrestored',()=>{lostNotice?.remove();lostNotice=null;});
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xc9d6e2, 350, 2000);
+  scene.fog = new THREE.Fog(0xc9d6e2, lowEnd?180:350, lowEnd?800:2000);
 
   // Far plane just past the fog: anything further is invisible anyway, so cull it.
-  const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.3, 3200);
+  const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.3, lowEnd?1100:3200);
 
   // Physically based sky.
   const sky = new Sky();
   // Deeper Gujarat-noon blue: the stock shader washes out under ACES at our exposure.
   sky.material.fragmentShader = 'uniform float nightAmount;\n'+sky.material.fragmentShader.replace("gl_FragColor = vec4( retColor, 1.0 );", "float up = smoothstep(0.0, 0.45, direction.y); retColor = mix(vec3(dot(retColor, vec3(.299,.587,.114))), retColor, 1.45) * 0.66; retColor = mix(retColor, retColor * vec3(.62,.8,1.18), up * .75); vec3 nightSky=mix(vec3(.075,.105,.16),vec3(.012,.027,.065),up); retColor=mix(retColor,nightSky,nightAmount); gl_FragColor = vec4( retColor, 1.0 );");
   sky.material.uniforms.nightAmount={value:0};sky.renderOrder=-20;
-  sky.scale.setScalar(3000);
+  sky.scale.setScalar(lowEnd?900:3000);
   const su = sky.material.uniforms;
   su.turbidity.value = 3.2;
   su.rayleigh.value = 2.3;
@@ -50,7 +50,7 @@ export function createScene(container) {
   for (let i = 0; i < 1800; i++) {
     const v = new THREE.Vector3().randomDirection();
     if (v.y < 0.05) v.y = Math.abs(v.y) + 0.05;
-    v.normalize().multiplyScalar(2800);
+    v.normalize().multiplyScalar(lowEnd?900:2800);
     starPos.push(v.x, v.y, v.z);
   }
   starGeo.setAttribute("position", new THREE.Float32BufferAttribute(starPos, 3));
@@ -136,7 +136,7 @@ export function createScene(container) {
 
     const fog = scene.fog.color;
     if (night) fog.copy(fogNight); else if (dusk) fog.copy(fogDusk).lerp(fogDay, height * 4); else fog.copy(fogDay);
-    scene.fog.near = 650;
+    scene.fog.near = lowEnd?180:650;
     visibilityFill.intensity=night?.5:dusk?.2:.12;
     renderer.setClearColor(fog);
 
@@ -154,9 +154,9 @@ export function createScene(container) {
   function follow(target) {
     sky.position.copy(target);
     stars.position.copy(target);
-    sunDisc.position.copy(target).addScaledVector(sunDir,2200);
+    sunDisc.position.copy(target).addScaledVector(sunDir,lowEnd?900:2200);
     sunHalo.position.copy(sunDisc.position);
-    moonDisc.position.copy(target).addScaledVector(moonDir,2200);
+    moonDisc.position.copy(target).addScaledVector(moonDir,lowEnd?900:2200);
     const d = sunDir.y > 0 ? sunDir : moonDir;
     sun.position.copy(target).addScaledVector(d, 400);
     sun.target.position.copy(target);
@@ -169,5 +169,5 @@ export function createScene(container) {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  return { renderer, scene, camera, setHour, follow, lowEnd,resetFrameBudget:()=>quality.reset(),recordFrame(ms){if(quality.sample(ms)!==null)renderer.setPixelRatio(pixelRatio());} };
+  return { renderer, scene, camera, setHour, follow, lowEnd,resetFrameBudget:()=>quality.reset(),recordFrame(ms,elapsedMs){if(quality.sample(ms,elapsedMs)!==null)renderer.setPixelRatio(pixelRatio());} };
 }

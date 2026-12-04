@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import {unionRoadSurfaces,createRoadMarkings} from '../src/world/road-surfaces.js';
+import {unionRoadSurfaces,createRoadMarkings,mergePavingAreas} from '../src/world/road-surfaces.js';
+import {roadElevation} from '../src/world/swarnim-layout.js';
+import {GROUND_ROAD_Y} from '../src/world/road-level.js';
 const ringArea=ring=>Math.abs(ring.reduce((s,p,i)=>{const q=ring[(i+1)%ring.length];return s+p[0]*q[1]-q[0]*p[1];},0))/2;
 const area=layers=>layers.reduce((s,l)=>s+l.polygons.reduce((n,p)=>n+ringArea(p[0])-p.slice(1).reduce((a,h)=>a+ringArea(h),0),0),0);
 const a={id:1,kind:'tertiary',width:10,surfaceHeight:.25,pts:[[-50,0],[50,0]]},b={id:2,kind:'tertiary',width:10,surfaceHeight:.25,pts:[[0,-50],[0,50]]};
@@ -9,4 +11,10 @@ for(const line of lines)for(const [x,z] of line.pts)assert(Math.abs(x)>5.15||Mat
 const circle={id:4,kind:'secondary',width:10,surfaceHeight:.25,pts:[[0,0],[40,0],[40,40],[0,40],[0,0]]};
 assert.equal(area(unionRoadSurfaces([circle])),1600,'Roundabouts keep their central island hole');
 const bridge={...a,id:5,bridge:true};assert.equal(unionRoadSurfaces([bridge]).length,0,'Elevated roads retain their separate geometry');
+const wide={id:6,kind:'primary',width:22,pts:[[-50,0],[50,0]]},narrow={id:7,kind:'service',width:7,pts:[[0,-50],[0,50]]};
+const mixed=unionRoadSurfaces([wide,narrow]);assert.equal(mixed.length,4,'Different-width roads share one height in each of the four touched tiles');
+assert(mixed.every(layer=>layer.y===GROUND_ROAD_Y));assert.equal(area(mixed),2200+700-154,'A narrow road junction never keeps a second asphalt slab beneath the wide road');
+for(const width of [4.8,5,7,9,12,13,18,22,26])assert.equal(roadElevation({kind:'primary',width},0,0),GROUND_ROAD_Y,'Road width does not introduce raised strips');
+assert.equal(roadElevation({kind:'service',surfaceHeight:.15},0,0),.15,'Authored campus elevations are preserved');
+const paving=mergePavingAreas([a,b],[[[-5,-5],[5,-5],[5,5],[-5,5]]]);assert.equal(area([{polygons:paving}]),1900,'Campus drives and forecourts become one concrete surface without duplicated junctions');
 console.log('Road surfaces passed: coplanar union, duplicate removal, clear junction paint, preserved roundabout islands and bridge separation.');

@@ -19,6 +19,10 @@ export function roadOutline(road){
  if(closed)return area(left)>area(right)?[left,right]:[right,left];
  const ring=[...left,...right.reverse()];ring.push(ring[0]);return[ring];
 }
+export function mergePavingAreas(paths,areas=[]){
+ const close=ring=>Math.hypot(ring[0][0]-ring.at(-1)[0],ring[0][1]-ring.at(-1)[1])<.001?ring:[...ring,ring[0]];
+ return clipPolygons([...paths.map(path=>roadOutline({kind:'service',...path})),...areas.map(ring=>[close(ring)])]);
+}
 // Union coplanar carriageways before triangulation. Every asphalt pixel has
 // one surface, including duplicate OSM segments and same-width junctions.
 export function unionRoadSurfaces(roads,chunkSize=500){

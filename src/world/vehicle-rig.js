@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+const spinMatrix=new THREE.Matrix4(),bodyMatrix=new THREE.Matrix4(),steerAxis=new THREE.Vector3();
+function pivotRotation(matrix,x,y,z){const e=matrix.elements;e[12]=x-e[0]*x-e[4]*y-e[8]*z;e[13]=y-e[1]*x-e[5]*y-e[9]*z;e[14]=z-e[2]*x-e[6]*y-e[10]*z;return matrix;}
 
 // +Z is forward. Positive X axle rotation rolls a tyre forward; steering is
 // around Y. Rear wheels never inherit the front steering angle.
@@ -11,18 +13,14 @@ export function vehiclePartMatrix(part,state={},target=new THREE.Matrix4()){
  const motion=part.motion;
  if(!motion){
   if(state.type==='bike'||state.type==='scooter')return target.identity();
-  return target.makeTranslation(0,.65,0).multiply(new THREE.Matrix4().makeRotationX(state.pitch||0)).multiply(new THREE.Matrix4().makeRotationZ(state.roll||0)).multiply(new THREE.Matrix4().makeTranslation(0,-.65,0));
+  target.makeRotationX(state.pitch||0).multiply(bodyMatrix.makeRotationZ(state.roll||0));return pivotRotation(target,0,.65,0);
  }
  const steer=wheelSteering(motion,state.steer||0,state.wheelbase||2.6);
- if(motion.kind==='steering-wheel')return target.makeTranslation(...motion.center)
-  .multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(...motion.axis),-(state.steer||0)*12))
-  .multiply(new THREE.Matrix4().makeTranslation(-motion.center[0],-motion.center[1],-motion.center[2]));
- const pivot=motion.steeringCenter||motion.center,axis=new THREE.Vector3(...(motion.steeringAxis||[0,1,0]));
- target.makeTranslation(...pivot).multiply(new THREE.Matrix4().makeRotationAxis(axis,steer))
-  .multiply(new THREE.Matrix4().makeTranslation(-pivot[0],-pivot[1],-pivot[2]));
- if(motion.kind!=='steer')target.multiply(new THREE.Matrix4().makeTranslation(...motion.center))
-  .multiply(new THREE.Matrix4().makeRotationX((state.distance||0)/motion.radius))
-  .multiply(new THREE.Matrix4().makeTranslation(-motion.center[0],-motion.center[1],-motion.center[2]));
+ if(motion.kind==='steering-wheel')return pivotRotation(target.makeRotationAxis(steerAxis.fromArray(motion.axis),-(state.steer||0)*12),...motion.center);
+ const pivot=motion.steeringCenter||motion.center;
+ if(motion.steeringAxis)steerAxis.fromArray(motion.steeringAxis);else steerAxis.set(0,1,0);
+ pivotRotation(target.makeRotationAxis(steerAxis,steer),...pivot);
+ if(motion.kind!=='steer')target.multiply(pivotRotation(spinMatrix.makeRotationX((state.distance||0)/motion.radius),...motion.center));
  return target;
 }
 export function createVehicleRig(model,color){

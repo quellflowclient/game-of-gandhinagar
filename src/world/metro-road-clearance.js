@@ -1,6 +1,7 @@
 import {ROAD5_WAYS,CARRIAGEWAY_WIDTH,ORIGINAL_CARRIAGEWAY_WIDTH} from './sites/ldrp-market-layout.js';
 import {marketPoint} from './sites/ldrp-market-layout.js';
 import {placePos,placeById} from '../data/places.js';
+import {GROUND_ROAD_Y} from './road-level.js';
 export const CARRIAGEWAY_IDS=[...ROAD5_WAYS,338768422,386749310,386749309,386749314];
 const widths={motorway:26,trunk:22,primary:18,secondary:13,tertiary:10,residential:7,unclassified:7,living_street:6,service:5,footway:2.5,path:2,cycleway:3,pedestrian:6};
 function nearest(x,z,paths){let best={d:Infinity};for(const path of paths)for(let i=1;i<path.pts.length;i++){const a=path.pts[i-1],b=path.pts[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(len*len||1))),px=a[0]+dx*t,pz=a[1]+dz*t,d=Math.hypot(x-px,z-pz);if(d<best.d)best={d,x:px,z:pz,dx:dx/(len||1),dz:dz/(len||1)};}return best;}
@@ -21,7 +22,7 @@ export function alignMetroRoads(map){
  // The gate-aligned break in the divider is a flush asphalt crossover.
  if(!map.roads.some(r=>r.id==='ldrp-median-crossover')){
   const origin=placePos(placeById('ldrp'));
-  map.roads.push({id:'ldrp-median-crossover',kind:'service',width:9,surfaceHeight:.248,pts:[-13,13].map(v=>{const p=marketPoint(origin,-110.5,v);return[p.x,p.z];})});
+  map.roads.push({id:'ldrp-median-crossover',kind:'service',width:9,surfaceHeight:GROUND_ROAD_Y,pts:[-13,13].map(v=>{const p=marketPoint(origin,-110.5,v);return[p.x,p.z];})});
  }
  return map;
 }

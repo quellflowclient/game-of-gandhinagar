@@ -1,4 +1,5 @@
 import {placePos,placeById} from '../data/places.js';
+import {GROUND_ROAD_Y} from './road-level.js';
 import {siteToWorld,worldToSite} from './mahatma-layout.js';
 import {insideWithMargin} from './geographic-polygons.js';
 
@@ -35,7 +36,7 @@ function trenchHeight(t,x,z){
 }
 export function underpassHeight(x,z){return trenchHeight(trenchFor(x,z)||UNDERPASS,x,z);}
 export function underpassHeightAt(t,x,z){return trenchHeight(t,x,z);}
-export const roadElevation=(road,x,z)=>road.underpass?trenchHeight(road.underpassTrench===2?GUNDERPASS:UNDERPASS,x,z):(road.surfaceHeight??(.2+(road.width||13)*.004));
+export const roadElevation=(road,x,z)=>road.underpass?trenchHeight(road.underpassTrench===2?GUNDERPASS:UNDERPASS,x,z):(road.surfaceHeight??(['footway','path','pedestrian','cycleway'].includes(road.kind)? .2+(road.width||3)*.004:GROUND_ROAD_Y));
 export function underpassAt(x,z,margin=0){const p=toCivic(x,z);return TRENCHES.some(t=>p.u>t.leftPortal-t.ramp-margin&&p.u<t.rightPortal+t.ramp+margin&&Math.abs(p.v-t.centreV)<t.halfWidth+margin);}
 export function underpassOpenAt(x,z){const p=toCivic(x,z);return TRENCHES.some(t=>p.u>t.leftPortal-t.ramp&&p.u<t.rightPortal+t.ramp&&Math.abs(p.v-t.centreV)<t.halfWidth&&(p.u<t.leftPortal||p.u>t.rightPortal));}
 export function underpassLaneAt(x,z,margin=0){const p=toCivic(x,z);return TRENCHES.some(t=>p.u>t.leftPortal-t.ramp&&p.u<t.rightPortal+t.ramp&&Math.abs(p.v-t.centreV)<t.halfWidth&&[...(t===UNDERPASS?UNDERPASS_IDS:GUNDERPASS_IDS)].some(id=>Math.abs(p.v-underpassLaneV(id))<t.roadWidth/2-margin));}

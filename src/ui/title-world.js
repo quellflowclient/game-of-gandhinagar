@@ -7,7 +7,7 @@ import {placePos,placeById} from '../data/places.js';
 // The title screen looks into the playable world, with the same geometry,
 // materials, animated water and people. It never creates another renderer.
 export function createTitleWorld({scene,renderer,follow,world,cityObj,metro,lowEnd,root,pauseButton}){
- const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.3,3200);
+ const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.3,lowEnd?1100:3200);
  const actors=Array.from({length:lowEnd?2:3},(_,i)=>createAvatar(i===1?'fcasual':'casual',i===1?0xb67d54:0xa86b47));
  actors.forEach(a=>scene.add(a.root));
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');

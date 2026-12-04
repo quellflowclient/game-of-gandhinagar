@@ -4,6 +4,8 @@ import * as K from './kit.js';
 import {ROAD5_OUTER_EXPANSION} from './ldrp-market-layout.js';
 import {buildLdrpMarket} from './ldrp-market.js';
 import {roadClearance} from '../metro-road-clearance.js';
+import {GROUND_ROAD_Y} from '../road-level.js';
+import {mergePavingAreas} from '../road-surfaces.js';
 import {createVehicleModel} from '../vehicle-models.js';
 import * as D from './ldrp-dressing.js';
 import {PHOTO_YAW,ACADEMIC_WING_ANGLES,ACADEMIC_LINKS,HOSTEL_YARD,photoPoint as P,CAMPUS_BOUNDARY,CAMPUS_DRIVES,GARDEN_PATHS,GARDEN_PROMENADE,ENTRY_APRON,FOUR_GARDENS,GARDEN_CENTRE,INSIDE_PARKING,OUTSIDE_PARKING,CAMPUS_BLOCKS,referenceHeight,pointIn,distance,GATE_FORECOURT,BUS_DEPOT,FLAG_POINT,OUTSIDE_APRON,APRON_Y,GATE_GARDEN,WEST_BUS_PARK,WEST_METRO_PIERS,CAMPUS_SHOPS,WEST_JUNCTION} from './ldrp-reference.js';
@@ -22,11 +24,10 @@ export function buildReferenceCampus(scene,map,origin){
  // or depot, so junctions are one smooth concrete surface.
  const paved=(u,v,skip)=>CAMPUS_DRIVES.some((d,i)=>i!==skip&&D.pathDistance(u,v,d.points)<d.width/2+.25)||GARDEN_PATHS.some(d=>D.pathDistance(u,v,d.points)<d.width/2+.25)||D.pathDistance(u,v,GARDEN_PROMENADE.points)<2.45||pointIn(u,v,GATE_FORECOURT)||pointIn(u,v,BUS_DEPOT)||pointIn(u,v,WEST_BUS_PARK)||pointIn(u,v,WEST_JUNCTION)||pointIn(u,v,CAMPUS_SHOPS.yard);
  const curbRuns=(points,skip)=>{const runs=[];let run=[];for(const p of D.resample(points,.3)){if(!paved(p[0],p[1],skip))run.push(p);else{if(run.length>1)runs.push(run);run=[];}}if(run.length>1)runs.push(run);return runs;};
- D.concreteSlab(g,GATE_FORECOURT,.149);D.concreteSlab(g,HOSTEL_YARD,.149);
+ const concreteAreas=[GATE_FORECOURT,HOSTEL_YARD,WEST_BUS_PARK,WEST_JUNCTION,CAMPUS_SHOPS.yard];
+ for(const polygon of mergePavingAreas(CAMPUS_DRIVES.map(path=>({width:path.width,pts:path.points})),concreteAreas))K.slab(g,polygon[0].slice(0,-1),.15,D.materials().concrete,0,4.5,polygon.slice(1).map(ring=>ring.slice(0,-1)));
  const westPassage=CAMPUS_DRIVES[1].points;
- D.concreteSlab(g,WEST_BUS_PARK,.149);D.concreteSlab(g,WEST_JUNCTION,.149);D.concreteSlab(g,CAMPUS_SHOPS.yard,.149);
  for(const [index,path]of CAMPUS_DRIVES.entries()){
-  D.concreteDrive(g,path.points,path.width,path.height);
   for(const side of [-1,1])curbRuns(D.offsetPoints(path.points,side*(path.width/2+.1)),index).forEach(run=>D.stoneCurb(g,run,path.height,{height:.2}));
   map.roads.push({id:`ldrp-reference-${index}`,kind:'service',campus:true,width:path.width,surfaceHeight:path.height,pts:path.points.map(p=>{const w=f.toWorld(...p);return[w.x,w.z];})});
  }
@@ -129,7 +130,7 @@ export function buildReferenceCampus(scene,map,origin){
    const at=(d,w)=>[a[0]+dx*d+nx*w,a[1]+dz*d+nz*w],lo=Math.max(0,entryAt-3-travelled),hi=Math.min(len,entryAt+3-travelled);
    const entryD=Math.max(0,Math.min(len,entryAt-travelled));let roadEdge=-1;
    for(let w=-1;w<10;w+=.1){const p=at(entryD,w),world=f.toWorld(...p);if(offRoad(world.x,world.z,.05)){roadEdge=w;break;}}
-   const roadLevel=.2+CONTENT.gameplay.carriagewayWidth*.004;
+   const roadLevel=GROUND_ROAD_Y;
    const driveHeight=w=>roadLevel+(.025-roadLevel)*Math.max(0,Math.min(1,(w-roadEdge)/3));
    const segmentStart=travelled,heightAt=(u,v)=>{const d=(u-a[0])*dx+(v-a[1])*dz,w=(u-a[0])*nx+(v-a[1])*nz,t=Math.max(0,Math.min(1,(Math.abs(d+segmentStart-entryAt)-3)/2)),base=driveHeight(w);return base+(.48-base)*t;};
    if(hi>lo){const access=[at(lo,-1),at(hi,-1),at(hi,9),at(lo,9)];parkingAccess.push(access);
@@ -274,7 +275,8 @@ export function buildReferenceCampus(scene,map,origin){
  for(const [u,v,r]of trees)solids.push({circle:[u,v,r]});
  K.mergeStatic(g);g.traverse(o=>{if(o.userData.lamp)lamps.push(o.material);});shrubs.build(g);solids.push(...shrubs.solids());grass.build(g);solids.push(...grass.solids());if(gateFlowers)D.flowerBed(g,gateFlowers);
  // College buses remain only in the west park, clear of the new residences.
- const busModel=()=>{const root=new THREE.Group(),m=createVehicleModel('bus');for(const part of m.parts){const mesh=new THREE.Mesh(part.geometry,part.paint?K.mat(0xe0aa1c,{roughness:.45,metalness:.3}):part.material);mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);}g.add(root);return root;};
+ const busFleet=new THREE.Group(),parkedBusModel=createVehicleModel('bus',{occupied:false,detail:'traffic'});busFleet.name='Parked college buses';g.add(busFleet);
+ const busModel=()=>{const root=new THREE.Group();for(const part of parkedBusModel.parts){const mesh=new THREE.Mesh(part.geometry,part.paint?K.mat(0xe0aa1c,{roughness:.45,metalness:.3}):part.material);mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);}busFleet.add(root);return root;};
  // West bus park under the metro curve: one row on the campus side of the
  // pillars. A slot is used only if the whole bus is on the park slab and at
  // least 2 m clear of every pillar; each pillar gets a painted keep-clear box.
@@ -285,6 +287,7 @@ export function buildReferenceCampus(scene,map,origin){
    if(!corners.every(([x,z])=>pointIn(x,z,WEST_BUS_PARK)&&D.pathDistance(x,z,drive.points)>drive.width/2+1.2))continue;
    if(WEST_METRO_PIERS.some(([px,pz])=>corners.concat([[u,v]]).some(([x,z])=>Math.hypot(x-px,z-pz)<2.0)||D.pathDistance(px,pz,[corners[0],corners[1],corners[2],corners[3],corners[0]])<2.0))continue;
    const bus=busModel();bus.position.set(u,.15,v);bus.rotation.y=yaw;solids.push({rect:[u,v,2.6,11,yaw]});n++;}}
+ K.mergeStatic(busFleet);for(const part of parkedBusModel.parts)part.geometry.dispose();
 
 
  // Exit: a full steel sliding gate retracts along the west boundary wall.

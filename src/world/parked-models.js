@@ -60,6 +60,10 @@ export function updateParkedVehicles(scene,position,{lowEnd=false}={}){
     for(const near of [false,true]){const mesh=new THREE.InstancedMesh(geometry,material,512);mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.castShadow=near;mesh.receiveShadow=true;mesh.name=`GLB parking ${type}`;scene.add(mesh);pools.push({mesh,type,near});}
    }
  }
- const visible=anchors.filter(a=>{if(a.anchor.userData.parkingVisible===false)return false;if(!a.worldMatrix){a.anchor.updateWorldMatrix(true,false);a.worldMatrix=a.anchor.matrixWorld.clone();a.x=a.worldMatrix.elements[12];a.z=a.worldMatrix.elements[14];}a.distance=Math.hypot(a.x-position.x,a.z-position.z);return a.distance<(lowEnd?55:85);});
+ const visible=anchors.filter(a=>{if(a.anchor.userData.parkingVisible===false)return false;if(!a.worldMatrix){a.anchor.updateWorldMatrix(true,false);a.worldMatrix=a.anchor.matrixWorld.clone();a.x=a.worldMatrix.elements[12];a.z=a.worldMatrix.elements[14];}a.distance=Math.hypot(a.x-position.x,a.z-position.z);return a.distance<(lowEnd?40:85);});
+ // A dense campus lot can contain hundreds of 5k-triangle GLBs. Phones draw
+ // the nearest 48; all parking records and collision positions remain intact.
+ if(lowEnd&&visible.length>48){visible.sort((a,b)=>a.distance-b.distance);visible.length=48;}
  for(const {mesh,type,near} of pools){let count=0;for(const a of visible)if(a.index===type&&(a.distance<22)===near&&count<512)mesh.setMatrixAt(count++,a.worldMatrix);mesh.count=count;mesh.visible=count>0;mesh.instanceMatrix.needsUpdate=true;if(count){mesh.computeBoundingSphere();mesh.computeBoundingBox();}}
+ return {visible:visible.length,triangles:pools.reduce((sum,{mesh})=>sum+mesh.count*(mesh.geometry.index?.count||mesh.geometry.attributes.position.count)/3,0),limit:lowEnd?48:null};
 }

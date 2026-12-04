@@ -4,6 +4,19 @@ import {CAR_PHYSICS} from './car-assets.js';
 // footpath, median and campus shortcuts, including at maximum speed.
 export const VEHICLES={walk:{maxKmh:0},cycle:{maxKmh:20},bike:{maxKmh:45,width:.75,length:2.05,accel:2.8,brake:8},scooter:{maxKmh:35,width:.72,length:1.85,accel:2.5,brake:8},auto:{maxKmh:35,width:1.45,length:2.7,accel:2.2,brake:7},car:{maxKmh:80,width:1.84,length:4.5,accel:3.6,brake:9}};
 export function vehicleSpec(type,design){return type==='car'?{...VEHICLES.car,...CAR_PHYSICS[design||'premium']}:VEHICLES[type];}
+// The player and speed tests use this same swept movement. Distance is the
+// actual signed path travelled, including partial moves before a road edge.
+export function moveDrivenVehicle(pose,{speed,steer=0,wheelbase=2.6,dt,elapsed=dt,type,spec=VEHICLES[type],surface,allowed=()=>true}){
+ let {x,y,z,yaw,pitch=0}=pose,distance=0;
+ const turn=speed/wheelbase*Math.tan(steer)*dt,steps=Math.max(1,Math.ceil(Math.abs(speed)*dt/.12)),step=speed*dt/steps;
+ for(let i=0;i<steps;i++){
+  const angle=yaw+turn/steps,nx=x+Math.sin(angle)*step,nz=z+Math.cos(angle)*step;
+  const next=allowed(nx,nz)&&surface.pose(nx,nz,angle,type,y,spec);
+  if(!next){speed=0;break;}
+  x=nx;y=next.y;z=nz;yaw=angle;pitch=next.pitch||0;distance+=step;
+ }
+ return {x,y,z,yaw,pitch,speed,distance,actualSpeed:elapsed>0?Math.abs(distance)/elapsed:0};
+}
 export function createDrivingSurface(roads,zones=[],boundary=null){
   const widths={motorway:26,trunk:22,primary:18,secondary:13,tertiary:10,residential:7,unclassified:7,living_street:6,service:5};
   const segments=[],grid=new Map(),cell=40;

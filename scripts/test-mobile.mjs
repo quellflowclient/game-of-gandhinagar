@@ -28,9 +28,11 @@ for(const phone of [false,true]){
  sample(240,1);assert.equal(q.scale,.65,'recovery waits for sustained headroom');
  sample(120,1);assert.equal(q.scale,.7,'recovery is gradual');
  sample(120,80);q.reset();sample(119,80);assert.equal(q.scale,.65,'pauses clear sampling history');
+ const gpu=createAdaptiveQuality(phone);for(let i=0;i<120;i++)gpu.sample(3,80);assert.equal(gpu.scale,.85,'GPU/compositor stalls lower load even when CPU submission is fast');
+ const single=createAdaptiveQuality(phone);single.sample(3,2000);for(let i=0;i<119;i++)single.sample(3,1000/30);assert.equal(single.scale,1,'One resumed or stalled frame does not blur the scene');
  for(const [w,h,dpr] of [[320,568,2],[360,800,3],[390,844,3],[844,390,3],[768,1024,2]]){
   const ratio=Math.max(.5,hdPixelRatio(w,h,dpr,phone)*q.scale);
-  assert(Number.isFinite(ratio)&&ratio>=.5);assert(w*h*ratio**2<=(phone?1200001:2200001));
+  assert(Number.isFinite(ratio)&&ratio>=.5);assert(w*h*ratio**2<=(phone?750001:2200001));
  }
 }
 console.log('Mobile passed: capability recovery, bounded startup requests, mobile timeout fallback, sustained-load render scaling, gradual recovery and portrait/landscape buffer limits.');

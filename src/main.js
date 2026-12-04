@@ -55,6 +55,7 @@ import {buildEntertainment} from './world/entertainment.js';
 import {createEntertainment} from './systems/entertainment.js';
 import {CLUB,ARENA,entertainmentPoint,venueEntry,clubPoint} from './world/entertainment-layout.js';
 import {mapDestinations,safeMapArrival} from './systems/map-destinations.js';
+import {frameTime} from './world/frame-time.js';
 import {openAppInstall,configureAppNotifications,syncAppNotifications,showAppNotification} from './ui/app-install.js';
 
 const loading = document.getElementById("loading");
@@ -579,6 +580,7 @@ window.addEventListener('keydown', endTourView);
 hud.joystick.addEventListener('pointerdown',endTourView);
 async function enter() {
   if (entered) return;
+  resetFrameBudget();
   entered = true;
   welcomeMotion?.dispose();
   document.body.classList.remove("on-landing");
@@ -658,15 +660,18 @@ function nearPlayerChip(){
     h('button',{type:'button',onclick:()=>app.voice?.start(target)},'🎙 Call'),h('button',{type:'button',onclick:()=>social.openCard(app,target)},'💬 Chat'));}
 }
 let t = 0,honkAt=0,lastFrameAt=0,lastPeopleManage=-1,lastBusinessMinute=-1;
+const tourSamples=[];
 function frame(stamp=performance.now()) {
   requestAnimationFrame(frame);
   if(document.hidden){clockT.getDelta();resetFrameBudget();return;}
   const pagePaused=panelOpen()||hud.menuOpen||landscape.required||document.body.classList.contains('portrait-page-mode');
-  const fps=pagePaused?5:lowEnd?24:30,interval=1000/fps;
+  const fps=pagePaused?5:!entered?(lowEnd?12:24):30,interval=1000/fps;
   if(stamp-lastFrameAt<interval)return;
   lastFrameAt=stamp-(stamp-lastFrameAt)%interval;
   const workStarted=performance.now();
-  const realDt=Math.min(clockT.getDelta(),.05),dt=realDt*crashScene.timeScale;
+  let stageAt=workStarted;const stages=tourMode?{}:null,stage=name=>{if(stages){const now=performance.now();stages[name]=now-stageAt;stageAt=now;}};
+  const timing=frameTime(clockT.getDelta(),crashScene.timeScale),realDt=Math.min(timing.elapsed,.25),dt=timing.dt;
+  if(tourMode){const now=performance.now();tourSamples.push({at:now,elapsed:timing.elapsed,work:0});while(tourSamples.length>1&&tourSamples[0].at<now-10000)tourSamples.shift();}
   t += dt;
   controls.update();
   app.entertainment.update(realDt,{running:entered,transit:metroJourney.active});
@@ -683,23 +688,28 @@ function frame(stamp=performance.now()) {
     if(t-lastPresence>1&&app.session&&app.me?.name){lastPresence=t;backend.updatePresence(presenceState());}
     return;
   }
-  player.update(dt);
+  player.update(dt,timing.elapsed);
+  stage('playerAndCamera');
   const businessMinute=istWeekday()*1440+Math.floor(clock.hour()*60);
   if(businessMinute!==lastBusinessMinute){lastBusinessMinute=businessMinute;for(const market of world.markets)market.setBusinessTime?.(clock.hour(),istWeekday());}
   app.street?.update(dt);
   app.campus?.update(dt);
   app.garden.update();
+  stage('streetAndCampus');
   if (player.cycling) { cycAcc += player.speed * dt; if (cycAcc >= 25) { progress.track("cycle_m", { m: cycAcc }); cycAcc = 0; } }
   if(t-lastPeopleManage>=.5){lastPeopleManage=t;people.manage(player.position,localPlaceAt(player.position.x,player.position.z)||player.areaId||app.currentPlace?.id);}
   people.update(dt, player.position);
+  stage('people');
   for(const subject of tourSubjects)subject.update(dt,0);
   festival.update(dt, t);
   cityObj.update(t);
   world.update(t,player.position);
   metro.trains?.update(t, entered ? player.position : showcase);
+  stage('world');
   traffic.update(dt, entered ? player.position : showcase, {obstacles:trafficObstacles(),density:trafficDensity(clock.hour()),deferRender:true});
   if(entered&&t>honkAt){const p=player.position;if(traffic.vehicles.some(v=>v.pose&&v.waiting>3&&Math.hypot(v.pose.x-p.x,v.pose.z-p.z)<12)){sound.honk?.();honkAt=t+9;}}
   if(entered){collisions.update(dt,collisionEntities());traffic.render();}
+  stage('trafficAndCollisions');
   crashScene.update(realDt);
   recoverButton.hidden=crashScene.active||!player.canGetUp;
   updateGig(dt);
@@ -724,7 +734,7 @@ function frame(stamp=performance.now()) {
   if (t - lastPlaceCheck > 0.5) { lastPlaceCheck = t; checkPlace(); proximity(); }
   if (t - lastMini > 0.2) {
     lastMini = t;
-    updateParkedVehicles(scene,player.position,{lowEnd});
+    const parkingStats=updateParkedVehicles(scene,player.position,{lowEnd});
     hud.setVehicle(player.vehicle);hud.setDrive(player.vehicle,player.speedKmh,player.areaLocked,player.driveDirection,explorationAreaLabel(player.areaId),player.speedLimitKmh);
     hud.setBoundary(player.areaId&&explorationBoundaryDistance(player.position.x,player.position.z,player.areaId)<8);
     const dots = people.all().map((p) => ({ x: p.x, z: p.z, real: !p.data.ai }));
@@ -734,11 +744,14 @@ function frame(stamp=performance.now()) {
       renderer.domElement.dataset.trafficSummary=JSON.stringify(traffic.stats);
       renderer.domElement.dataset.trafficPositions=JSON.stringify(traffic.vehicles.filter(v=>v.pose).map(v=>({id:v.id,type:v.type,...v.pose})));
       renderer.domElement.dataset.humanAssets='male,female';
+      renderer.domElement.dataset.parkingStats=JSON.stringify(parkingStats);
       renderer.domElement.dataset.soleHeight=String(player.soleHeight);
       renderer.domElement.dataset.vehicleMotion=JSON.stringify(player.motionState);
       renderer.domElement.dataset.driving=JSON.stringify({vehicle:player.vehicle,kmh:player.speedKmh,areaLocked:player.areaLocked});
       renderer.domElement.dataset.accidents=JSON.stringify({count:collisions.impacts,player:player.crashed});
       renderer.domElement.dataset.renderStats=JSON.stringify({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,pixelRatio:renderer.getPixelRatio(),width:renderer.domElement.width,height:renderer.domElement.height});
+      const elapsed=tourSamples.reduce((sum,s)=>sum+s.elapsed,0),work=tourSamples.map(s=>s.work).sort((a,b)=>a-b);
+      renderer.domElement.dataset.frameStats=JSON.stringify({samples:tourSamples.length,fps:elapsed?tourSamples.length/elapsed:0,workP95:work[Math.floor(work.length*.95)]||0,elapsed:timing.elapsed,simulationDt:dt,now:performance.now()});
     }
   }
   if (t - lastHourTick > 1) {
@@ -766,8 +779,11 @@ function frame(stamp=performance.now()) {
   app.voice?.updateDistance?.();
   nearPlayerChip();
   crashScene.camera();
+  stage('hudAndEffects');
   if(!pagePaused)renderer.render(scene, camera);
-  recordFrame(performance.now()-workStarted);
+  stage('render');if(tourMode)renderer.domElement.dataset.frameStages=JSON.stringify(stages);
+  recordFrame(performance.now()-workStarted,timing.elapsed*1000);
+  if(tourMode&&tourSamples.length)tourSamples[tourSamples.length-1].work=performance.now()-workStarted;
 }
 let cycAcc = 0;
 let lastMini = 0;

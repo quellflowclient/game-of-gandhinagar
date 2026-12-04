@@ -7,9 +7,10 @@ import {ROAD5_OUTER_EXPANSION,MARKET,MARKET_GROUND,MARKET_SHOPS,LDRP_PLAY_AREA,m
 import {referenceStall,referenceBackdrop,parkedReferenceVan} from './ldrp-stall-models.js';
 import {createVehicleModel} from '../vehicle-models.js';
 import {buildKh5Sculpture} from '../kh5-sculpture.js';
+import {roadClearance} from '../metro-road-clearance.js';
 
 const idFor=(s,n)=>`${s.id}-seat-${n}`;
-export function buildLdrpMarket(scene,origin) {
+export function buildLdrpMarket(scene,origin,map) {
   const phone=matchMedia("(pointer: coarse)").matches;
   const worldOrigin=marketPoint(origin,0,0),f=K.frame(worldOrigin,MARKET.yaw);
   const root=new THREE.Group();root.name='KH-5 street life';root.position.set(worldOrigin.x,0,worldOrigin.z);root.rotation.y=MARKET.yaw;scene.add(root);
@@ -64,9 +65,19 @@ export function buildLdrpMarket(scene,origin) {
   for(let i=0;i<72;i++){const a=i*Math.PI/36;K.box(root,0.79,0.16,0.23,i%2?0xc3a44a:0x343b39,Math.cos(a)*9.1,0.08,Math.sin(a)*9.1,-a);}
   solids.push({circle:[0,0,9.25]});
   const nightLamps=[],lightPositions=[...circleArt.lampPositions];
+  const offRoad=map?roadClearance(map):()=>true,roadsideLamps=[];
   for(const shop of MARKET_SHOPS){
-    const u=shop.u+8,v=shop.v>0?11:-10.8;
-    K.streetLight(root,u,v,0,{h:7,double:true});lightPositions.push([u,7,v]);solids.push({circle:[u,v,.14]});
+    // The stalls moved out when Road 5 widened. Keep their lights on the new
+    // paved shoulder too; the former +/-11 m positions are now traffic lanes.
+    const side=Math.sign(shop.v),baseV=shop.v+(side>0?-4.5:3);
+    let location=null;
+    for(const shift of [0,1.5,3,4.5])for(const along of [0,-2,2]){
+      if(location)break;const u=shop.u+8+along,v=baseV+side*shift,p=f.toWorld(u,v);
+      if(offRoad(p.x,p.z,.65))location={u,v,x:p.x,z:p.z};
+    }
+    if(!location)continue;
+    const {u,v}=location,lamp=new THREE.Group();lamp.position.y=MARKET_GROUND;root.add(lamp);
+    K.streetLight(lamp,u,v,0,{h:7,double:true});lightPositions.push([u,7+MARKET_GROUND,v]);roadsideLamps.push(location);solids.push({circle:[u,v,.14]});
   }
   // Shared warm pools are cheap on phones; only the three nearest real lights
   // illuminate people/materials. No shadow maps per lamp.
@@ -248,7 +259,7 @@ export function buildLdrpMarket(scene,origin) {
     K.textPlane(cover,['BANDH · CLOSED'],{bg:'#2d3933',fg:'#f5e7c3',w:512,h:128,font:'700 47px sans-serif'},1.7,.4,0,1.4,.72);
     cover.visible=false;s.closedCover=cover;s.isOpen=true;
   }
-  const market={shops,seats,zone,origin:worldOrigin,frame:f,root,actors,
+  const market={shops,seats,zone,origin:worldOrigin,frame:f,root,actors,roadsideLamps,
     setBusinessTime(hour,weekday){for(const s of shops){const status=stallAvailability(s,hour,weekday);s.isOpen=status.open;s.businessStatus=status.text;s.hoursText=status.hours;s.closedCover.visible=!status.open;}},
     setNight(on,playerPos){for(const m of nightLamps)m.emissiveIntensity=on?3:0;poolMat.visible=on;const nearest=lightPositions.map(([u,y,v])=>({...f.toWorld(u,v),y})).sort((a,b)=>Math.hypot(a.x-playerPos.x,a.z-playerPos.z)-Math.hypot(b.x-playerPos.x,b.z-playerPos.z));nightLights.forEach((l,i)=>{const p=nearest[i];l.position.set(p.x,p.y,p.z);l.intensity=on?90:0;});},
     furnitureChanged(){for(const a of actors)a.routeKey=null;},

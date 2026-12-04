@@ -55,6 +55,7 @@ import {buildEntertainment} from './world/entertainment.js';
 import {createEntertainment} from './systems/entertainment.js';
 import {CLUB,ARENA,entertainmentPoint,venueEntry,clubPoint} from './world/entertainment-layout.js';
 import {mapDestinations,safeMapArrival} from './systems/map-destinations.js';
+import {openAppInstall,configureAppNotifications,syncAppNotifications,showAppNotification} from './ui/app-install.js';
 
 const loading = document.getElementById("loading");
 const tourMode = new URLSearchParams(location.search).has('tour');
@@ -82,6 +83,7 @@ const paintLoading=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout
 const loadingFinished=()=>new Promise(resolve=>{const start=performance.now();(function wait(){if(loadShown>=99.5||performance.now()-start>1500)resolve();else requestAnimationFrame(wait);})();});
 setLoading("Connecting…",3);
 const backendReady = loadBackend();
+configureAppNotifications(await backendReady);
 await loadGameContent(await backendReady);
 applyGameContent();document.title=CONTENT.labels.gameName;installTextOverrides();
 window.gogMusic.configure(CONTENT.music);
@@ -163,7 +165,7 @@ const app = {
   festival: null,
   open: (name) => openNamed(name),
   setCamera(mode){endTourView();player.setCameraMode(mode);},
-  setVehicle(type){const result=player.setVehicle(type);if(!result.error){endTourView();sound.start();}return result;},
+  setVehicle(type,design){const result=player.setVehicle(type,design);if(!result.error){endTourView();sound.start();}return result;},
   requireSignIn(reason) {
     if (app.session) return true;
     prof.openSignIn(app, reason);
@@ -231,7 +233,7 @@ app.street=world.markets?.[0]?createStreetLife(app,world.markets[0]):null;
 app.campus=world.campuses?.[0]?createCampusLife(app,world.campuses[0],{scene,renderer,lowEnd}):null;
 app.garden=createGardenLife(app);
 const campusWeather=world.campuses?.[0]?createCampusWeather(scene,world.campuses[0],{lowEnd}):null;
-const people = createPeople({ scene, camera, labelsEl, spawns: world.spawns, navigation: world.navigation,lowEnd,furniture:()=>app.street?.seats.all()||[],canGreet:()=>!panelOpen()&&!document.body.classList.contains('on-landing'), onTap: (p) => social.openCard(app, p) });
+const people = createPeople({ scene, camera, labelsEl, spawns: world.spawns, navigation: world.navigation,lowEnd,furniture:()=>app.street?.seats.all()||[],canGreet:()=>['walk','cycle'].includes(player.vehicle)&&!panelOpen()&&!document.body.classList.contains('on-landing'), onTap: (p) => social.openCard(app, p) });
 app.voice=createVoice(app);
 app.voiceRoom=createVoiceRoom(app);
 app.people = people;
@@ -258,7 +260,7 @@ function openNamed(name) {
     profile: () => app.session?prof.openAccount(app):prof.openSignUp(app), about: () => prof.openAbout(app), twin: () => prof.openTwin(app), card: () => prof.openResidentCard(app),
     ai: () => social.openAiDirectory(app),find: () => social.openFind(app), online: () => social.openOnline(app), chats: () => social.openChats(app), world: () => social.openWorld(app),
     plans: () => city.openPlans(app), events:()=>app.entertainment.open(), utsav: () => city.openUtsav(app), travel: () => city.openTravel(app), map: () => city.openMap(app),
-    time: () => city.openTime(app), sound: () => city.openSound(app),camera:()=>openCamera(app),controls:()=>openControlGuide(),fullscreen:()=>landscape.toggleFullscreen(),vehicles:()=>openVehicles(app,hud),campus:()=>app.campus?.inventory(), suggest: () => city.openSuggest(app), ads: () => city.openAds(app),
+    time: () => city.openTime(app), sound: () => city.openSound(app),install:openAppInstall,camera:()=>openCamera(app),controls:()=>openControlGuide(),fullscreen:()=>landscape.toggleFullscreen(),vehicles:()=>openVehicles(app,hud),campus:()=>app.campus?.inventory(), suggest: () => city.openSuggest(app), ads: () => city.openAds(app),
   };
   Promise.resolve().then(map[name] || (() => toast("Coming soon"))).catch((e) => {
     console.error(`Panel "${name}" failed to open:`, e);
@@ -430,27 +432,34 @@ backend.onMessage?.((m) => {
   if (m.to && m.to !== app.session.userId) return; // local demo broadcasts every message
   if (app.openThreadKey && (app.openThreadKey === m.thread || app.openThreadKey.includes(m.from))) return app.reloadThread?.();
   unread.chats++; hud.setBadge("chats", unread.chats);
+  void showAppNotification('BRO · New message','Open BRO to read your message.',{tag:`bro-message:${m.id}`});
   toast("💬 New message", "info", 4000, { label: "Open", fn: () => social.openChats(app) });
 });
 backend.onWorld?.((m) => {
   if (app.worldOpen) return app.reloadWorld?.();
   if (m.from === app.session?.userId) return;
   unread.world++; hud.setBadge("world", unread.world);
+  void showAppNotification('BRO · City chat','There is a new message in city chat.',{tag:`bro-world:${m.id}`,tab:'world'});
 });
 backend.onWave?.((w) => {
   if (!app.session || w.to !== app.session.userId) return;
+  void showAppNotification('BRO · Wave','Someone waved at you. Open BRO to say hello.',{tag:`bro-wave:${w.from}`});
   backend.getProfile(w.from).then((p) => toast(`👋 ${p?.name || "Someone"} waved at you!`, "good", 6000,
     p ? { label: "View", fn: () => social.openCard(app, p) } : undefined));
 });
+backend.onCall?.(call=>{if(call?.callee===app.session?.userId&&call.status==='ringing')void showAppNotification('BRO · Incoming call','Open BRO to answer your call.',{tag:`bro-call:${call.id}`});});
 backend.onPlans?.(() => {});
 backend.onAuth?.(async session => {
   if(session?.userId === app.session?.userId) return;
   if(!session){app.voice?.end();app.voiceRoom?.leave(true);locationSharing.signedOut();}
   else locationSharing.signedIn();
   app.session=session;
+  if(session)void syncAppNotifications();
   try {await app.refreshMe();await backend.joinPresence(presenceState());}
   catch(e){toast(e.message,'bad');}
 });
+void syncAppNotifications();
+navigator.serviceWorker?.addEventListener('message',event=>{if(event.data?.type!=='bro-notification-open')return;const tab=new URL(event.data.url,location.origin).searchParams.get('inbox');if(app.session){if(tab==='world')social.openWorld(app);else social.openChats(app);}});
 
 progress.subscribe((e) => { if (e.toast) toast(e.toast, e.kind); });
 
@@ -584,6 +593,7 @@ async function enter() {
   backend.joinPresence(presenceState());
   if (!app.session && !skipVisitorToast) toast("Exploring as a visitor. You can chat with AI assistants without signing in.", "info", 6000, { label: "AI chat", fn: () => openNamed("ai") });
   else if (app.session&&!app.me?.name) prof.openQuickJoin(app);
+  if(app.session&&app.me?.name){const inbox=new URLSearchParams(location.search).get('inbox');if(inbox==='world')social.openWorld(app);else if(inbox==='chats')social.openChats(app);}
 }
 
 // ---------- loop ----------
@@ -615,12 +625,12 @@ const collisions=createCollisionSystem(hit=>{impactEffects.burst(hit);if(hit.pla
 function collisionEntities(){
   const entities=traffic.vehicles.filter(v=>v.pose).map(v=>({id:`traffic-${v.id}`,trafficId:v.id,recovering:v.crashTime>0||v.departureSlow>0,...v.pose,width:v.width,length:v.length,motor:true,twoWheeler:['bike','scooter'].includes(v.type),
     stop:p=>traffic.stop(v.id,p)}));
-  if(entered){const p=player.position,spec=VEHICLES[player.vehicle],motor=!!spec.width;if(!player.crashed)entities.push({id:'player',x:p.x,y:p.y,z:p.z,yaw:player.heading,
+  if(entered){const p=player.position,spec=player.vehicleSpec,motor=!!spec.width;if(!player.crashed)entities.push({id:'player',x:p.x,y:p.y,z:p.z,yaw:player.heading,
     width:spec.width||.55,length:spec.length||(player.cycling?1.8:.55),twoWheeler:['bike','scooter'].includes(player.vehicle),
     motor,player:true,recovering:performance.now()<recoveryUntil,stop:p=>player.stopAt(p),hit:info=>{if(player.carrying)app.street?.releaseCarried();player.hit(info);}});
-    if(player.crashed&&motor)entities.push({id:'stopped-player-car',x:p.x,y:p.y,z:p.z,yaw:player.heading,width:player.vehicle==='car'?1.84:1.45,length:player.vehicle==='car'?4.5:2.7,motor:true,passive:true,stop:()=>{}});
+    if(player.crashed&&motor)entities.push({id:'stopped-player-car',x:p.x,y:p.y,z:p.z,yaw:player.heading,width:spec.width,length:spec.length,motor:true,passive:true,stop:()=>{}});
     if(player.fallen)entities.push({id:'fallen-player',x:p.x+Math.sin(player.heading)*.65,y:p.y,z:p.z+Math.cos(player.heading)*.65,yaw:player.heading,width:.65,length:1.7,passive:true,stop:()=>{}});
-    const wreck=player.wreck;if(wreck)entities.push({id:'player-wreck',...wreck,width:wreck.type==='car'?1.84:1.45,length:wreck.type==='car'?4.5:2.7,motor:true,passive:true,stop:()=>{}});
+    const wreck=player.wreck;if(wreck)entities.push({id:'player-wreck',...wreck,width:wreck.width,length:wreck.length,motor:true,passive:true,stop:()=>{}});
     for(const a of app.campus?.actors||[])if(a.avatar.root.visible){const q=a.avatar.root.position;entities.push({id:`campus-${a.index}`,x:q.x,y:q.y,z:q.z,width:.5,length:.5,stop:()=>{},hit:()=>{if(!a.fall)a.fall={t:0};}});}
     for(const p of people.all())if(p.data.ai&&Math.hypot(p.x-player.position.x,p.z-player.position.z)<90)entities.push({id:`ai-${p.id}`,x:p.x,y:p.y,z:p.z,width:.5,length:.5,
       stop:q=>{p.x=q.x;p.z=q.z;p.tx=q.x;p.tz=q.z;p.wait=5;p.avatar.root.position.set(p.x,p.y,p.z);},hit:info=>{if(!p.fall){p.fall={t:0,dx:info.direction.x*Math.min(3,info.speed*.2),dz:info.direction.z*Math.min(3,info.speed*.2)};p.avatar.root.rotation.y=Math.atan2(info.direction.x,info.direction.z);}}});
@@ -715,7 +725,7 @@ function frame(stamp=performance.now()) {
   if (t - lastMini > 0.2) {
     lastMini = t;
     updateParkedVehicles(scene,player.position,{lowEnd});
-    hud.setVehicle(player.vehicle);hud.setDrive(player.vehicle,player.speedKmh,player.areaLocked,player.driveDirection,explorationAreaLabel(player.areaId));
+    hud.setVehicle(player.vehicle);hud.setDrive(player.vehicle,player.speedKmh,player.areaLocked,player.driveDirection,explorationAreaLabel(player.areaId),player.speedLimitKmh);
     hud.setBoundary(player.areaId&&explorationBoundaryDistance(player.position.x,player.position.z,player.areaId)<8);
     const dots = people.all().map((p) => ({ x: p.x, z: p.z, real: !p.data.ai }));
     minimap.draw(player.position, player.heading, dots);
@@ -725,6 +735,7 @@ function frame(stamp=performance.now()) {
       renderer.domElement.dataset.trafficPositions=JSON.stringify(traffic.vehicles.filter(v=>v.pose).map(v=>({id:v.id,type:v.type,...v.pose})));
       renderer.domElement.dataset.humanAssets='male,female';
       renderer.domElement.dataset.soleHeight=String(player.soleHeight);
+      renderer.domElement.dataset.vehicleMotion=JSON.stringify(player.motionState);
       renderer.domElement.dataset.driving=JSON.stringify({vehicle:player.vehicle,kmh:player.speedKmh,areaLocked:player.areaLocked});
       renderer.domElement.dataset.accidents=JSON.stringify({count:collisions.impacts,player:player.crashed});
       renderer.domElement.dataset.renderStats=JSON.stringify({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,pixelRatio:renderer.getPixelRatio(),width:renderer.domElement.width,height:renderer.domElement.height});
@@ -834,6 +845,14 @@ if (new URLSearchParams(location.search).has("tour")) {
       else {const cp=shopPoint(s,seating?-4.8:5.7,seating?-7:9),tp=shopPoint(s,0,seating?-6:0);const cam=marketPoint(at,...cp),target=marketPoint(at,...tp);tourCamera={position:new THREE.Vector3(cam.x,seating?2.1:2.5,cam.z),target:new THREE.Vector3(target.x,1.1,target.z)};}
     }
   }
+  if(params.get('place')==='ldrp'&&params.get('view')==='vehicle'){
+    const type=['car','auto','bike','scooter'].includes(params.get('ride'))?params.get('ride'):'auto';
+    clock.setPreset(params.get('night')==='1'?'Night':'Day');
+    const selected=app.setVehicle(type,params.get('design'));
+    if(!selected.error){const p=player.position,a=player.heading,side=Number(params.get('side'))||4,front=5;
+      tourCamera={position:new THREE.Vector3(p.x+Math.cos(a)*side+Math.sin(a)*front,p.y+2.4,p.z-Math.sin(a)*side+Math.cos(a)*front),target:new THREE.Vector3(p.x,p.y+1,p.z)};
+    }
+  }
   if (params.get('place') === 'dandi') {
     clock.setPreset(params.get('night') === '1' ? 'Night' : 'Day');
     const origin = placePos(placeById('dandi'));
@@ -882,7 +901,7 @@ const drawScene=renderer.render;
 renderer.render=()=>{};
 frame();
 await paintLoading();
-try{
+if(!lowEnd)try{
   // compileAsync skips hidden objects (night lights, idle people…), so show them
   // just while compiling. Lights stay as they are: they change shader variants.
   const hidden=[];scene.traverse(o=>{if(!o.visible&&!o.isLight){hidden.push(o);o.visible=true;}});

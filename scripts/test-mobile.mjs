@@ -6,8 +6,8 @@ import {hdPixelRatio,createAdaptiveQuality} from '../src/world/render-quality.js
 const supported={WebGL2RenderingContext:class{},structuredClone,Array,Object,HTMLDialogElement:{prototype:{showModal(){}}}};
 assert.equal(browserProblem(supported),null);
 assert.match(browserProblem({...supported,WebGL2RenderingContext:undefined}),/3D city/);
-assert.match(browserProblem({...supported,structuredClone:undefined}),/Update your browser/);
-assert.match(browserProblem({...supported,HTMLDialogElement:undefined}),/Update your browser/);
+assert.equal(browserProblem({...supported,structuredClone:undefined}),null,'Data APIs have startup fallbacks');
+assert.equal(browserProblem({...supported,HTMLDialogElement:undefined}),null,'A missing native dialog is not a graphics failure');
 assert.equal(await withDeadline(async()=>42,100),42);
 await assert.rejects(withDeadline(async()=>{throw new Error('Bad model');},100),/Bad model/);
 let aborted=false;

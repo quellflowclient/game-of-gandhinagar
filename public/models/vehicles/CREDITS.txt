@@ -12,3 +12,14 @@ Geometry and KTX2 material textures are bundled locally, no runtime model CDN.
 basis/basis_transcoder.js and .wasm: copied from the installed Three.js examples
 distribution (r169). Basis Universal transcoder, Apache-2.0.
 https://github.com/BinomialLLC/basis_universal/blob/master/LICENSE
+
+Car bodies: independent tevy original models, CC0 1.0, pinned v1.
+https://tevy.dev/models/electric-gt
+https://tevy.dev/models/family-sedan
+https://tevy.dev/models/hatchback
+https://tevy.dev/models/suv
+Downloaded 2026-12-04. LOD1 for driving, LOD2 for traffic and parking.
+All eight GLBs are bundled locally. cars-manifest.json records exact source
+URLs, byte sizes and SHA-256 checksums. Interiors are mirrored for right-hand
+drive. These are generic vehicles, with no manufacturer affiliation.
+The green/yellow auto-rickshaw is authored geometry based on the user's photo.

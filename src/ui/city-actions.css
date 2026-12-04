@@ -50,3 +50,6 @@
 }
 @media(orientation:landscape) and (max-width:700px){#hud .quick-rides .ride-shortcut{min-width:40px;padding:6px}#hud .quick-rides .ride-shortcut .l{display:none}}
 @media(prefers-reduced-motion:reduce){#hud .player-greeting,#hud .city-menu{animation:none}}
+
+/* Keep the vehicle and lane ahead visible while the driving controls are active. */
+body:is([data-ride="car"],[data-ride="auto"],[data-ride="bike"],[data-ride="scooter"]) :is(#labels,.ai-chat-nearby,.campus-actions,.street-actions,.context){visibility:hidden;pointer-events:none}

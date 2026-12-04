@@ -3,6 +3,8 @@ import { createAvatar } from "./avatar.js";
 import { placedPlaces, placePos } from "../data/places.js";
 import { residentsFor, OPEN_TO } from "../data/content.js";
 import {createVehicleModel} from './vehicle-models.js';
+import {createVehicleRig} from './vehicle-rig.js';
+import {createVehicleMotion,advanceVehicleMotion} from './vehicle-motion.js';
 import {standingSpot,venueAt,CLUB} from './entertainment-layout.js';
 import {createCampaignPeople} from './campaign-people.js';
 import {campaignTarget} from '../systems/ai-characters.js';
@@ -53,12 +55,12 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
     p.el.remove();
     active.delete(id);
   }
-  function removeRide(p){if(!p.ride)return;scene.remove(p.ride);p.ride.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});p.ride=null;}
+  function removeRide(p){if(!p.ride)return;scene.remove(p.ride);p.ride.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});p.ride=null;p.rideModel=null;p.rideMotion=null;p.avatar.setMotorcycle(false);}
   function syncRide(p){
     const type=p.data.vehicle||'walk';if(type===p.rideType)return;
     removeRide(p);p.rideType=type;p.avatar.setCycling(type==='cycle');
-    const motor=type==='car'||type==='auto';p.avatar.root.visible=!motor;
-    if(motor){const model=createVehicleModel(type==='car'?'sedan':'auto');p.ride=new THREE.Group();for(const part of model.parts){const mesh=new THREE.Mesh(part.geometry,part.material);if(part.paint)part.material.color.setHex(type==='car'?0x648b99:0x36764e);mesh.castShadow=mesh.receiveShadow=true;p.ride.add(mesh);}scene.add(p.ride);}
+    const motor=type==='car'||type==='auto';p.avatar.root.visible=true;
+    if(motor){const model=createVehicleModel(type==='car'?'sedan':'auto',{occupied:false,detail:'traffic'});p.ride=createVehicleRig(model,type==='car'?0x9aa5a8:0x00894e);p.rideModel=model;p.rideMotion=createVehicleMotion();p.ridePrevious=null;p.avatar.setMotorcycle(true,model.rider);p.avatar.update(0,0);scene.add(p.ride);}
   }
 
   function renderTag(p) {
@@ -201,8 +203,15 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
       p.avatar.root.position.set(p.x, p.y || 0, p.z);
       // Far people: no shadows, and skip the walk animation unless they are fairly close.
       p.avatar.setShadow?.(near < 22);
-      p.avatar.root.visible = near < 160 && !p.ride;
-      if(p.ride){p.ride.position.set(p.x,p.y||0,p.z);p.ride.rotation.y=p.data.heading||0;p.ride.visible=near<200;}
+      p.avatar.root.visible = near < 160;
+      if(p.ride){
+        const heading=p.data.heading||0,last=p.ridePrevious;
+        if(last&&dt>0){const dx=p.x-last.x,dz=p.z-last.z,distance=dx*Math.sin(heading)+dz*Math.cos(heading),yaw=Math.atan2(Math.sin(heading-last.heading),Math.cos(heading-last.heading)),wheelbase=p.ride.userData.physics?.wheelbase||1.74;
+          if(Math.hypot(dx,dz)<8){const steer=Math.abs(distance)>.002?Math.max(-.55,Math.min(.55,Math.atan(wheelbase*yaw/distance))):p.rideMotion.steer;advanceVehicleMotion(p.rideMotion,{dt,distance,speed:distance/dt,steer,type:p.rideType,wheelbase});}
+        }
+        p.ride.userData.updateMotion?.(p.rideMotion);p.ridePrevious={x:p.x,z:p.z,heading};
+        p.ride.position.set(p.x,p.y||0,p.z);p.ride.rotation.y=heading;p.ride.visible=near<200;
+      }
       if(!p.data.ai&&p.data.heading!=null)p.avatar.root.rotation.y=p.data.heading;
       if(spot)p.avatar.root.rotation.y=Math.PI;
       if(!p.data.ai){const sit=tables.find(s=>s.occupant===p.id),carry=tables.some(s=>s.carriedBy===p.id);p.avatar.setActivity(sit?'sit':carry?'carry':null);if(sit){p.avatar.root.position.set(sit.x,sit.y||.33,sit.z);p.avatar.root.rotation.y=sit.yaw;}}
@@ -230,6 +239,9 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
       const full = shown < 3 && d < 16;
       const sponsored=!!p.data.campaignId;
       const bw = sponsored?(full?225:205):full ? 170 : 110, bh = sponsored?(full?86:60):full ? 62 : 26;
+      // Tags track their people, but should disappear before their cards cross
+      // a screen edge or cover the top HUD and bottom movement controls.
+      if(sx-bw/2<10||sx+bw/2>w-10||sy-bh<110||sy>h-150){hide();continue;}
       if (placed.some((r) => Math.abs(r.x - sx) < (r.w + bw) / 2 && Math.abs(r.y - sy) < (r.h + bh) / 2)) { hide(); continue; }
       placed.push({ x: sx, y: sy - bh / 2, w: bw, h: bh });
       p.el.classList.toggle("full", full);

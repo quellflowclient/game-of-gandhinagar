@@ -1,6 +1,7 @@
 import {h} from './dom.js';
 import {BRAND} from '../brand.js';
 import {createTitleWorld} from './title-world.js';
+import {openAppInstall} from './app-install.js';
 
 // Player-facing copy for the five starting areas (facts match the in-game world).
 const AREAS={
@@ -168,7 +169,7 @@ export function createTitleScreen({places,signedIn,onPlay,onSignIn,onSignUp,onCh
   h('div',{class:'bro-shade','aria-hidden':'true'}),
   h('header',{class:'bro-header'},
    h('div',{class:'bro-mode'},h('span',{class:'bro-mode-mark','aria-hidden':'true'},'◈'),h('span',{},'Free roam'),h('span',{class:'bro-live'},h('i',{'aria-hidden':'true'}),'Live 3D Gandhinagar')),
-   h('div',{class:'bro-tools'},music,pause)),
+   h('div',{class:'bro-tools'},h('button',{type:'button',class:'bro-tool',onclick:openAppInstall},'Install app'),music,pause)),
   h('main',{class:'bro-main'},
    h('section',{class:'bro-hero'},
     h('h1',{class:'bro-logo-wrap'},h('img',{class:'bro-logo',src:BRAND.logo,alt:BRAND.name,width:BRAND.logoWidth,height:BRAND.logoHeight,fetchpriority:'high'})),

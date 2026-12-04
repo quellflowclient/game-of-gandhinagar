@@ -1,7 +1,9 @@
 import {roadElevation} from './swarnim-layout.js';
+import {CAR_PHYSICS} from './car-assets.js';
 // Driving uses metres and seconds. Public-road footprint checks prevent grass,
 // footpath, median and campus shortcuts, including at maximum speed.
 export const VEHICLES={walk:{maxKmh:0},cycle:{maxKmh:20},bike:{maxKmh:45,width:.75,length:2.05,accel:2.8,brake:8},scooter:{maxKmh:35,width:.72,length:1.85,accel:2.5,brake:8},auto:{maxKmh:35,width:1.45,length:2.7,accel:2.2,brake:7},car:{maxKmh:80,width:1.84,length:4.5,accel:3.6,brake:9}};
+export function vehicleSpec(type,design){return type==='car'?{...VEHICLES.car,...CAR_PHYSICS[design||'premium']}:VEHICLES[type];}
 export function createDrivingSurface(roads,zones=[],boundary=null){
   const widths={motorway:26,trunk:22,primary:18,secondary:13,tertiary:10,residential:7,unclassified:7,living_street:6,service:5};
   const segments=[],grid=new Map(),cell=40;
@@ -16,17 +18,19 @@ export function createDrivingSurface(roads,zones=[],boundary=null){
     for(const zone of zones){const h=zone.roadHeight?.(x,z,referenceY);if(h!=null)top=h+.012;}
     return top;
   }
-  function pose(x,z,yaw,type,referenceY=0){
-    const spec=VEHICLES[type];if(!spec.width||zones.some(q=>q.forbidsVehicles?.(x,z,.14,type,referenceY)))return null;const c=Math.cos(yaw),s=Math.sin(yaw),y=height(x,z,referenceY);if(y===null)return null;
+  function pose(x,z,yaw,type,referenceY=0,spec=VEHICLES[type]){
+    if(!spec.width||zones.some(q=>q.forbidsVehicles?.(x,z,.14,type,referenceY)))return null;const c=Math.cos(yaw),s=Math.sin(yaw),y=height(x,z,referenceY);if(y===null)return null;
     for(const side of [-1,0,1])for(const front of [-1,-.5,0,.5,1]){
       const px=x+c*side*spec.width/2+s*front*spec.length/2,pz=z-s*side*spec.width/2+c*front*spec.length/2,h=height(px,pz,y);
       if(boundary&&!boundary(px,pz)||h===null||Math.abs(h-y)>.65||zones.some(q=>q.forbidsVehicles?.(px,pz,.14,type,h)))return null;
     }
-    const front=height(x+s*spec.length*.35,z+c*spec.length*.35,y),rear=height(x-s*spec.length*.35,z-c*spec.length*.35,y);
-    return{x,z,y,yaw,pitch:front!=null&&rear!=null?-Math.atan2(front-rear,spec.length*.7):0};
+    const frontZ=spec.frontAxleZ??spec.length*.35,rearZ=spec.rearAxleZ??-spec.length*.35;
+    const front=height(x+s*frontZ,z+c*frontZ,y),rear=height(x+s*rearZ,z+c*rearZ,y);
+    const axleDistance=frontZ-rearZ,grade=front!=null&&rear!=null?(front-rear)/axleDistance:0;
+    return{x,z,y:front!=null&&rear!=null?rear-grade*rearZ:y,yaw,pitch:-Math.atan(grade)};
   }
-  return{pose,roadHeight:height,nearest(x,z,yaw,type,max=14,referenceY=0){
-    const here=pose(x,z,yaw,type,referenceY);if(here)return here;
+  return{pose,roadHeight:height,nearest(x,z,yaw,type,max=14,referenceY=0,spec=VEHICLES[type]){
+    const here=pose(x,z,yaw,type,referenceY,spec);if(here)return here;
     let best=null,distance=Infinity;
     for(const seg of segments){
       const {a,b,width}=seg,dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.01)continue;
@@ -37,7 +41,7 @@ export function createDrivingSurface(roads,zones=[],boundary=null){
       for(const side of [-.24,.24,0])for(const shift of [0,-3,3]){
         const q=Math.max(0,Math.min(1,t+shift/len)),px=a[0]+q*dx-dz/len*width*side,pz=a[1]+q*dz+dx/len*width*side,d=Math.hypot(px-x,pz-z);
         if(d>max||d>=distance)continue;
-        for(const angle of angles){const p=pose(px,pz,angle,type,referenceY);if(p){best=p;distance=d;break;}}
+        for(const angle of angles){const p=pose(px,pz,angle,type,referenceY,spec);if(p){best=p;distance=d;break;}}
       }
     }
     return best;
@@ -50,9 +54,9 @@ export const REVERSE_KMH={bike:6,scooter:6,auto:10,car:14};
 export function drivingSpeed(speed,throttle,dt,type){
   const s=VEHICLES[type],max=s.maxKmh/3.6,rev=(REVERSE_KMH[type]||6)/3.6;
   let target,rate;
-  if(throttle>0.05){target=speed<-.01?0:throttle*max;rate=speed<-.01?s.brake:speed<target?s.accel:s.brake;}
+  if(throttle>0.05){target=speed<-.01?0:throttle*max;rate=speed<-.01?s.brake:speed<target?s.accel*(1-.45*Math.min(1,(speed/max)**2)):s.brake;}
   else if(throttle<-0.05){if(speed>.01){target=0;rate=s.brake;}else{target=throttle*rev;rate=speed>target?s.accel*.6:s.brake;}}
-  else{target=0;rate=s.brake*.35;}
+  else{target=0;rate=.3+.0015*speed*speed;}
   const next=speed+Math.max(-rate*dt,Math.min(rate*dt,target-speed));
   return Math.abs(next)<.01&&Math.abs(throttle)<=.05?0:Math.max(-rev,Math.min(max,next));
 }

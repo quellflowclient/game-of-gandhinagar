@@ -161,7 +161,7 @@ export function buildReferenceCampus(scene,map,origin){
  const bayFits=(u,v,lot,poly)=>{
   // Validate the whole bay, not just its centre: no wheel/body overhang into
   // the gate apron, a drive, the new footpath or a vehicle access opening.
-  const halfW=lot.inside?.58:1.3,halfD=lot.inside?1.12:2.4;
+  const halfW=lot.inside?.58:1.3,halfD=lot.inside?1.12:2.55;
   return [-halfW,0,halfW].every(x=>[-halfD,0,halfD].every(z=>{
    const a=u+x,b=v+z;if(!pointIn(a,b,poly))return false;
    if(lot.inside)return !solids.some(s=>{
@@ -179,8 +179,8 @@ export function buildReferenceCampus(scene,map,origin){
    let n=0;for(let u=minU+2;u<maxU-1;u+=lot.inside?1.65:3.2)for(let v=minV+1.5;v<(lot.inside?minV+1.6:maxV-1);v+=5.7){if(!bayFits(u,v,lot,poly))continue;const w=f.toWorld(u,v);if(!lot.inside&&(!offRoad(w.x,w.z,2.7)||pointIn(u,v,CAMPUS_BOUNDARY)))continue;if(lot.inside&&solids.some(s=>s.poly&&K.nearPolygon(u,v,s.poly,1)))continue;
     const yaw=PHOTO_YAW,slot={...w,y:lot.inside?.178:.04,yaw,id:`${lot.id}-${n++}`,occupied:false};lot.slots.push(slot);
     const ambient=lot.inside?lot.slots.length%4!==0:lot.slots.length%3!==0;
-    if(ambient){slot.occupied=true;if(!lot.inside&&lot.slots.length%4===0){const car=new THREE.Group();car.position.set(u,.02,v);g.add(car);const vehicle=createVehicleModel(n%2?'sedan':'hatch',{occupied:false});for(const part of vehicle.parts){const mesh=new THREE.Mesh(part.geometry,part.material);if(part.paint)part.material.color.setHex([0xe2e0d7,0x8b9995,0x272e32][n%3]);car.add(mesh);}solids.push({rect:[u,v,1.95,4.5,0]});}else{slot.anchor=K.scooter(g,u,v,0,0x344942);slot.anchor.position.y+=lot.inside?.16:.02;solids.push({rect:[u,v,1,2.05,0]});}}
-    for(const side of [-1,1]){const w=lot.inside?.58:1.25,d=lot.inside?1.05:2.3;K.strip(g,[[u+side*w,v-d],[u+side*w,v+d]],.05,lot.inside?.18:.04,0xd3cdb6);}
+    if(ambient){slot.occupied=true;if(!lot.inside&&lot.slots.length%4===0){const car=new THREE.Group();car.position.set(u,.02,v);g.add(car);const vehicle=createVehicleModel(n%2?'sedan':'hatch',{occupied:false,detail:'traffic'});for(const part of vehicle.parts){const mesh=new THREE.Mesh(part.geometry,part.material);if(part.paint)part.material.color.setHex([0xe2e0d7,0x8b9995,0x272e32][n%3]);car.add(mesh);}solids.push({rect:[u,v,vehicle.physics?.width||2.12,vehicle.physics?.length||4.96,0]});}else{slot.anchor=K.scooter(g,u,v,0,0x344942);slot.anchor.position.y+=lot.inside?.16:.02;solids.push({rect:[u,v,1,2.05,0]});}}
+    for(const side of [-1,1]){const w=lot.inside?.58:1.25,d=lot.inside?1.05:2.5;K.strip(g,[[u+side*w,v-d],[u+side*w,v+d]],.05,lot.inside?.18:.04,0xd3cdb6);}
    }
 
   }
@@ -322,7 +322,7 @@ export function buildReferenceCampus(scene,map,origin){
    const height=referenceHeight(p.u,p.v)+.014;D.keepClear(paint,p.u,p.v,yaw,3.4,height);campus.pillarMarkings.push({x,z,y:height});
   }K.mergeStatic(paint);
  };
- const market=buildLdrpMarket(scene,origin),spawn={...f.toWorld(-6,-10),y:.05,yaw:PHOTO_YAW+Math.PI,residents:[],customCrowd:true};
+ const market=buildLdrpMarket(scene,origin,map),spawn={...f.toWorld(-6,-10),y:.05,yaw:PHOTO_YAW+Math.PI,residents:[],customCrowd:true};
  return{group:g,zone,spawn,frame:f,market,campus,extraZones:[outsideZone,market.zone],update(t,p){flag.rotation.y=Math.sin(t*1.25)*.12;
   if(p){const l=f.toLocal(p.x,p.z);if(l.v>2.6&&zone.contains(p.x,p.z))entry.side='inside';else if(l.v<-1.2)entry.side='outside';}
   const gateDt=gateLastTime===null?0:Math.min(.1,Math.max(0,t-gateLastTime));gateLastTime=t;entry.open=THREE.MathUtils.damp(entry.open,entry.openTarget?1:0,3,gateDt);slidingGate.position.x=-11.2-entry.open*11;slidingSolid.rect[0]=-6-entry.open*11;market.update(t,p);}};

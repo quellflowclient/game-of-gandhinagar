@@ -142,3 +142,5 @@ body:is([data-ride=car],[data-ride=auto],[data-ride=bike],[data-ride=scooter]) .
  body:is([data-ride=car],[data-ride=auto],[data-ride=bike],[data-ride=scooter]) #toasts{bottom:calc(240px + env(safe-area-inset-bottom))}
 }
 @media(max-width:700px) and (orientation:portrait){#hud .play-area-label,#hud .quick-rides{background:#122631f7;backdrop-filter:none}}
+
+.ride-garage{display:grid;gap:22px;min-width:0}.ride-garage .ride-instructions{font-size:14px;line-height:1.6;margin:0}.ride-category{display:grid;gap:10px;min-width:0}.ride-category h3,.ride-category>p{margin:0}.ride-category>p{font-size:14px;line-height:1.5}.ride-category .ride-grid{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}.ride-choice{position:relative;align-content:start;min-height:100px}.ride-choice .ride-paint{display:block;width:32px;height:7px;border-radius:4px;background:var(--ride-paint);border:1px solid #0002}.ride-choice span{font-size:14px}.ride-choice:focus-visible{outline:3px solid #2f9363;outline-offset:3px}@media(max-width:420px){.ride-category .ride-grid{grid-template-columns:1fr}.ride-choice{min-height:84px}}

@@ -2,10 +2,13 @@ import {CONTENT} from '../systems/game-content.js';
 import * as THREE from "three";
 import { createAvatar } from "./avatar.js";
 import {cameraMode as modeDefinition} from './camera-modes.js';
-import {VEHICLES,drivingSpeed} from './driving.js';
+import {VEHICLES,drivingSpeed,vehicleSpec} from './driving.js';
+import {createVehicleRig} from './vehicle-rig.js';
+import {createVehicleMotion,advanceVehicleMotion,steeringAngle} from './vehicle-motion.js';
 import {createVehicleModel} from './vehicle-models.js';
 import {damageVehicle} from './vehicle-damage.js';
 import {createRideTwoWheeler} from './parked-models.js';
+import {vehicleDesign} from './vehicle-designs.js';
 import {createCameraCollision} from './camera-collision.js';
 
 // Player character, keyboard and touch input, and the third-person follow camera.
@@ -21,26 +24,31 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
   let pitch = 0.32;       // camera pitch
   let heading = Math.PI;  // direction the character faces
   let cycling = false;
-  let vehicle='walk',vehicleRoot=null,vehicleModel=null,driveSpeed=0,areaLocked=false,areaId=null,steeringNow=0,lastLookAt=0,vehiclePitch=0;
+  let vehicle='walk',vehicleStyle=null,vehicleRoot=null,vehicleModel=null,driveSpeed=0,areaLocked=false,areaId=null,steeringNow=0,lastLookAt=0,vehiclePitch=0,night=false;
+  let vehicleMotion=createVehicleMotion();
   let helmetMesh=null,mountT=2,mountFrom=null,gesture=null,gestureTime=0,sittingGround=false,eventSpot=null;
   const withinArea=(x,z)=>!playArea||!!playArea(x,z)&&(!areaId||playArea(x,z)===areaId);
-  function removeVehicle(){if(vehicleRoot){scene.remove(vehicleRoot);vehicleRoot.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}vehicleRoot=null;vehicleModel=null;driveSpeed=0;}
-  function setVehicle(type){
+  function removeVehicle(){if(vehicleRoot){scene.remove(vehicleRoot);vehicleRoot.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}vehicleRoot=null;vehicleModel=null;driveSpeed=0;vehicleMotion=createVehicleMotion();}
+  function setVehicle(type,style){
     if(eventSpot&&type!=='walk')return{error:'Leave your concert spot before choosing a vehicle.'};
     if(jumpHeight>0)return{error:'Pehle zameen par land hone do.'};
     if(crashed)return{error:'Accident ke baad pehle safe jagah recover karo.'};
     if(!(type in VEHICLES))return{error:'Unknown vehicle'};
     if(sitting||carrying)return{error:sitting?'Pehle utho, phir ride chuno.':'Pehle table rakh do, phir ride chuno.'};
-    if(type===vehicle)return{ok:true};
+    const selected=vehicleDesign(type,style);
+    if(type===vehicle&&(selected?.id||null)===vehicleStyle)return{ok:true};
+    if(type===vehicle&&actualSpeed>1/3.6)return{error:'Stop before changing your vehicle design.'};
     if(['car','auto','bike','scooter'].includes(type)){
       const two=['bike','scooter'].includes(type);
       if(!two&&navigation?.zones.some(z=>z.id==='ldrp-campus'&&z.contains(pos.x,pos.z)))return{error:'Guard: Gaadi bahar parking ma muki ne aavo. Campus mein car/auto allowed nahi.'};
-      const pose=driving?.nearest(pos.x,pos.z,heading,type,two?6:14,pos.y);
-      if(!pose||!withinArea(pose.x,pose.z))return{error:'Car/auto ke liye public road ke paas jao (14 m ke andar).'};
-      mountFrom=pos.clone();mountT=two?0:2;removeVehicle();vehicle=type;cycling=false;avatar.setCycling(false);avatar.setMotorcycle(false);avatar.root.visible=two;
-      if(two){vehicleRoot=createRideTwoWheeler(type);vehicleModel=null;}
-      else{vehicleModel=createVehicleModel(type==='car'?'premium':'auto');vehicleRoot=new THREE.Group();for(const p of vehicleModel.parts){const mesh=new THREE.Mesh(p.geometry,p.material);if(p.paint)p.material.color.setHex(type==='car'?0x233341:0x36764e);mesh.castShadow=mesh.receiveShadow=true;vehicleRoot.add(mesh);}}
-      vehicleRoot.name=`Player ${type}`;scene.add(vehicleRoot);
+      const pose=driving?.nearest(pos.x,pos.z,heading,type,two?6:14,pos.y,vehicleSpec(type,selected?.id));
+      if(!pose||!withinArea(pose.x,pose.z))return{error:two?'Bike/scooter ke liye khule raaste ke paas jao (6 m ke andar).':'Car/auto ke liye public road ke paas jao (14 m ke andar).'};
+      mountFrom=pos.clone();mountT=two?0:2;removeVehicle();vehicle=type;cycling=false;avatar.setCycling(false);avatar.setMotorcycle(false);avatar.root.visible=true;
+      vehicleStyle=selected?.id||null;
+      if(two&&['sport','activa'].includes(vehicleStyle)){vehicleRoot=createRideTwoWheeler(type);vehicleModel={setNight:vehicleRoot.userData.setNight};}
+      else{vehicleModel=createVehicleModel(type==='car'?vehicleStyle:type,{occupied:false,design:vehicleStyle});vehicleRoot=createVehicleRig(vehicleModel,selected?.color||0x00894e);}
+      vehicleModel?.setNight(night);
+      vehicleRoot.name=`Player ${type} ${vehicleStyle||''}`;scene.add(vehicleRoot);
       pos.set(pose.x,pose.y,pose.z);heading=pose.yaw;vehiclePitch=pose.pitch||0;yaw=heading+Math.PI;steeringNow=0;speedNow=0;return{ok:true};
     }
     if(vehicleRoot){
@@ -49,7 +57,7 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
       if(!exit)return{error:'Yahan utarne ki jagah nahi. Thoda aage clear road par jao.'};
       const two=['bike','scooter'].includes(vehicle);mountFrom=pos.clone();mountT=two?0:2;pos.set(exit.x,exit.y,exit.z);removeVehicle();avatar.setMotorcycle(false);if(helmetMesh)helmetMesh.visible=false;
     }
-    vehicle=type;cycling=type==='cycle';avatar.root.visible=true;avatar.setCycling(cycling);speedNow=0;return{ok:true};
+    vehicle=type;vehicleStyle=null;cycling=type==='cycle';avatar.root.visible=true;avatar.setCycling(cycling);speedNow=0;return{ok:true};
   }
   let frozen = false,crashed=false,fall=null,fallenBike=null,wreck=null,wreckAge=0;
   function clearFallenBike(){if(fallenBike){scene.remove(fallenBike);if(fallenBike.userData.owned)fallenBike.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});}fallenBike=null;}
@@ -140,7 +148,7 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
   const tmp = new THREE.Vector3();
   const constrainCamera=createCameraCollision(cameraObstacles);
   function findExit(point,angle,type){
-    const halfLength=VEHICLES[type]?.length/2||.8,side=['bike','scooter','cycle'].includes(type)?.95:1.9;
+    const halfLength=vehicleSpec(type,vehicleStyle)?.length/2||.8,side=['bike','scooter','cycle'].includes(type)?.95:1.9;
     for(const [across,along] of [[-side,0],[side,0],[0,halfLength+.75],[0,-halfLength-.75],[-side,halfLength],[side,halfLength],[-side,-halfLength],[side,-halfLength]]){
       const x=point.x+Math.cos(angle)*across+Math.sin(angle)*along,z=point.z-Math.sin(angle)*across+Math.cos(angle)*along,y=navigation?.surface(x,z,point.y,.38);
       if(y!==undefined&&withinArea(x,z))return{x,y,z};
@@ -157,7 +165,7 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
     if(!frozen&&(jumpHeight>0||jumpVelocity>0)){jumpVelocity-=9.8*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);if(jumpHeight===0)jumpVelocity=0;}
     mountT=Math.min(2,mountT+dt);gestureTime=Math.max(0,gestureTime-dt);
     const twoWheeler=['bike','scooter'].includes(vehicle);
-    if(twoWheeler)avatar.setMotorcycle(mountT>.6);
+    if(vehicleRoot)avatar.setMotorcycle(mountT>.6,vehicleRoot.userData.rider);
     if(wreck){wreckAge+=dt;if(wreckAge>65){scene.remove(wreck.root);wreck.root.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});wreck=null;}}
     if(fall){
       fall.t+=dt;
@@ -193,21 +201,25 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
       const backward=driveInput.brake>0||keys.has('KeyS')||keys.has('ArrowDown');
       const braking=keys.has('Space')||(forward&&backward);
       driveSpeed=crashed||frozen?0:braking?Math.sign(driveSpeed)*Math.max(0,Math.abs(driveSpeed)-VEHICLES[vehicle].brake*dt):drivingSpeed(driveSpeed,-iz,dt,vehicle);
-      steeringNow+=(THREE.MathUtils.clamp(ix,-1,1)-steeringNow)*Math.min(1,dt*12);
+      steeringNow+=(THREE.MathUtils.clamp(ix,-1,1)-steeringNow)*(1-Math.exp(-dt*8));
       if(twoWheeler&&navigation?.zones.some(z=>z.id==='ldrp-campus'&&z.contains(pos.x,pos.z)))driveSpeed=Math.min(driveSpeed,CONTENT.gameplay.campusMaxKmh/3.6);
       // Bicycle-model steering: yaw rate follows signed speed, so the vehicle
       // only turns while rolling, turns tighter when slow and the nose swings
       // the opposite way when reversing, like a real car or bike.
-      const sp=Math.abs(driveSpeed),wheelbase=vehicle==='car'?2.6:vehicle==='auto'?1.9:1.35,maxSteer=vehicle==='car'?.55:vehicle==='auto'?.6:.7;
-      // In this coordinate frame, positive yaw turns left when driving forward.
-      // Right input therefore reduces yaw; reverse naturally turns the nose back.
-      const steer=steeringNow*maxSteer/(1+sp*.25),turn=-Math.sign(driveSpeed)*sp/wheelbase*Math.tan(steer)*dt,steps=Math.max(1,Math.ceil(sp*dt/.15));
+      const spec=vehicleSpec(vehicle,vehicleStyle),wheelbase=spec.wheelbase||(vehicle==='auto'?1.74:vehicleRoot.userData.physics?.wheelbase||1.29);
+      const sp=Math.abs(driveSpeed),steer=steeringAngle(steeringNow,sp,vehicle,wheelbase);
+      const turn=driveSpeed/wheelbase*Math.tan(steer)*dt,steps=Math.max(1,Math.ceil(sp*dt/.12));
       for(let i=0;i<steps;i++){
         const angle=heading+turn/steps,x=pos.x+Math.sin(angle)*driveSpeed*dt/steps,z=pos.z+Math.cos(angle)*driveSpeed*dt/steps;
-        const pose=withinArea(x,z)&&driving.pose(x,z,angle,vehicle,pos.y);
+        const pose=withinArea(x,z)&&driving.pose(x,z,angle,vehicle,pos.y,spec);
         if(!pose){driveSpeed=0;break;}pos.set(x,pose.y,z);heading=angle;vehiclePitch=pose.pitch||0;
       }
-      actualSpeed=Math.hypot(pos.x-oldX,pos.z-oldZ)/Math.max(dt,.001);vehicleRoot.position.copy(pos);vehicleRoot.rotation.set(vehiclePitch,heading,0,'YXZ');
+      actualSpeed=Math.hypot(pos.x-oldX,pos.z-oldZ)/Math.max(dt,.001);
+      const distance=(pos.x-oldX)*Math.sin(heading)+(pos.z-oldZ)*Math.cos(heading);
+      advanceVehicleMotion(vehicleMotion,{dt,distance,speed:driveSpeed,steer,type:vehicle,wheelbase});
+      vehicleRoot.userData.updateMotion?.(vehicleMotion);
+      if(vehicleRoot.userData.rider){vehicleRoot.userData.rider.type=vehicle;vehicleRoot.userData.rider.steer=steer;vehicleRoot.userData.rider.frontZ=spec.frontAxleZ??(twoWheeler?.65:.96);}
+      vehicleRoot.position.copy(pos);vehicleRoot.rotation.set(vehiclePitch,heading,twoWheeler?vehicleMotion.roll:0,'YXZ');
       // The rider must always face the vehicle's front. Mounting snaps the
       // vehicle to the road's yaw, so without this a bike/scooter rider kept
       // their on-foot facing and could sit backwards.
@@ -248,9 +260,9 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
       if (moved > 0) for (const fn of listeners.move) fn(moved, pos);
     }
     avatar.root.position.copy(pos);
-    avatar.root.rotation.x=0;
+    if(vehicleRoot)avatar.root.rotation.set(vehiclePitch+(twoWheeler?0:vehicleMotion.pitch),heading,vehicleMotion.roll,'YXZ');else avatar.root.rotation.x=0;
     if(cycling){const fx=Math.sin(heading)*.57,fz=Math.cos(heading)*.57,front=navigation?.surface(pos.x+fx,pos.z+fz,pos.y,.52,Infinity),rear=navigation?.surface(pos.x-fx,pos.z-fz,pos.y,.52,Infinity);if(front!==undefined&&rear!==undefined)avatar.root.rotation.set(-Math.atan2(front-rear,1.14),heading,0,'YXZ');}
-    if(vehicleRoot)vehicleRoot.visible=viewMode!=='eyes';
+    if(vehicleRoot)vehicleRoot.visible=true;
     if(mountT<1.1&&mountFrom)avatar.root.position.lerpVectors(mountFrom,pos,Math.min(1,mountT/1.1));
     avatar.root.position.y+=jumpHeight;
     if(sitAnim){sitAnim.time+=dt;if(sitAnim.time<0.55)avatar.root.position.lerpVectors(sitAnim.from,pos,sitAnim.time/0.55);else sitAnim=null;}
@@ -269,17 +281,17 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
       yaw+=delta*Math.min(1,dt*(viewMode==='eyes'?7:3));
     }
     // Follow camera.
-    camTarget.set(pos.x, pos.y + jumpHeight + 1.6, pos.z);
+    camTarget.set(pos.x, pos.y + jumpHeight + (vehicleRoot?1.0:1.6), pos.z);
     if(viewMode==='eyes') {
-      const eye=vehicleRoot?(vehicle==='car'?1.13:1.28):sitting?1.24:avatar.gender==='female'?1.53:1.63;
-      // Snap to the eyes on a mode change/teleport, avoiding a trip through the
-      // character's body. The avatar and vehicle cabin stay out of the lens.
-      camTarget.set(pos.x,pos.y+jumpHeight+eye,pos.z);
-      tmp.set(pos.x-Math.sin(yaw)*0.18,pos.y+jumpHeight+eye,pos.z-Math.cos(yaw)*0.18);
+      // Use the seated character's actual eye position, including right-hand
+      // drive seat offset, steering pose, slope and lean. Keep the dashboard.
+      const eyes=avatar.socket('Head').add(new THREE.Vector3(0,.06,.08));
+      avatar.root.updateWorldMatrix(true,false);camTarget.copy(avatar.root.localToWorld(eyes));
+      tmp.copy(camTarget).add(new THREE.Vector3(-Math.sin(yaw)*.06,0,-Math.cos(yaw)*.06));
       constrainCamera(camTarget,tmp);camera.position.copy(tmp);
       camera.lookAt(camera.position.x-Math.sin(yaw)*Math.cos(pitch),camera.position.y-Math.sin(pitch),camera.position.z-Math.cos(yaw)*Math.cos(pitch));return;
     }
-    const dist = camDist + (vehicleRoot?4:cycling ? 1.5 : 0),cameraYaw=viewMode==='front'?heading:yaw;
+    const dist = Math.max(3,camDist + (vehicleRoot?(twoWheeler?-1:.4):cycling ? 1.5 : 0)),cameraYaw=viewMode==='front'?heading:yaw;
     tmp.set(
       camTarget.x + Math.sin(cameraYaw) * Math.cos(pitch) * dist,
       camTarget.y + Math.sin(pitch) * dist,
@@ -307,17 +319,18 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
     },
     poseWreck(p){if(!wreck)return;Object.assign(wreck,p);wreck.root.position.set(p.x,p.y,p.z);wreck.root.rotation.y=p.yaw;},
     resumeAfterAccident(){if(fall)return;crashed=false;avatar.root.visible=true;},
-    leaveWreck(hide=false){if(!vehicleRoot)return false;const type=vehicle,root=vehicleRoot;wreck={root,x:pos.x,y:pos.y,z:pos.z,yaw:heading,type};wreckAge=0;vehicleRoot=null;vehicleModel=null;vehicle='walk';cycling=false;avatar.root.visible=!hide;const x=pos.x+Math.cos(heading)*1.8,z=pos.z-Math.sin(heading)*1.8,p=navigation?.safePoint(x,z,pos.y,.38,3)||{x,y:pos.y,z};pos.set(p.x,p.y,p.z);avatar.root.position.copy(pos);return true;},
+    leaveWreck(hide=false){if(!vehicleRoot)return false;const type=vehicle,root=vehicleRoot;wreck={root,x:pos.x,y:pos.y,z:pos.z,yaw:heading,type,...vehicleSpec(type,vehicleStyle)};wreckAge=0;vehicleRoot=null;vehicleModel=null;vehicle='walk';vehicleStyle=null;cycling=false;avatar.setMotorcycle(false);avatar.root.visible=!hide;const x=pos.x+Math.cos(heading)*1.8,z=pos.z-Math.sin(heading)*1.8,p=navigation?.safePoint(x,z,pos.y,.38,3)||{x,y:pos.y,z};pos.set(p.x,p.y,p.z);avatar.root.position.copy(pos);return true;},
     stopAt(p){pos.set(p.x,(p.y||0)-jumpHeight,p.z);heading=p.yaw??heading;speedNow=actualSpeed=driveSpeed=0;avatar.root.position.copy(pos);if(vehicleRoot){vehicleRoot.position.copy(pos);vehicleRoot.rotation.set(vehiclePitch,heading,0,'YXZ');}},
     hit(info){if(crashed)return;jumpHeight=jumpVelocity=0;crashed=true;speedNow=actualSpeed=driveSpeed=0;keys.clear();if(vehicleRoot&&['bike','scooter'].includes(vehicle)){fallenBike=vehicleRoot;fallenBike.userData.owned=true;fallenBike.position.copy(pos);fallenBike.rotation.set(0,heading,1.3);const box=new THREE.Box3().setFromObject(fallenBike);fallenBike.position.y+=Math.max(0,pos.y+.02-box.min.y);vehicleRoot=null;vehicleModel=null;vehicle='walk';avatar.setMotorcycle(false);avatar.root.visible=true;launch(info);}else if(vehicleRoot){vehicleRoot.rotation.z=.025;damageVehicle(vehicleRoot,Math.min(1.5,(info?.speed||5)/8));}else launch(info);},
     get position() { airbornePosition.copy(pos);airbornePosition.y+=jumpHeight;return airbornePosition; },
     get heading() { return heading; },
     get cycling() { return cycling; },
-    get vehicle(){return vehicle;},get driveDirection(){return driveSpeed<-.02?'R':driveSpeed>.02?'D':'STOP';},get speedKmh(){return actualSpeed*3.6;},get areaLocked(){return areaLocked;},setVehicle,
+    get vehicle(){return vehicle;},get vehicleDesign(){return vehicleStyle;},get vehicleSpec(){return vehicleSpec(vehicle,vehicleStyle);},get motionState(){return {...vehicleMotion,design:vehicleStyle};},get driveDirection(){return driveSpeed<-.02?'R':driveSpeed>.02?'D':'STOP';},get speedKmh(){return actualSpeed*3.6;},get areaLocked(){return areaLocked;},setVehicle,
+    get speedLimitKmh(){const max=VEHICLES[vehicle].maxKmh;return ['cycle','bike','scooter'].includes(vehicle)&&navigation?.zones.some(z=>z.id==='ldrp-campus'&&z.contains(pos.x,pos.z))?Math.min(max,CONTENT.gameplay.campusMaxKmh):max;},
     get soleHeight(){return avatar.soleHeight;},
-    setNight(on){vehicleModel?.setNight(on);},
+    setNight(on){night=on;vehicleModel?.setNight(on);},
     gesture(kind,seconds=1.8){gesture=kind;gestureTime=seconds;},
-    boardParked(record){const before=pos.clone();if(record.type!=='cycle'&&!driving.pose(record.x,record.z,record.yaw,record.type,record.y))return{error:'Vehicle ke paas khuli jagah chahiye.'};pos.set(record.x,record.y,record.z);const result=setVehicle(record.type);if(result.error)pos.copy(before);else{heading=record.yaw;mountFrom=before;mountT=0;}return result;},
+    boardParked(record){const before=pos.clone();if(record.type!=='cycle'&&!driving.pose(record.x,record.z,record.yaw,record.type,record.y,vehicleSpec(record.type,record.design)))return{error:'Vehicle ke paas khuli jagah chahiye.'};pos.set(record.x,record.y,record.z);const result=setVehicle(record.type,record.design);if(result.error)pos.copy(before);else{heading=record.yaw;mountFrom=before;mountT=0;}return result;},
     parkAt(record){
       const exit=findExit(record,record.yaw,vehicle);if(!exit)return{error:'Is bay ka rasta blocked hai. Paas ka khula bay choose karo.'};
       removeVehicle();vehicle='walk';cycling=false;avatar.setCycling(false);avatar.setMotorcycle(false);avatar.root.visible=true;if(helmetMesh)helmetMesh.visible=false;
@@ -367,7 +380,7 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
       avatar.root.rotation.y = heading;
       avatar.setCycling(cycling);
       avatar.setFirstPerson(viewMode==='eyes');
-      avatar.root.visible=!vehicleRoot||['bike','scooter'].includes(vehicle);
+      avatar.root.visible=true;
       scene.add(avatar.root);
     },
     // Camera distance and pitch (also used for the "photo" overview of a place).

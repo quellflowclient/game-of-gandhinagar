@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from 'three';
+import './load-parking-test-assets.mjs';
+import {buildCity} from '../src/world/city.js';
+import {buildLandmarks} from '../src/world/landmarks.js';
+import {createLiveMap} from '../src/world/live-map.js';
+import {alignMetroRoads,roadClearance} from '../src/world/metro-road-clearance.js';
+const noop=()=>{};
+globalThis.matchMedia=()=>({matches:false});
+globalThis.document={createElement(){const canvas={width:1,height:1};canvas.getContext=()=>new Proxy({canvas,createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop}),measureText:t=>({width:String(t).length*8}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})},{get:(o,k)=>k in o?o[k]:noop});return canvas;}};
+const map=alignMetroRoads(createLiveMap(JSON.parse(fs.readFileSync(new URL('../public/data/gandhinagar-map.json',import.meta.url)))));
+const scene=new THREE.Scene(),world=buildLandmarks(scene,map),city=await buildCity(scene,world.clearings,map);
+scene.updateMatrixWorld(true);let vertices=0;
+city.group.traverse(o=>{if(!o.isMesh)return;assert(o.matrixWorld.elements.every(Number.isFinite));const a=o.geometry.attributes.position;for(const n of a.array)assert(Number.isFinite(n),'Roads, raised sidewalks and fixtures must have finite geometry');vertices+=a.count;});
+const offRoad=roadClearance(map);
+for(const p of city.streetlights){assert(offRoad(p.x,p.z,.4),'No light base inside an asphalt lane');assert(!world.clearings.some(c=>c.contains?c.contains(p.x,p.z):Number.isFinite(c.r)&&Math.hypot(p.x-c.x,p.z-c.z)<c.r),'No city streetlight inside an authored college or garden');}
+assert(city.streetlights.length>30);
+const marketLights=world.markets.flatMap(m=>m.roadsideLamps||[]);assert(marketLights.length>=4,'Keep roadside market lights on the shoulder');
+for(const p of marketLights)assert(offRoad(p.x,p.z,.65),'Market shop lights must move out with the widened road');
+console.log(`City layout passed: ${city.streetlights.length} placed lights clear of roads and authored sites; ${vertices} finite city vertices including raised roads and sidewalks.`);

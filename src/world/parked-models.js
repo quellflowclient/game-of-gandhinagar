@@ -3,12 +3,31 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {KTX2Loader} from 'three/examples/jsm/loaders/KTX2Loader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {riderContacts} from './vehicle-designs.js';
+import {preloadCarModels} from './car-assets.js';
 const assets=[];
 const anchors=[],pools=[];
 export function createRideTwoWheeler(type='scooter'){
  const source=assets[type==='bike'?1:0];if(!source)throw new Error('Two-wheeler model is still loading.');
- const root=source.clone(true);root.traverse(o=>{if(o.isMesh){o.geometry=o.geometry.clone();o.material=o.material.clone();o.castShadow=o.receiveShadow=true;}});
+ const lamps=[];
+ const root=source.clone(true);root.traverse(o=>{
+   if(/^kickstand/.test(o.name))o.visible=false;
+   if(o.isMesh){o.geometry=o.geometry.clone();o.material=o.material.clone();o.castShadow=o.receiveShadow=true;
+     if(['lamp','red'].includes(o.material.name)){o.material.emissive.set(o.material.name==='red'?0xff2419:0xe1edff);lamps.push(o.material);}
+   }
+ });
  const size=new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());if(size.x>size.z)root.rotation.y=Math.PI/2;
+ const wheelNodes=[];root.updateWorldMatrix(true,true);
+ root.traverse(object=>{if(/^wheel_[FR]$/.test(object.name)){const b=new THREE.Box3().setFromObject(object);wheelNodes.push({object,base:object.quaternion.clone(),radius:(b.max.y-b.min.y)/2});}});
+ const fork=root.getObjectByName('fork'),forkBase=fork?.quaternion.clone(),spinQ=new THREE.Quaternion(),steerQ=new THREE.Quaternion();
+ root.userData.updateMotion=state=>{
+  if(fork){steerQ.setFromAxisAngle(new THREE.Vector3(0,1,0),state.steer||0);fork.quaternion.copy(forkBase).multiply(steerQ);}
+  for(const wheel of wheelNodes){spinQ.setFromAxisAngle(new THREE.Vector3(1,0,0),(state.distance||0)/wheel.radius);wheel.object.quaternion.copy(wheel.base).multiply(spinQ);}
+ };
+ root.userData.physics={wheelbase:1.29};
+ root.userData.rider=riderContacts(type,type==='bike'?'sport':'activa');
+ if(fork){const center=root.worldToLocal(fork.getWorldPosition(new THREE.Vector3())),tip=root.worldToLocal(fork.localToWorld(new THREE.Vector3(0,1,0)));root.userData.rider.steeringPivot={center:center.toArray(),axis:tip.sub(center).normalize().toArray()};}
+ root.userData.setNight=on=>{for(const material of lamps)material.emissiveIntensity=on?1.8:.08;};
  return root;
 }
 export function installParkedModel(root,i){
@@ -19,11 +38,11 @@ export function installParkedModel(root,i){
 export async function preloadParkedModels(renderer){
   const ktx=new KTX2Loader().setTranscoderPath('/models/vehicles/basis/').detectSupport(renderer);
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx);
-  await Promise.all(['scooter','motorcycle'].map(async(type,i)=>{
+  await Promise.all([preloadCarModels(loader,renderer),...['scooter','motorcycle'].map(async(type,i)=>{
     const gltf=await loader.loadAsync(`/models/vehicles/${type}-parking.glb`);
     gltf.scene.traverse(o=>{for(const m of [].concat(o.material||[]))if(m.map)m.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());});
     installParkedModel(gltf.scene,i);
-  }));
+  })]);
   ktx.dispose();
 }
 export function parkedTwoWheeler(g,x,z,yaw,color){

@@ -36,18 +36,22 @@ export function solve(start,mid,end,target,hint) {
 
 export function createCyclingPose(root,model,bones) {
   const get=name=>bones[`mixamorig${name}`];
+  const baseYaw=model.rotation.y;
   const neutralFeet={};
   root.updateWorldMatrix(true,true);
   const inverseRoot=root.getWorldQuaternion(new THREE.Quaternion()).invert();
   for(const side of ['Left','Right'])neutralFeet[side]=inverseRoot.clone().multiply(get(`${side}Foot`).getWorldQuaternion(new THREE.Quaternion()));
   return {
-    apply(phase) {
+    reset(){model.rotation.y=baseYaw;},
+    apply(phase,contacts=null) {
       // Tilt around the pelvis, then place it above the saddle. Tilting around
       // the model's floor origin pushes a rider forward off the seat.
-      model.rotation.x=0.52;
+      const workingBars=contacts&&['bike','scooter','auto'].includes(contacts.type),turn=workingBars?(contacts.steer||0):0;
+      model.rotation.x=(contacts?.lean??0.52)+Math.abs(turn)*.4;
+      model.rotation.y=baseYaw+turn*.45;
       root.updateWorldMatrix(true,true);
       const hips=root.worldToLocal(get('Hips').getWorldPosition(new THREE.Vector3()));
-      model.position.add(CYCLE.pelvis.clone().sub(hips));
+      model.position.add((contacts?new THREE.Vector3(...contacts.pelvis):CYCLE.pelvis.clone()).sub(hips));
       root.updateWorldMatrix(true,true);
       const direction=v=>v.transformDirection(root.matrixWorld);
       const rootQ=root.getWorldQuaternion(new THREE.Quaternion());
@@ -56,12 +60,15 @@ export function createCyclingPose(root,model,bones) {
       const gaze=new THREE.Quaternion().setFromAxisAngle(direction(new THREE.Vector3(1,0,0)),-0.36);
       orient(get('Head'),gaze.multiply(get('Head').getWorldQuaternion(new THREE.Quaternion())));
       for(const [side,sign] of [['Left',1],['Right',-1]]) {
-        const pedal=pedalPosition(sign,phase);
+        const pedal=contacts?new THREE.Vector3(contacts.pelvis[0]+sign*contacts.foot[0],contacts.foot[1],contacts.foot[2]):pedalPosition(sign,phase);
         // Foot bones are at the ankle; the sole is lower and farther forward.
         const ankle=pedal.clone().add(new THREE.Vector3(0,0.085,-0.065));
         solve(get(`${side}UpLeg`),get(`${side}Leg`),get(`${side}Foot`),root.localToWorld(ankle),direction(new THREE.Vector3(sign*0.12,0,1)));
         orient(get(`${side}Foot`),rootQ.clone().multiply(neutralFeet[side]));
-        const wrist=new THREE.Vector3(sign*CYCLE.gripX,CYCLE.barY+0.005,CYCLE.barZ-0.07);
+        const wrist=new THREE.Vector3((contacts?.gripCenterX||0)+sign*(contacts?.gripX??CYCLE.gripX),(contacts?.barY??CYCLE.barY)+0.005,(contacts?.barZ??CYCLE.barZ)-0.07);
+        if(contacts?.steer&&['bike','scooter','auto'].includes(contacts.type)){
+          const pivot=new THREE.Vector3(...(contacts.steeringPivot?.center||[0,1,.4])),axis=new THREE.Vector3(...(contacts.steeringPivot?.axis||[0,.94,-.341])).normalize();wrist.sub(pivot).applyAxisAngle(axis,contacts.steer).add(pivot);
+        }
         const hand=get(`${side}Hand`);
         solve(get(`${side}Arm`),get(`${side}ForeArm`),hand,root.localToWorld(wrist),direction(new THREE.Vector3(sign*0.7,-0.35,-0.1)));
         // Put the palm over its own grip, with the fingers curving around it.

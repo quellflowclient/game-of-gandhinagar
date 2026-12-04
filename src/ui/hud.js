@@ -27,7 +27,7 @@ export function createHud({ open, act }) {
   const minimap = h("button", { type: "button", class: "minimap", "aria-label": "Open the city map (L)", onclick: () => open("map") }, miniCanvas, h("span", { class: "n" }, "N"));
 
   // ---- bottom right: actions ----
-  const cycleBtn = ibtn("🚲", null, "Choose ride: walk, cycle, auto or car (C)", () => act("cycle"), "fab cycle");
+  const cycleBtn = ibtn("🚲", null, "Choose ride: walk, cycle, motorcycle, scooter, auto or car (C)", () => act("cycle"), "fab cycle");
   const runBtn = ibtn('🏃',null,'Toggle running',()=>{const on=act('run');runBtn.setAttribute('aria-pressed',String(on));},'fab run');
   runBtn.setAttribute('aria-pressed','false');
   const jumpBtn=ibtn('↑','Jump','Jump (Space)',()=>act('jump'),'fab jump');
@@ -70,7 +70,7 @@ export function createHud({ open, act }) {
     ["You", [["🙂","Sign up / Sign in","profile"],["🪪","Campus ID","campus"],["🪞","AI twin","twin"]]],
     ["People", [["💬","AI chat","ai"],["🌍","City chat","world"],["🤝","Private chats","chats"],["🔍","Find people","find"],["👥","Online now","online"]]],
     ["Explore", [["🗺","City map","map"],["♫","Concerts & club","events"],["🚗","Choose ride","vehicles"]]],
-    ["Settings", [["✥","Controls","controls"],["◉","Camera","camera"],["🔊","Sound","sound"],["🕒","Time & weather","time"],["⛶","Fullscreen","fullscreen"]]],
+    ["Settings", [["✥","Controls","controls"],["◉","Camera","camera"],["🔊","Sound","sound"],["↓","App & notifications","install"],["🕒","Time & weather","time"],["⛶","Fullscreen","fullscreen"]]],
   ];
   const moreBadges = {},menuButtons={};
   const more = h("div", { class: "more glass city-menu", hidden: true, id:"game-hub", role: "dialog", 'aria-modal':'true', "aria-label": "Game menu" },
@@ -105,7 +105,7 @@ export function createHud({ open, act }) {
     setBoundary(near){boundaryHint.hidden=!near;},
     get menuOpen(){return !more.hidden;},
     setVehicle(type){if(type===lastRide)return;lastRide=type;jumpBtn.hidden=type!=='walk';carQuick.setAttribute('aria-pressed',String(type==='car'));autoQuick.setAttribute('aria-pressed',String(type==='auto'));exitRide.hidden=type==='walk';cycleBtn.setAttribute('aria-label',`Choose ride. Current: ${type}`);},
-    setDrive(type,kmh,locked,direction='STOP',placeName){speed.hidden=!['car','auto','bike','scooter'].includes(type);const text=`${direction} · ${Math.round(kmh)} / ${({auto:35,car:80,bike:45,scooter:35})[type]||0} km/h`;if(speed.textContent!==text)speed.textContent=text;area.hidden=!locked;const label=`${placeName||'LOCAL AREA'} · METRO TO TRAVEL`;if(area.textContent!==label)area.textContent=label;},
+    setDrive(type,kmh,locked,direction='STOP',placeName,speedLimit){speed.hidden=!['car','auto','bike','scooter'].includes(type);const text=`${direction} · ${Math.round(kmh)} / ${speedLimit??({auto:35,car:80,bike:45,scooter:35})[type]??0} km/h`;if(speed.textContent!==text)speed.textContent=text;area.hidden=!locked;const label=`${placeName||'LOCAL AREA'} · METRO TO TRAVEL`;if(area.textContent!==label)area.textContent=label;},
     setPlace(p) {
       placeName.textContent = p ? p.name : "Gandhinagar";
       placeGu.textContent = p ? p.gu : "ગાંધીનગર · Green City";

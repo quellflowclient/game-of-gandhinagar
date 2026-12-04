@@ -1,6 +1,6 @@
-// Phones/tablets get 1024px human textures: the 2048px set decodes to ~770 MB of
-// GPU/RAM, which makes iOS Safari kill the tab ("page keeps reloading / won't open").
+// Phones keep the same character meshes with 512px color-only textures. Avoid
+// decoding every outfit's normal/roughness atlas into scarce mobile GPU memory.
 export function isMobileDevice(win=globalThis){
- return /Android|iPhone|iPad|iPod|Mobile/i.test(win.navigator?.userAgent||'')||!!win.matchMedia?.('(pointer:coarse)').matches||(win.innerWidth||1024)<700;
+ return /Android|iPhone|iPad|iPod|Mobile/i.test(win.navigator?.userAgent||'')||(win.navigator?.maxTouchPoints>1&&/MacIntel|Macintosh/.test((win.navigator?.platform||'')+(win.navigator?.userAgent||'')))||!!win.matchMedia?.('(pointer:coarse)').matches||(win.innerWidth||1024)<700;
 }
-export const humanModelPath=(gender,win=globalThis)=>`/models/humans/${gender}${isMobileDevice(win)?'-lite':''}.glb`;
+export const humanModelPath=(gender,win=globalThis)=>`/models/humans/${gender}${isMobileDevice(win)?'-mobile':''}.glb`;

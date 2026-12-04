@@ -107,7 +107,7 @@ export function createAvatar(lookId,skin=0xa86b47) {
   let activity=null,activityBlend=1,exitActivity=null,exitBlend=0;
   const boneList=Object.values(bones),seated=k=>['sit','eat','cash','sell','ground-sit'].includes(k);
   let bike=null,cycling=false,waveT=0,time=Math.random()*4,shadow=true,cyclePhase=0,gestureT=0,gestureKind='yes',hitT=0;
-  let fallen=null,motorcycle=false,emote=null,emoteClock=0;
+  let fallen=null,motorcycle=false,motorcycleContacts=null,emote=null,emoteClock=0;
   const floorBones=['Hips','Spine','Spine2','Head','LeftHand','RightHand','LeftFoot','RightFoot','LeftLeg','RightLeg'].map(n=>bones[`mixamorig${n}`]).filter(Boolean),floorPoint=new THREE.Vector3();
   function play(name){if(name===current)return;actions[current]?.fadeOut(0.22);actions[name].reset().fadeIn(0.22).play();current=name;}
   return {root,look,gender,get soleHeight(){return sole.minimum();},
@@ -119,7 +119,7 @@ export function createAvatar(lookId,skin=0xa86b47) {
     setClothes(top,bottom=0x39444c){for(const mesh of meshes){if(/^Top_/.test(mesh.name))mesh.material.color.setHex(top);if(mesh.name==='Trousers')mesh.material.color.setHex(bottom);}},
     setShadow(on){if(on===shadow)return;shadow=on;for(const mesh of meshes)mesh.castShadow=on;},
     setCycling(on){cycling=on;if(on&&!bike){bike=bicycle();root.add(bike);}if(bike)bike.visible=on;},
-    setMotorcycle(on){motorcycle=on;cycling=on;if(on&&!bike){bike=bicycle();root.add(bike);}if(bike)bike.visible=cycling&&!motorcycle;},
+    setMotorcycle(on,contacts=null){motorcycle=on;motorcycleContacts=contacts;cycling=on;if(bike)bike.visible=cycling&&!motorcycle;},
     wave(){waveT=actions.Wave.getClip().duration;play('Wave');},
     setEmote(kind,phase=0){emote=['dance','cheer','clap'].includes(kind)?kind:null;emoteClock=Math.max(0,Number(phase)||0);},
     hit(){hitT=2.4;waveT=0;},
@@ -131,7 +131,7 @@ export function createAvatar(lookId,skin=0xa86b47) {
       time+=dt;waveT=Math.max(0,waveT-dt);
       play(waveT>0?'Wave':!cycling&&speed>0.12?'Walk':'Idle');
       actions.Walk.setEffectiveTimeScale(Math.min(2.2,Math.max(0.4,speed/1.5)));
-      mixer.update(dt);model.position.copy(basePosition);model.rotation.x=0;model.rotation.z=0;
+      mixer.update(dt);model.position.copy(basePosition);model.rotation.x=0;model.rotation.z=0;cyclePose.reset();
       for(const mesh of meshes)if(mesh.visible&&mesh.morphTargetDictionary){
         const pulse=time%4.7,blink=pulse<0.15?Math.sin(pulse/0.15*Math.PI):0;
         for(const name of ['eyeBlinkLeft','eyeBlinkRight']){const i=mesh.morphTargetDictionary[name];if(i!=null)mesh.morphTargetInfluences[i]=blink;}
@@ -139,14 +139,14 @@ export function createAvatar(lookId,skin=0xa86b47) {
       if(cycling){
         // Stopped riders hold their pedals still; cadence follows travel speed.
         if(!motorcycle)cyclePhase+=dt*speed/1.7;else cyclePhase=0;
-        cyclePose.apply(cyclePhase);
-        for(const {mesh,sign} of bike.userData.pedals)mesh.position.copy(pedalPosition(sign,cyclePhase));
-        for(const {mesh,sign} of bike.userData.cranks) {
+        cyclePose.apply(cyclePhase,motorcycle?motorcycleContacts:null);
+        for(const {mesh,sign} of bike?.userData.pedals||[])mesh.position.copy(pedalPosition(sign,cyclePhase));
+        for(const {mesh,sign} of bike?.userData.cranks||[]) {
           const axle=new THREE.Vector3(sign*CYCLE.pedalX,CYCLE.crankY,0),pedal=pedalPosition(sign,cyclePhase);
           mesh.position.copy(axle.clone().add(pedal).multiplyScalar(0.5));
           mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),pedal.sub(axle).normalize());
         }
-        for(const wheel of bike.userData.wheels)wheel.rotation.x+=dt*speed/0.32;
+        for(const wheel of bike?.userData.wheels||[])wheel.rotation.x+=dt*speed/0.32;
       }
       else if(activity||exitBlend>0){
         activityBlend=Math.min(1,activityBlend+dt*4);exitBlend=Math.max(0,exitBlend-dt*4);

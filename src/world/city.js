@@ -6,6 +6,9 @@ import {offsetPath} from './road-path.js';
 import {roadClearance} from './metro-road-clearance.js';
 import {withDeadline} from '../systems/network.js';
 import {roadElevation,underpassCuts} from './swarnim-layout.js';
+import {createStreetlightLayout} from './streetlight-layout.js';
+import {unionRoadSurfaces,createRoadMarkings,ROAD_WIDTHS} from './road-surfaces.js';
+import {isMobileDevice} from './device-tier.js';
 
 // Realistic OpenStreetMap city, split into 500 m chunks so off-screen parts are culled
 // (for both the main view and shadows). Buildings get real facade textures chosen by
@@ -67,6 +70,13 @@ function polygonGeo(ring, y, uvScale) {
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
   return g;
+}
+
+function roadPolygonGeo(rings,y){
+  const outer=ringToVec2(rings[0].slice(0,-1)),holes=rings.slice(1).map(ring=>{const points=ring.slice(0,-1).map(([x,z])=>new THREE.Vector2(x,z));if(!THREE.ShapeUtils.isClockWise(points))points.reverse();return points;}),points=[outer,...holes].flat();
+  const triangles=THREE.ShapeUtils.triangulateShape(outer,holes),pos=[],uv=[];
+  for(const [a,b,c] of triangles)for(const index of [a,c,b]){const p=points[index];pos.push(p.x,y,p.y);uv.push(p.x/8,p.y/8);}
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.computeVertexNormals();return geometry;
 }
 
 // Ribbon along a polyline. u across (0..1), v along (metres / tileLen).
@@ -131,14 +141,14 @@ function buildingGeo(ring, h, slot) {
 
 // One atlas (2 x 3 facades) so every building in a chunk is a single draw call.
 function facadeAtlas() {
-  const W = 1024, H = 1536;
+  const scale=isMobileDevice()?.5:1,W=1024*scale,H=1536*scale;
   const mk = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
   const base = mk(), em = mk();
   STYLE_SLOTS.forEach((s, i) => {
     const f = T.facade(s);
     const x = (i % 2) * 512, y = Math.floor(i / 2) * 512;
-    base.getContext("2d").drawImage(f.map.image, x, H - y - 512);
-    em.getContext("2d").drawImage(f.emissive.image, x, H - y - 512);
+    base.getContext("2d").drawImage(f.map.image, x*scale, H-(y+512)*scale,512*scale,512*scale);
+    em.getContext("2d").drawImage(f.emissive.image, x*scale, H-(y+512)*scale,512*scale,512*scale);
   });
   const tex = (c) => {
     const t = new THREE.CanvasTexture(c);
@@ -201,8 +211,8 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
   const groundMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1, color: 0x9a9a80 });
   const parkMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1, color: 0xb4c09a });
   const roadMats = {
-    4: new THREE.MeshStandardMaterial({ map: T.asphalt(4), roughness: 0.92 }),
-    2: new THREE.MeshStandardMaterial({ map: T.asphalt(2), roughness: 0.92 }),
+    4: new THREE.MeshStandardMaterial({ map: T.asphalt(0), roughness: 0.92 }),
+    2: new THREE.MeshStandardMaterial({ map: T.asphalt(0), roughness: 0.92 }),
     0: new THREE.MeshStandardMaterial({ map: T.asphalt(0), roughness: 0.95 }),
     [-1]: new THREE.MeshStandardMaterial({ map: T.pavers(), roughness: 0.9 }),
     [-2]: new THREE.MeshStandardMaterial({ map: T.groundDirt(), roughness: 1 }),
@@ -248,13 +258,14 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
   // ribbons through lawns, or leave a slab above a still-rendered city road.
   const replaced=(x,z,road)=>clearings.some(c=>c.replacesRoad?.(x,z,road));
   const replacementBounds=clearings.filter(c=>c.replacesRoad&&c.roadBounds).map(c=>c.roadBounds);
+  const unboundedReplacements=clearings.some(c=>c.replacesRoad&&!c.roadBounds);
   const renderRoads=[];
   for(const r of map.roads) {
     let run=[];
     const flush=()=>{if(run.length>1)renderRoads.push({...r,pts:run});run=[];};
     for(let i=1;i<r.pts.length;i++) {
       const a=r.pts[i-1],b=r.pts[i];
-      if(!replacementBounds.some(q=>Math.max(a[0],b[0])>=q.minX&&Math.min(a[0],b[0])<=q.maxX&&Math.max(a[1],b[1])>=q.minZ&&Math.min(a[1],b[1])<=q.maxZ)){
+      if(!unboundedReplacements&&!replacementBounds.some(q=>Math.max(a[0],b[0])>=q.minX&&Math.min(a[0],b[0])<=q.maxX&&Math.max(a[1],b[1])>=q.minZ&&Math.min(a[1],b[1])<=q.maxZ)){
         if(!run.length)run.push(a);run.push(b);continue;
       }
       const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4));
@@ -278,11 +289,11 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
     let seg = [r.pts[0]], k0 = key(r.pts[0][0], r.pts[0][1]);
     const flush = () => {
       if (seg.length < 2) return;
-      const g = ribbonGeo(seg, width, y, 8);
+      const g = !ROAD_WIDTHS[r.kind]||r.underpass||r.bridge?ribbonGeo(seg, width, y, 8):null;
       if (g) (C(k0).roads[cls] ||= []).push(g);
       if (MAJOR.has(r.kind)) {
         for (const side of r.sidewalkSides||[-1, 1])for(const points of sidewalk.sections(r,seg,side)){
-          let run=[];const emit=()=>{if(run.length>1){const s=ribbonGeo(run,2.6,y+.1,4);if(s)C(k0).walks.push(s);}run=[];};
+          let run=[];const emit=()=>{if(run.length>1){const s=ribbonGeo(run,2.6,typeof y==='function'?(x,z)=>y(x,z)+.1:y+.1,4);if(s)C(k0).walks.push(s);}run=[];};
           for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(clearings.some(c=>c.replacesWalk?.((a[0]+b[0])/2,(a[1]+b[1])/2))){emit();continue;}if(!run.length)run.push(a);run.push(b);}emit();
         }
       }
@@ -293,31 +304,14 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
       if (k !== k0 || seg.length > 40) { flush(); seg = [r.pts[i]]; k0 = k; }
     }
     flush();
-    // Street lights along major roads every ~35 m.
-    if (MAJOR.has(r.kind) && !lowEnd && r.id!==386749312 && !r.underpass) {
-      let acc = 0;
-      for (let i = 0; i < r.pts.length - 1; i++) {
-        const [x1, z1] = r.pts[i], [x2, z2] = r.pts[i + 1];
-        const len = Math.hypot(x2 - x1, z2 - z1);
-        const nx = -(z2 - z1) / (len || 1), nz = (x2 - x1) / (len || 1);
-        for (let d = (35 - acc) % 35; d < len; d += 35) {
-          const t = d / len, cx = x1 + (x2 - x1) * t, cz = z1 + (z2 - z1) * t, off = width / 2 + 0.6;
-          // Prefer the left kerb, but never squeeze a pole into a narrow median
-          // beside a parallel carriageway (it reads as a light in the road):
-          // need 1.2 m from every other road, else try the right kerb.
-          for (const side of [1, -1]) {
-            const x = cx + nx * off * side, z = cz + nz * off * side;
-            if (roadClearanceForLights(x, z, .35) && roadClearanceForLights(x, z, 1.2, r.id)) {
-              const spots = bucket(lightSpots, key(x, z));
-              // Parallel one-way roads can both want a pole here; keep one.
-              if (!spots.some(([px, pz]) => Math.hypot(px - x, pz - z) < 4)) spots.push([x, z, Math.atan2(nx * side, nz * side)]); // arm points over the road
-              break;
-            }
-          }
-        }
-        acc = (acc + len) % 35;
-      }
-    }
+  }
+
+  const roadSurfaces=unionRoadSurfaces(sorted);
+  for(const layer of roadSurfaces)for(const polygon of layer.polygons)(C(layer.key).roads[0]||=[]).push(roadPolygonGeo(polygon,layer.y));
+  const markings=new Map();
+  for(const line of createRoadMarkings(sorted)){
+    const geometry=ribbonGeo(line.pts,line.width,(x,z)=>roadElevation(line.road,x,z)+.006,8);
+    if(geometry){const id=key(...line.pts[0]);if(!markings.has(id))markings.set(id,{white:[],yellow:[]});markings.get(id)[line.yellow?'yellow':'white'].push(geometry);}
   }
 
   // Buildings.
@@ -333,7 +327,7 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
   };
   const nearBuilding = (x, z, pad = 1.5) => (footprintCells.get(`${Math.floor(x / FOOT)},${Math.floor(z / FOOT)}`) || []).some((e) =>
     x > e.minX - pad && x < e.maxX + pad && z > e.minZ - pad && z < e.maxZ + pad &&
-    [[0, 0], [pad, 0], [-pad, 0], [0, pad], [0, -pad]].some(([dx, dz]) => pointInRing(x + dx, z + dz, e.ring)));
+    (pointInRing(x,z,e.ring)||e.ring.some((a,i)=>{const b=e.ring[(i+1)%e.ring.length],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)<pad;})));
   map.buildings.forEach((b) => {
     const ring = b.pts.slice(0, -1);
     if (ring.length < 3) return;
@@ -355,6 +349,9 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
     ch.walls.push(geo.walls); ch.roofs.push(geo.roof);
   });
 
+  const streetlights=createStreetlightLayout(map,sorted,{clearings,nearBuilding,spacing:lowEnd?70:35});
+  for(const {x,z,y,yaw} of streetlights.spots)bucket(lightSpots,key(x,z)).push([x,z,yaw,y]);
+
   // ---------- trees ----------
   const lakes = map.water.filter((w) => w.closed && w.pts.length > 3).map((w) => {
     const ring = w.pts.slice(0, -1);
@@ -369,7 +366,7 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
   const G = 5, roadCells = new Set();
   const cell = (x, z) => Math.floor(x / G) * 100003 + Math.floor(z / G);
   for (const r of map.roads) {
-    const half = (ROAD[r.kind]?.[0] || 6) / 2 + (MAJOR.has(r.kind) ? 2.6 : 0.5);
+    const half = (r.width || ROAD[r.kind]?.[0] || 6) / 2 + (MAJOR.has(r.kind) ? 2.6 : 0.5);
     for (let i = 0; i < r.pts.length - 1; i++) {
       const [x1, z1] = r.pts[i], [x2, z2] = r.pts[i + 1];
       const len = Math.hypot(x2 - x1, z2 - z1) || 1;
@@ -382,7 +379,7 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
   }
   const treeSpots = new Map();
   const offAsphalt=roadClearance(map);
-  const addTree = (x, z) => { if (offAsphalt(x,z,.7) && !roadCells.has(cell(x, z)) && !inLake(x, z) && !onSite(x, z) && !nearBuilding(x, z)) bucket(treeSpots, key(x, z)).push([x, z]); };
+  const addTree = (x, z) => { if (offAsphalt(x,z,.7) && !streetlights.nearby(x,z,3) && !roadCells.has(cell(x, z)) && !inLake(x, z) && !onSite(x, z) && !nearBuilding(x, z)) bucket(treeSpots, key(x, z)).push([x, z]); };
   for (const p of map.parks) {
     const ring = p.pts.slice(0, -1);
     if (ring.length < 3) continue;
@@ -424,7 +421,7 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
   pc.fillStyle = grad; pc.fillRect(0, 0, 128, 128);
   const poolMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(poolCanvas), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
   poolMat.visible = false;
-  const poolGeo = new THREE.PlaneGeometry(16, 16); poolGeo.rotateX(-Math.PI / 2); poolGeo.translate(0, 0.45, -2.6);
+  const poolGeo = new THREE.PlaneGeometry(16, 16); poolGeo.rotateX(-Math.PI / 2); poolGeo.translate(0, -0.09, -2.6);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const tint = new THREE.Color();
   const merge = (arr) => (arr.length ? BGU.mergeGeometries(arr, false) : null);
@@ -438,6 +435,11 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
     return m;
   };
   let treeCount = 0;
+  const markingMaterials={white:new THREE.MeshStandardMaterial({color:0xe2e3d8,roughness:.95}),yellow:new THREE.MeshStandardMaterial({color:0xd8b34d,roughness:.95})};
+  for(const chunk of markings.values())for(const [color,geometries] of Object.entries(chunk)){
+    addMesh(merge(geometries),markingMaterials[color],false,true);
+    geometries.forEach(geometry=>geometry.dispose());
+  }
   for (const [k, ch] of chunks) {
     addMesh(merge(ch.parks), parkMat, false, true);
     addMesh(merge(ch.water), waterMat, false, false);
@@ -470,9 +472,9 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
       const poles = new THREE.InstancedMesh(lightGeo, lightMat, ls.length);
       const lamps = new THREE.InstancedMesh(lampGeo, lampMat, ls.length);
       const pools = new THREE.InstancedMesh(poolGeo, poolMat, ls.length);
-      ls.forEach(([x, z, a], i) => {
+      ls.forEach(([x, z, a, y], i) => {
         q.setFromAxisAngle(up, a);
-        m4.compose(v.set(x, 0, z), q, sc.set(1, 1, 1));
+        m4.compose(v.set(x, y, z), q, sc.set(1, 1, 1));
         poles.setMatrixAt(i, m4); lamps.setMatrixAt(i, m4); pools.setMatrixAt(i, m4);
       });
       poles.computeBoundingSphere(); lamps.computeBoundingSphere(); pools.computeBoundingSphere();
@@ -483,9 +485,10 @@ export async function buildCity(scene, clearings = [], mapIn, { lowEnd = false }
 
   return {
     cameraObstacles,
+    streetlights:streetlights.spots,
     map,
     group,
-    counts: { roads: map.roads.length, buildings: map.buildings.length - skipped, trees: treeCount, chunks: chunks.size },
+    counts: { roads: map.roads.length, buildings: map.buildings.length - skipped, trees: treeCount, streetlights:streetlights.spots.length, chunks: chunks.size },
     setNight(night, dusk) {
       wallMat.emissiveIntensity = night ? 1.1 : dusk ? 0.35 : 0;
       lampMat.emissiveIntensity = night ? 3 : dusk ? 1 : 0;

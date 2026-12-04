@@ -24,6 +24,12 @@ const toDb = (p) => {
 const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
 const me = async () => (await sb.auth.getSession()).data.session?.user?.id || null;
 const clean = (t) => { if (CONTACT_PATTERN.test(t || "")) throw new Error("No phone numbers, emails or links, please."); };
+async function pushEvent(kind,row){
+ if(!row?.id)return;
+ try{const token=(await sb.auth.getSession()).data.session?.access_token;if(!token)return;
+  await fetch('/api/push',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({action:'event',kind,id:row.id}),signal:timeoutSignal(8000)});
+ }catch{/* The inbox event stays delivered if the push service is unavailable. */}
+}
 
 // ---------- multiplayer networking, built for ~500 concurrent players ----------
 // Positions: write ≤1/s when moving (heartbeat 12 s when idle), read a compact
@@ -176,7 +182,7 @@ export const supabase = {
     ok(await sb.auth.verifyOtp({email:emailAddress(contact),token:emailOtpCode(code),type:'email'}));
     return this.getSession();
   },
-  async signOut() { await leavePresence(); ok(await sb.auth.signOut()); },
+  async signOut() { try{const {clearAppNotifications}=await import('../ui/app-install.js');await clearAppNotifications();}catch{}await leavePresence(); ok(await sb.auth.signOut()); },
   async health() { return ok(await sb.rpc('game_health')); },
   async accessToken() { return (await sb.auth.getSession()).data.session?.access_token || null; },
 
@@ -245,7 +251,7 @@ export const supabase = {
   },
   onCall(fn){callFns.push(fn);},onVoiceSignal(fn){signalFns.push(fn);},
   async incomingCall(){const id=await me();if(!id)return null;return ok(await sb.from('voice_calls').select('*').eq('callee',id).eq('status','ringing').gte('created_at',new Date(Date.now()-45000).toISOString()).order('created_at',{ascending:false}).limit(1).maybeSingle());},
-  async startCall(target){return ok(await sb.rpc('start_voice_call',{target}));},
+  async startCall(target){const row=ok(await sb.rpc('start_voice_call',{target}));void pushEvent('call',row);return row;},
   async setCall(id,status){return ok(await sb.rpc('set_voice_call',{cid:id,next_status:status}));},
   async getCall(id){return ok(await sb.from('voice_calls').select('*').eq('id',id).maybeSingle());},
   async sendVoiceSignal(id,payload){ok(await sb.rpc('send_voice_signal',{cid:id,signal:payload}));},
@@ -253,13 +259,14 @@ export const supabase = {
 
   async wave(toId) {
     const w = ok(await sb.rpc("send_wave", { target: toId }));
+    void pushEvent('wave',w);
     return w;
   },
   onWave(fn) { waveFns.push(fn); },
 
   async sendRequest(toId, text) {
     clean(text);
-    return ok(await sb.rpc("send_message", { target: toId, body: text }));
+    const row=ok(await sb.rpc("send_message", { target: toId, body: text }));void pushEvent('message',row);return row;
   },
   async listConnections() {
     const id = await me();
@@ -296,6 +303,7 @@ export const supabase = {
   async postWorld(text) {
     clean(text);
     const row=ok(await sb.from("world_messages").insert({ body: text.slice(0, 280) }).select().single());
+    void pushEvent('world',row);
     if(row?.id>worldTop)worldTop=row.id;
     return row;
   },

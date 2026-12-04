@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {unionRoadSurfaces,createRoadMarkings} from '../src/world/road-surfaces.js';
+const ringArea=ring=>Math.abs(ring.reduce((s,p,i)=>{const q=ring[(i+1)%ring.length];return s+p[0]*q[1]-q[0]*p[1];},0))/2;
+const area=layers=>layers.reduce((s,l)=>s+l.polygons.reduce((n,p)=>n+ringArea(p[0])-p.slice(1).reduce((a,h)=>a+ringArea(h),0),0),0);
+const a={id:1,kind:'tertiary',width:10,surfaceHeight:.25,pts:[[-50,0],[50,0]]},b={id:2,kind:'tertiary',width:10,surfaceHeight:.25,pts:[[0,-50],[0,50]]};
+assert.equal(area(unionRoadSurfaces([a,b,{...a,id:3}])),1900,'Crossroads and duplicate OSM ribbons become one asphalt surface');
+const lines=createRoadMarkings([a,b]);assert(lines.length);
+for(const line of lines)for(const [x,z] of line.pts)assert(Math.abs(x)>5.15||Math.abs(z)>5.15,'No lane paint crossing the centre of a junction');
+const circle={id:4,kind:'secondary',width:10,surfaceHeight:.25,pts:[[0,0],[40,0],[40,40],[0,40],[0,0]]};
+assert.equal(area(unionRoadSurfaces([circle])),1600,'Roundabouts keep their central island hole');
+const bridge={...a,id:5,bridge:true};assert.equal(unionRoadSurfaces([bridge]).length,0,'Elevated roads retain their separate geometry');
+console.log('Road surfaces passed: coplanar union, duplicate removal, clear junction paint, preserved roundabout islands and bridge separation.');

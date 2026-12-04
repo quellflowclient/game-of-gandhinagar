@@ -10,7 +10,7 @@ function devApi(env) {
         const shim={setHeader:(...a)=>res.setHeader(...a),status(code){res.statusCode=code;return shim;},json(data){res.setHeader("Content-Type","application/json");res.end(JSON.stringify(data));}};
         await createTurnHandler(env)(req,shim);
       });
-      for (const endpoint of ['ai', 'characters', 'leads']) {
+      for (const endpoint of ['ai', 'characters', 'leads', 'push']) {
       let handler;
       server.middlewares.use(`/api/${endpoint}`, async (req, res) => {
         const shim = {
@@ -25,7 +25,7 @@ function devApi(env) {
           req.query = Object.fromEntries(new URL(req.url, 'http://localhost').searchParams);
           if (!handler) {
             const module = await server.ssrLoadModule(`/api/${endpoint}.js`);
-            handler = module[{ai:'createAIHandler',characters:'createCharactersHandler',leads:'createLeadsHandler'}[endpoint]](env);
+            handler = module[{ai:'createAIHandler',characters:'createCharactersHandler',leads:'createLeadsHandler',push:'createPushHandler'}[endpoint]](env);
           }
           await handler(req, shim);
         } catch { shim.status(400).json({ error: 'Invalid API request.' }); }

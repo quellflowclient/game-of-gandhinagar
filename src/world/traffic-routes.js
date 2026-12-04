@@ -1,4 +1,5 @@
 import {roadElevation} from './swarnim-layout.js';
+import {CAR_PHYSICS} from './car-assets.js';
 // Traffic has no free-roaming movement: every visible vehicle is an arc-length
 // sample of an OSM road lane, checked with its entire footprint before rendering.
 export const ROAD_WIDTH = {trunk:22,primary:18,secondary:13,tertiary:10};
@@ -54,8 +55,8 @@ export function trafficDensity(h) {
   for(let i=1;i<keys.length;i++)if(h<=keys[i][0]){const[a,va]=keys[i-1],[b,vb]=keys[i];return va+(vb-va)*(h-a)/(b-a||1);}
   return 0.08;
 }
-const SPECS={sedan:{width:1.84,length:4.5,speed:13},suv:{width:1.94,length:4.6,speed:11},
-  hatch:{width:1.76,length:4.0,speed:12},bike:{width:0.8,length:2.05,speed:12},scooter:{width:0.76,length:1.9,speed:10},auto:{width:1.45,length:2.7,speed:9},bus:{width:2.45,length:10.8,speed:10}};
+const SPECS={sedan:{...CAR_PHYSICS.sedan,speed:13},suv:{...CAR_PHYSICS.suv,speed:11},
+  hatch:{...CAR_PHYSICS.hatch,speed:12},bike:{width:0.8,length:2.05,speed:12},scooter:{width:0.76,length:1.9,speed:10},auto:{width:1.45,length:2.7,speed:9},bus:{width:2.45,length:10.8,speed:10}};
 export function createTrafficSimulation(map,zones=[],{count=40,random=Math.random}={}) {
   const routes=prepareTrafficRoutes(map);
   const vehicles=Array.from({length:count},(_,i)=>{

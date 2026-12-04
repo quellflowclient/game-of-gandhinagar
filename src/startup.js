@@ -1,6 +1,7 @@
 import {browserProblem} from './browser-support.js';
 import {BRAND} from './brand.js';
 import {humanModelPath} from './world/device-tier.js';
+import './ui/app-install.js';
 
 // The game is a full-screen app: a pinch or trackpad-zoom must never zoom the
 // whole page (iOS Safari ignores user-scalable=no). The map and the 3D view

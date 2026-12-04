@@ -3,6 +3,19 @@ import fs from 'node:fs/promises';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {CYCLE,pedalPosition,createCyclingPose} from '../src/world/cycling-pose.js';
+import {VEHICLE_DESIGNS,riderContacts} from '../src/world/vehicle-designs.js';
+import {carRider} from '../src/world/car-assets.js';
+import './load-parking-test-assets.mjs';
+import {createRideTwoWheeler} from '../src/world/parked-models.js';
+import {createVehicleModel} from '../src/world/vehicle-models.js';
+
+const noop=()=>{};
+globalThis.document={createElement(){const canvas={};canvas.getContext=()=>new Proxy({canvas,measureText:t=>({width:t.length*8})},{get:(o,k)=>o[k]||noop});return canvas;}};
+const contactsByDesign=new Map();
+for(const type of ['bike','scooter','car','auto'])for(const design of VEHICLE_DESIGNS[type]||[{id:'reference'}]){
+ const contact=type==='car'?carRider(design.id):['sport','activa'].includes(design.id)?createRideTwoWheeler(type).userData.rider:createVehicleModel(type,{occupied:false,design:design.id}).rider;
+ contactsByDesign.set(`${type}:${design.id}`,contact);
+}
 
 // Load the actual shipped skeletons/animations, omitting GPU-only image assets.
 globalThis.ProgressEvent ??= class {constructor(type,props){Object.assign(this,props);this.type=type;}};
@@ -45,5 +58,18 @@ for(const gender of ['male','female']) {
     }
   }
   console.log(`${gender}: saddle, hands, feet and limb sides stable across two revolutions and four headings`);
+  for(const type of ['bike','scooter','car','auto'])for(const design of VEHICLE_DESIGNS[type]||[{id:'reference'}])for(const yaw of [0,1.04,Math.PI])for(const steering of [-.4,0,.4]){
+    root.rotation.y=yaw;mixer.update(1/60);model.position.copy(base);model.rotation.x=0;
+    const contact=structuredClone(contactsByDesign.get(`${type}:${design.id}`));contact.type=type;contact.steer=steering;contact.frontZ=type==='auto'?.96:.65;pose.apply(0,contact);
+    assert(local('Hips').distanceTo(new THREE.Vector3(...contact.pelvis))<.001,`${gender}/${design.id}: seated on saddle`);
+    for(const [side,sign] of [['Left',1],['Right',-1]]){
+      const wrist=new THREE.Vector3((contact.gripCenterX||0)+sign*contact.gripX,contact.barY+.005,contact.barZ-.07);
+      if(['bike','scooter','auto'].includes(type)){const pivot=new THREE.Vector3(...(contact.steeringPivot?.center||[0,1,.4])),axis=new THREE.Vector3(...(contact.steeringPivot?.axis||[0,.94,-.341])).normalize();wrist.sub(pivot).applyAxisAngle(axis,steering).add(pivot);}
+      const ankle=new THREE.Vector3(contact.pelvis[0]+sign*contact.foot[0],contact.foot[1]+.085,contact.foot[2]-.065);
+      assert(local(`${side}Hand`).distanceTo(wrist)<.008,`${gender}/${design.id}: hands on grips`);
+      assert(local(`${side}Foot`).distanceTo(ankle)<.008,`${gender}/${design.id}: feet on pegs or footboard`);
+      contacts+=2;
+    }
+  }
 }
 console.log(`${contacts} contact checks passed on the shipped male/female rigs.`);

@@ -4,6 +4,7 @@ import {h,openPanel,closePanel,toast,panelOpen} from '../ui/dom.js';
 import {createAvatar,bicycle} from '../world/avatar.js';
 import {createVehicleModel} from '../world/vehicle-models.js';
 import {createRideTwoWheeler} from '../world/parked-models.js';
+import {createVehicleRig} from '../world/vehicle-rig.js';
 import {pointIn} from '../world/sites/ldrp-reference.js';
 import {DEGREES,BRANCHES,currentYear,parseEnrollment,idErrors,validCampusId} from './campus-id.js';
 
@@ -26,9 +27,9 @@ export function createCampusLife(app,campus,{scene,renderer,lowEnd=false}){
   const lot=campus.parking.find(l=>l.id===parked.lot);
   const valid=lot?.slots.find(s=>!s.occupied&&Math.hypot(s.x-parked.x,s.z-parked.z)<.2);
   if(!valid){const slot=lot?.slots.find(s=>!s.occupied);if(slot){Object.assign(parked,{x:slot.x,y:slot.y,z:slot.z,yaw:slot.yaw,slot:slot.id});persist();}else{parked=null;persist();return;}}
-  if(['bike','scooter'].includes(parked.type))model=createRideTwoWheeler(parked.type);
+  if(['bike','scooter'].includes(parked.type)&&(!parked.design||['sport','activa'].includes(parked.design)))model=createRideTwoWheeler(parked.type);
   else if(parked.type==='cycle')model=bicycle();
-  else{model=new THREE.Group();const m=createVehicleModel(parked.type==='auto'?'auto':'premium',{occupied:false});for(const p of m.parts){const mesh=new THREE.Mesh(p.geometry,p.material);if(p.paint)p.material.color.setHex(0x718884);mesh.castShadow=mesh.receiveShadow=true;model.add(mesh);}}
+  else{const m=createVehicleModel(parked.type==='car'?(parked.design||'premium'):parked.type,{occupied:false,design:parked.design,detail:'traffic'});model=createVehicleRig(m,0x718884);}
   model.position.set(parked.x,parked.y,parked.z);model.rotation.y=parked.yaw;scene.add(model);
  }
  function nearbyLot(){const p=player.position;return campus.parking.map(lot=>({lot,d:Math.min(Infinity,...lot.slots.map(s=>Math.hypot(s.x-p.x,s.z-p.z)))})).sort((a,b)=>a.d-b.d)[0];}
@@ -38,8 +39,9 @@ export function createCampusLife(app,campus,{scene,renderer,lowEnd=false}){
   if(parked)return toast('Pehle apni parked vehicle retrieve karo.');
   const slot=near.lot.slots.filter(s=>!s.occupied).sort((a,b)=>Math.hypot(a.x-player.position.x,a.z-player.position.z)-Math.hypot(b.x-player.position.x,b.z-player.position.z))[0];
   if(!slot||Math.hypot(slot.x-player.position.x,slot.z-player.position.z)>12)return toast('Yahan free bay nahi hai. Agla parking bay choose karo.');
+  const design=player.vehicleDesign;
   const r=player.parkAt({...slot,type});if(r.error)return toast(r.error);
-  parked={type,x:slot.x,y:slot.y,z:slot.z,yaw:slot.yaw,lot:near.lot.id,slot:slot.id,locked:true};showParked();persist();player.gesture('helmet',1.2);app.sound.chirp?.();toast('Vehicle parked aur locked. Isi browser/account par location saved.');
+  parked={type,design,x:slot.x,y:slot.y,z:slot.z,yaw:slot.yaw,lot:near.lot.id,slot:slot.id,locked:true};showParked();persist();player.gesture('helmet',1.2);app.sound.chirp?.();toast('Vehicle parked aur locked. Isi browser/account par location saved.');
  }
  function retrieve(){if(!parked)return;if(parked.locked)return toast('Pehle vehicle unlock karo.');if(Math.hypot(parked.x-player.position.x,parked.z-player.position.z)>3)return toast('Apni parked vehicle ke paas aao.');
   const result=player.boardParked(parked);if(result.error)return toast(result.error);removeModel();parked=null;persist();toast('Vehicle ready. Helmet pehno aur dheere chalo.');

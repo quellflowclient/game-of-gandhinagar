@@ -54,11 +54,14 @@ Useful extras:
 3. **Hosting**: Vercel works as is. It serves `dist/` and runs `api/ai.js` as `/api/ai`. Set
    the same env vars in the Vercel project. Build command `npm run build`, output `dist`.
 4. Review `public/terms.html` and `public/privacy.html` (both drafts) and add your contact email.
-5. Optional voice: calls need microphone permission and HTTPS. Direct WebRTC uses
-   STUN by default; configure `VITE_TURN_ENDPOINT` with an authenticated service
-   returning short-lived ICE servers for restrictive mobile/NAT networks. Audio
-   is not recorded. Real two-device email/voice acceptance tests remain necessary
-   after custom SMTP and TURN are configured.
+5. Optional voice: calls need microphone permission and HTTPS. For voice using
+   only Vercel + Render, deploy `render.yaml`, set `VOICE_ALLOWED_ORIGINS` on
+   Render and `VITE_VOICE_RELAY_URL=wss://YOUR-SERVICE.onrender.com/voice` on
+   Vercel, then redeploy. See [Render voice setup](docs/VOICE-RENDER.md) for exact
+   steps, free-host limits and real-phone checks. This mode needs no Cloudflare
+   account or TURN keys. Without the relay URL, the existing WebRTC/STUN path
+   remains available, with optional `VITE_TURN_ENDPOINT` for restrictive networks.
+   Audio is not recorded. Real two-device email/voice acceptance tests remain necessary.
 
 ## Rebuild the map
 

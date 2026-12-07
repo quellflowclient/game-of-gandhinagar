@@ -1,4 +1,6 @@
 import {voiceIce} from './voice-ice.js';
+import {renderVoiceURL} from './voice-relay-audio.js';
+import {createRenderVoiceRoom} from './voice-render.js';
 import {h,toast} from '../ui/dom.js';
 
 // Group voice for people sitting together (a tapri circle of 4-5 seats).
@@ -8,6 +10,7 @@ import {h,toast} from '../ui/dom.js';
 // "Join table voice" and stops as soon as they leave or stand up.
 export const MAX_ROOM = 6;
 export function createVoiceRoom(app,{Peer=globalThis.RTCPeerConnection,media=globalThis.navigator?.mediaDevices,mount=true}={}) {
+  if(renderVoiceURL())return createRenderVoiceRoom(app,{media,mount});
   const backend=app.backend;
   if(!backend.voiceRoom)return null;
   let joining=false,room=null,label='',stream=null,link=null,muted=false,members=[],ice=null,queue=Promise.resolve(),epoch=0,retry=null;

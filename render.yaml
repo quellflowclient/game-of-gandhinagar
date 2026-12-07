@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: bro-voice-relay
+    runtime: node
+    plan: free
+    buildCommand: npm ci --prefix relay --omit=dev
+    startCommand: node relay/server.mjs
+    healthCheckPath: /health
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: VOICE_ALLOWED_ORIGINS
+        sync: false
+      - key: VOICE_MAX_CLIENTS
+        value: 80

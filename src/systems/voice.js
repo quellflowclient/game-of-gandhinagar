@@ -1,9 +1,12 @@
 import {h,toast} from '../ui/dom.js';
 import {voiceIce,hasTurn} from './voice-ice.js';
+import {renderVoiceURL} from './voice-relay-audio.js';
+import {createRenderVoice} from './voice-render.js';
 
 // Email-authenticated consent-based calls. Incoming fallback does not rely on a
 // presence channel being subscribed at exactly the moment the phone rings.
 export function createVoice(app,{Peer=globalThis.RTCPeerConnection,media=navigator.mediaDevices}={}){
+ if(renderVoiceURL())return createRenderVoice(app,{media});
  const backend=app.backend;if(!backend.startCall)return null;
  let call=null,pc=null,connecting=null,stream=null,micPending=null,epoch=0,muted=false,starting=false,offerSent=false,needsAudio=false,relay=false;
  let seen=new Set(),queuedIce=[],queue=Promise.resolve(),polling=false,lastPoll=0,lastBeat=0,deadline=0,pollErrors=0;

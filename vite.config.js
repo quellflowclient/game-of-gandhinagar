@@ -56,6 +56,8 @@ export default defineConfig(({ mode }) => {
     build: {
       target: ["chrome98", "edge98", "firefox94", "safari15.4"], // explicit mobile baseline, including top-level await
       chunkSizeWarningLimit: 1200,
+      // AudioWorklet scripts stay on the game origin, including under a restrictive CSP.
+      assetsInlineLimit: filePath => filePath.endsWith('voice-relay-worklet.js') ? false : undefined,
       // Separate admin page: players never download the admin code.
       rollupOptions: {
         input: { main: "index.html", admin: "admin/index.html" },

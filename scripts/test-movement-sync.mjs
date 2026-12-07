@@ -98,6 +98,10 @@ const clients=[0,1].map(i=>createMovementClient({url:endpoint,Socket,token:async
  onStatus:value=>{status[i]=value;},onPacket:players=>received[i].push({at:Date.now(),players})}));
 let intruder;
 try{
+ for(const invalid of ['null','[]','42','"move"']){
+  const probe=new Socket(endpoint);await once(probe,'open');probe.send(invalid);
+  const [code]=await once(probe,'close');assert.equal(code,1008,'Malformed JSON values close safely without crashing the relay');
+ }
  clients[0].start(ids[0],pose(0));clients[1].start(ids[1],pose(2));
  await until(()=>status.every(Boolean),'two authenticated clients');
  await until(()=>received.every(list=>list.some(p=>p.players.length===1)),'both players visible');

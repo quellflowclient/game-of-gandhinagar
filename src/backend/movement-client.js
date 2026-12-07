@@ -24,6 +24,7 @@ export function createMovementClient({url=movementRelayURL(),token,onPacket=()=>
    ws.onmessage=({data})=>{
     if(closed||socket!==ws||typeof data!=='string'||data.length>100000)return;
     let m;try{m=JSON.parse(data);}catch{return;}
+    if(!m||typeof m!=='object'||Array.isArray(m))return;
     if(m.type==='ready'&&m.userId===owner){clearTimeout(timeout);attempt=0;lastValue='';status(true);}
     else if(m.type==='reauth')void auth(ws);
     else if(m.type==='positions'&&ready&&Array.isArray(m.players)&&m.players.length<=48){

@@ -41,6 +41,7 @@ export function createMovementHub({env=process.env,authorize=createMovementAcces
     if(now()-ws.windowAt>=1000){ws.windowAt=now();ws.packets=0;ws.bytes=0;}
     if(++ws.packets>24||(ws.bytes+=data.length)>26000||binary)return close(ws,'Movement rate exceeded');
     let m;try{m=JSON.parse(String(data));}catch{return close(ws,'Invalid movement message');}
+    if(!m||typeof m!=='object'||Array.isArray(m))return close(ws,'Invalid movement message');
     if(m.type==='auth'){
      if(ws.access&&now()-ws.authAt<2500&&!ws.requestedAuth)return close(ws,'Authentication rate exceeded');
      void auth(ws,m);return;

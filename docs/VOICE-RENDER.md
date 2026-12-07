@@ -22,7 +22,7 @@ The code must first be available on the Git branch connected to Render.
    path or trailing slash. Add a preview URL explicitly if testing a Vercel preview.
 4. Set NODE_VERSION to 22. VOICE_MAX_CLIENTS defaults to 80 relay connections;
    this is a voice relay resource limit, not a game account/player limit.
-5. Deploy and confirm https://YOUR-SERVICE.onrender.com/health returns {"ok":true}.
+5. Deploy and confirm https://YOUR-SERVICE.onrender.com/health returns {"ok":true,"movement":1}.
 
 The relay defaults to the same public Supabase project as the game. If using a
 different project, set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY on Render to the
@@ -94,3 +94,47 @@ References:
 - https://render.com/docs/websocket
 - https://render.com/docs/free
 - https://render.com/docs/blueprint-spec
+
+## Nearby multiplayer movement on the same service
+
+The relay also serves `/movement`. The game derives that endpoint from
+`VITE_VOICE_RELAY_URL`, so the existing Vercel setting automatically enables
+fast movement when the updated Render service is deployed. An optional
+`VITE_MULTIPLAYER_URL=wss://YOUR-SERVICE.onrender.com/movement` overrides it.
+The service must use the repository root: it imports the shared pose protocol
+and public Supabase project configuration from `src/`.
+
+After pulling this change, deploy the latest commit on the existing Render
+service (the supplied blueprint has automatic deploys disabled), then reload
+both game clients. `/health` must return `{"ok":true,"movement":1}`.
+No SQL migration, extra account or service-role credential is needed.
+
+Signed-in players send compact movement poses at up to 10 Hz, including
+walking speed, facing, jump height, activity, wave counter and vehicle type.
+The server validates the JWT, verified email, visible profile and recipient's
+existing Supabase roster. Both sides must be permitted to see one another.
+It relays players within 220 virtual metres, capped at the nearest 16 per
+phone or 40 per PC. Rendering caps are separate from account limits.
+
+`MOVEMENT_MAX_CLIENTS` defaults to 200 concurrent fast-movement connections
+(maximum configurable value 1000); this is a resource guard, not a measured
+free-tier capacity guarantee. The existing database presence path remains
+available if the relay is sleeping or unavailable. It has a slower cadence.
+The client reconnects automatically and keeps recent database snapshots from
+overwriting fresh socket poses. Supabase permissions are revalidated during
+the session; changes made on another device can take up to the revalidation
+interval to appear.
+
+Render relays virtual game coordinates and public profile fields in memory.
+It does not write movement histories or log tokens. Movement JSON is protected
+by HTTPS/WSS in transit; unlike voice frames, it is readable by the relay.
+Active movement also consumes outbound bandwidth. Dense groups multiply
+traffic by sender/recipient pairs, so monitor usage alongside voice.
+The sleep, restart and free-usage limits above also apply.
+
+Run `npm run test:movement` for interpolation, lost packets, stale poses,
+teleports, mobile animation/pacing, authenticated local WebSocket sessions,
+reauthentication, automatic reconnect, recipient permissions and cleanup.
+Then use two real accounts on different devices: walk/run, stop, turn, jump,
+wave, change rides, change area, reconnect and sign out. Local synthetic
+latency and desktop responsive QA do not certify physical-phone performance.

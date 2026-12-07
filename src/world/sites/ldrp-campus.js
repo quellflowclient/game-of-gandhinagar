@@ -5,7 +5,7 @@ import {ROAD5_OUTER_EXPANSION} from './ldrp-market-layout.js';
 import {buildLdrpMarket} from './ldrp-market.js';
 import {roadClearance} from '../metro-road-clearance.js';
 import {GROUND_ROAD_Y} from '../road-level.js';
-import {mergePavingAreas} from '../road-surfaces.js';
+import {mergePavingAreas,subtractRoadSurfaces} from '../road-surfaces.js';
 import {createVehicleModel} from '../vehicle-models.js';
 import * as D from './ldrp-dressing.js';
 import {PHOTO_YAW,ACADEMIC_WING_ANGLES,ACADEMIC_LINKS,HOSTEL_YARD,photoPoint as P,CAMPUS_BOUNDARY,CAMPUS_DRIVES,GARDEN_PATHS,GARDEN_PROMENADE,ENTRY_APRON,FOUR_GARDENS,GARDEN_CENTRE,INSIDE_PARKING,OUTSIDE_PARKING,CAMPUS_BLOCKS,referenceHeight,pointIn,distance,GATE_FORECOURT,BUS_DEPOT,FLAG_POINT,OUTSIDE_APRON,APRON_Y,GATE_GARDEN,WEST_BUS_PARK,WEST_METRO_PIERS,CAMPUS_SHOPS,WEST_JUNCTION} from './ldrp-reference.js';
@@ -121,6 +121,8 @@ export function buildReferenceCampus(scene,map,origin){
  // Two short sloped ends meet each flush opening. Geometry and navigation
  // share the same quads, so wheels cannot disappear into the pavement.
  const parkingWalks=[],parkingAccess=[],parkingRamps=[],driveways=[];
+ const parkingRoads=map.roads.filter(r=>!r.campus).map(r=>({...r,pts:r.pts.map(([x,z])=>{const p=f.toLocal(x,z);return[p.u,p.v];})}));
+ const drivewayMaterial=K.mat(0xbab5a8,{side:THREE.DoubleSide,roughness:1});
  for(const [lotIndex,poly] of outside.entries()){
   const edge=poly.slice(0,lotIndex===0?3:2),centre=K.centroid(poly),lengths=edge.slice(1).map((b,i)=>Math.hypot(b[0]-edge[i][0],b[1]-edge[i][1]));
   const total=lengths.reduce((a,b)=>a+b,0),entryAt=total/2;let travelled=0;
@@ -135,7 +137,18 @@ export function buildReferenceCampus(scene,map,origin){
    const segmentStart=travelled,heightAt=(u,v)=>{const d=(u-a[0])*dx+(v-a[1])*dz,w=(u-a[0])*nx+(v-a[1])*nz,t=Math.max(0,Math.min(1,(Math.abs(d+segmentStart-entryAt)-3)/2)),base=driveHeight(w);return base+(.48-base)*t;};
    if(hi>lo){const access=[at(lo,-1),at(hi,-1),at(hi,9),at(lo,9)];parkingAccess.push(access);
     const driveway={poly:access,height:(u,v)=>driveHeight((u-a[0])*nx+(v-a[1])*nz),normal:[nx,nz],roadEdge:at(entryD,roadEdge)};driveways.push(driveway);
-    for(let w=-1;w<9;w+=.5){const ring=[at(lo,w),at(hi,w),at(hi,w+.5),at(lo,w+.5)],vertices=[];for(const k of [0,2,1,0,3,2])vertices.push(ring[k][0],driveway.height(...ring[k]),ring[k][1]);const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,K.mat(0xbab5a8,{side:THREE.DoubleSide,roughness:1}));mesh.name='Sloped parking driveway';g.add(mesh);}
+    for(let w=-1;w<9;w+=.5){
+     const ring=[at(lo,w),at(hi,w),at(hi,w+.5),at(lo,w+.5),at(lo,w)];
+     for(const polygon of subtractRoadSurfaces([[ring]],parkingRoads)){
+      const outer=polygon[0].slice(0,-1).map(([u,v])=>new THREE.Vector2(u,v)),holes=polygon.slice(1).map(r=>r.slice(0,-1).map(([u,v])=>new THREE.Vector2(u,v)));
+      const points=[outer,...holes].flat(),vertices=[];
+      for(const triangle of THREE.ShapeUtils.triangulateShape(outer,holes))for(const k of [triangle[0],triangle[2],triangle[1]]){const p=points[k];vertices.push(p.x,driveway.height(p.x,p.y),p.y);}
+      if(!vertices.length)continue;
+      const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.computeVertexNormals();
+      const mesh=new THREE.Mesh(geo,drivewayMaterial);mesh.name='Sloped parking driveway';g.add(mesh);
+     }
+    }
+
    }
    const distances=[0,len];for(let d=1;d<len;d++)distances.push(d);for(const offset of [-5,-3,3,5]){const d=entryAt+offset-travelled;if(d>0&&d<len)distances.push(d);}distances.sort((a,b)=>a-b);
    const sample=d=>{

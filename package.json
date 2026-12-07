@@ -57,7 +57,8 @@
     "map:live": "node scripts/build-live-map.mjs",
     "test:scale": "node scripts/test-scale.mjs",
     "test:render-voice": "node scripts/test-render-voice.mjs",
-    "voice:relay": "node relay/server.mjs"
+    "voice:relay": "node relay/server.mjs",
+    "test:movement": "node scripts/test-movement-sync.mjs && node scripts/test-remote-people.mjs"
   },
   "keywords": [],
   "author": "",

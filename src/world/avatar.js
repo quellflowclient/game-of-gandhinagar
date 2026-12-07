@@ -94,6 +94,8 @@ export function createAvatar(lookId,skin=0xa86b47) {
       o.material.roughness=Math.max(0.48,o.material.roughness);
     }
   });
+  // Outfits are immutable for this avatar; hidden alternatives need no scene traversal.
+  for(const mesh of meshes)if(!mesh.visible)mesh.removeFromParent();
   const mixer=new THREE.AnimationMixer(model),actions=Object.fromEntries(template.animations.map(c=>[c.name,mixer.clipAction(c)]));
   let current='Idle';actions.Idle.play();mixer.update(0);model.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(model,true),height=bounds.max.y-bounds.min.y;

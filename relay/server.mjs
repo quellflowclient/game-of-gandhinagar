@@ -2,17 +2,20 @@ import {createServer} from 'node:http';
 import {pathToFileURL} from 'node:url';
 import {WebSocketServer,WebSocket} from 'ws';
 import {createAccess,UUID} from './access.mjs';
+import {createMovementHub} from './movement-hub.mjs';
 
-// This server only routes encrypted packets. No audio, tokens or room IDs are logged.
-export function createVoiceRelay({env=process.env,authorize=createAccess(env),now=Date.now}={}){
+// Voice routes encrypted audio; movement relays authenticated virtual poses.
+// No audio, tokens or room IDs are logged.
+export function createVoiceRelay({env=process.env,authorize=createAccess(env),movementAuthorize,now=Date.now}={}){
   const origins=new Set((env.VOICE_ALLOWED_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean));
   if(!origins.size)throw Error('Set VOICE_ALLOWED_ORIGINS to the game HTTPS origin.');
+  const movement=createMovementHub({env,authorize:movementAuthorize,now});
   const maxClients=Math.max(2,Math.min(500,Number(env.VOICE_MAX_CLIENTS)||80));
   const rooms=new Map(),sockets=new Set(),pendingByIp=new Map();
   const server=createServer((req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.writeHead(req.url==='/health'?200:404,{'Content-Type':'application/json'});
-    res.end(req.url==='/health'?'{"ok":true}':'{"error":"Not found"}');
+    res.end(req.url==='/health'?'{"ok":true,"movement":1}':'{"error":"Not found"}');
   });
   const wss=new WebSocketServer({noServer:true,maxPayload:12000,perMessageDeflate:false});
   const send=(ws,value)=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(value));};
@@ -52,6 +55,7 @@ export function createVoiceRelay({env=process.env,authorize=createAccess(env),no
     finally{ws.authBusy=false;}
   }
   server.on('upgrade',(req,socket,head)=>{
+    if(req.url==='/movement'){movement.handleUpgrade(req,socket,head);return;}
     const ip=String(req.socket.remoteAddress||'unknown');
     if(req.url!=='/voice'||!origins.has(req.headers.origin)||sockets.size>=maxClients||
        (pendingByIp.get(ip)||0)>=12){
@@ -104,8 +108,8 @@ export function createVoiceRelay({env=process.env,authorize=createAccess(env),no
       }
     }
   },10000);timer.unref?.();
-  return {server,rooms,sockets,async stop(){
-    clearInterval(timer);for(const ws of [...sockets]){remove(ws);ws.terminate();}
+  return {server,rooms,sockets,movement,async stop(){
+    clearInterval(timer);await movement.stop();for(const ws of [...sockets]){remove(ws);ws.terminate();}
     await new Promise(resolve=>wss.close(resolve));
     if(server.listening)await new Promise(resolve=>server.close(resolve));
   }};

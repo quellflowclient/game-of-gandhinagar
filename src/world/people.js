@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { createAvatar } from "./avatar.js";
+import {createRemoteMotion} from './remote-motion.js';
 import { placedPlaces, placePos } from "../data/places.js";
 import { residentsFor, OPEN_TO } from "../data/content.js";
 import {createVehicleModel} from './vehicle-models.js';
@@ -17,7 +18,7 @@ import '../ui/campaign-identity.css';
 // other members' avatars from presence, and HTML name tags above everyone nearby.
 const SPAWN_R = 380, DESPAWN_R = 520, PER_PLACE = 9, LABEL_R = 40, MAX_LABELS = 8;
 
-export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navigation,lowEnd=false,furniture=()=>[],canGreet=()=>true }) {
+export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navigation,lowEnd=false,furniture=()=>[],canGreet=()=>true,avatarFactory=createAvatar,now=()=>performance.now() }) {
   const active = new Map(); // id -> person
   const loadedPlaces = new Set();
   const campaigns = createCampaignPeople({ active, addPerson, removePerson, spawns, navigation, lowEnd });
@@ -28,7 +29,7 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
   function addPerson(data, x, z, home) {
     const safe = navigation && data.ai ? navigation.safePoint(x, z, data.y || 0) : { x, y:data.y||0, z };
     x = safe.x; z = safe.z;
-    const avatar = data.campaignId ? createCampaignAvatar(data) : createAvatar(data.look, data.skin);
+    const avatar = data.campaignId ? createCampaignAvatar(data) : avatarFactory(data.look, data.skin);
     avatar.root.position.set(x, safe.y, z);
     scene.add(avatar.root);
     const el = document.createElement("button");
@@ -39,7 +40,7 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
     const person = {
       id: data.id, data, avatar, el, home,
       x, y: safe.y, z, tx: x, tz: z, wait: Math.random() * 3, speed: 0, routeIndex:home?.routeIndex||0,
-      bubble: null, bubbleT: 0,
+      bubble: null, bubbleT: 0,motion:createRemoteMotion(),motionAt:-Infinity,animationElapsed:0,
     };
     renderTag(person);
     active.set(data.id, person);
@@ -59,11 +60,13 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
   function syncRide(p){
     const type=p.data.vehicle||'walk';if(type===p.rideType)return;
     removeRide(p);p.rideType=type;p.avatar.setCycling(type==='cycle');
-    const motor=type==='car'||type==='auto';p.avatar.root.visible=true;
-    if(motor){const model=createVehicleModel(type==='car'?'sedan':'auto',{occupied:false,detail:'traffic'});p.ride=createVehicleRig(model,type==='car'?0x9aa5a8:0x00894e);p.rideModel=model;p.rideMotion=createVehicleMotion();p.ridePrevious=null;p.avatar.setMotorcycle(true,model.rider);p.avatar.update(0,0);scene.add(p.ride);}
+    const motor=['car','auto','bike','scooter'].includes(type);p.avatar.root.visible=true;
+    if(motor){const model=createVehicleModel(type==='car'?'sedan':type,{occupied:false,detail:'traffic'});p.ride=createVehicleRig(model,type==='car'?0x9aa5a8:0x00894e);p.rideModel=model;p.rideMotion=createVehicleMotion();p.ridePrevious=null;p.avatar.setMotorcycle(true,model.rider);p.avatar.update(0,0);scene.add(p.ride);}
   }
 
   function renderTag(p) {
+    const tagKey=JSON.stringify([p.bubble,p.data.name,p.data.role,p.data.openTo,p.data.plan,p.data.company,p.data.campaignId]);
+    if(p.tagKey===tagKey)return;p.tagKey=tagKey;
     const chip = OPEN_TO.find((o) => o.id === p.data.openTo)?.chip;
     const style=p.data.campaignId?campaignAppearance(p.data.plan):null;
     if(style){p.el.className=`tag ai sponsored campaign-${style.id}`;p.el.style.setProperty('--bot-accent',style.accent);p.el.style.setProperty('--bot-shell',style.shell);p.el.style.setProperty('--bot-dark',style.dark);p.el.setAttribute('aria-label',`${p.data.name} · Sponsored AI · ${p.data.company}`);}
@@ -109,33 +112,37 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
   }
 
   // Other members, from presence. `members` = [{id, name, role, openTo, look, x, z, ...}]
-  function syncMembers(members, selfId) {
-    const seen = new Set();
-    for (const m of members) {
-      if (m.id === selfId || m.x == null) continue;
-      seen.add(m.id);
-      const p = active.get(m.id);
-      if (!p) {const added=addPerson({ ...m, ai: false }, m.x, m.z, null);syncRide(added);}
-      else {
-        if(p.data.look!==m.look||p.data.skin!==m.skin){const old=p.avatar,avatar=createAvatar(m.look,m.skin);avatar.root.position.copy(old.root.position);avatar.root.rotation.copy(old.root.rotation);scene.remove(old.root);old.dispose();scene.add(avatar.root);p.avatar=avatar;p.rideType=null;p.venueActionKey=null;}
-        p.data = { ...p.data, ...m, ai: false };
-        const safe = m;
-        p.tx = safe.x; p.tz = safe.z;
-        p.y=m.y||0;syncRide(p);
-        // Presence is a network position, not an AI route. Honour the sender's
-        // deck level even when the interpolation crosses a disconnected area.
-        if (navigation && (Math.hypot(p.tx-p.x,p.tz-p.z) > 30 || Math.abs((safe.y || 0)-p.y) > 1)) {
-          p.x = safe.x; p.z = safe.z; p.y = safe.y;
-        }
-        renderTag(p);
+  function syncMembers(members,selfId){
+    const seen=new Set();
+    for(const m of members){
+      if(m.id===selfId||m.x==null)continue;seen.add(m.id);
+      let p=active.get(m.id);
+      if(!p)p=addPerson({...m,ai:false},m.x,m.z,null);
+      else if(p.data.look!==m.look||p.data.skin!==m.skin){
+        const old=p.avatar,avatar=avatarFactory(m.look,m.skin);avatar.root.position.copy(old.root.position);avatar.root.rotation.copy(old.root.rotation);
+        scene.remove(old.root);old.dispose();scene.add(avatar.root);p.avatar=avatar;p.rideType=null;p.venueActionKey=null;
       }
+      p.data={...p.data,...m,ai:false};p.tx=m.x;p.tz=m.z;
+      const at=now();
+      if(m._livePose&&m.sequence!==p.lastMotionSequence){
+        p.motion.push(m,at);p.lastMotionSequence=m.sequence;p.motionAt=at;
+      }
+      if(!m._livePose||at-(p.motionAt||0)>2000){
+        if(Math.hypot(p.tx-p.x,p.tz-p.z)>35||Math.abs((m.y||0)-p.y)>6){p.x=m.x;p.z=m.z;}
+        p.y=m.y||0;
+      }
+      if(p.lastWave!=null&&m.wave>p.lastWave){p.avatar.wave();p.waveUntil=at+4500;}p.lastWave=m.wave??p.lastWave??0;
+      syncRide(p);renderTag(p);
     }
-    for (const [id, p] of active) if (!p.data.ai && !seen.has(id)) removePerson(id);
+    for(const [id,p]of active)if(!p.data.ai&&!seen.has(id))removePerson(id);
   }
 
+  let labelElapsed=0;
   const v = new THREE.Vector3();
   function update(dt, playerPos) {
-    const tables=furniture();
+    const tables=furniture(),seated=new Map(),carrying=new Set();
+    for(const seat of tables){if(seat.occupant)seated.set(seat.occupant,seat);if(seat.carriedBy)carrying.add(seat.carriedBy);}
+    const frameNow=now();
     const serverNow=venueClock+performance.now()-venueStamp;
     for (const p of active.values()) {
       const state=!p.data.ai?venueStates.get(p.id):null;
@@ -182,11 +189,14 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
           }
         }
       }
+      const network=!p.data.ai&&!spot&&frameNow-p.motionAt<2000?p.motion.sample(frameNow):null;
+      if(network){p.x=p.tx=network.x;p.y=network.y;p.z=p.tz=network.z;}
       const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz);
       const near = Math.hypot(playerPos.x - p.x, playerPos.z - p.z);
       // AI residents stop and face you when you come close.
       const stop = p.data.ai && (near < (p.data.campaignId ? 4.5 : 3.5) || p.chatting);
-      if (d > 0.05 && !stop && (p.wait <= 0 || !p.data.ai)) {
+      if(network){p.speed=network.speed;}
+      else if (d > 0.05 && !stop && (p.wait <= 0 || !p.data.ai)) {
         const sp = p.data.ai ? 1.4 : Math.min(30, d * 10);
         const step = Math.min(d, sp * dt);
         const ox = p.x, oz = p.z;
@@ -202,23 +212,25 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
       if(navigation&&p.data.ai){const h=navigation.surface(p.x,p.z,p.y||0);if(h!==undefined)p.y=h;}
       p.avatar.root.position.set(p.x, p.y || 0, p.z);
       // Far people: no shadows, and skip the walk animation unless they are fairly close.
-      p.avatar.setShadow?.(near < 22);
+      p.avatar.setShadow?.(!lowEnd&&near < 22);
       p.avatar.root.visible = near < 160;
       if(p.ride){
-        const heading=p.data.heading||0,last=p.ridePrevious;
+        const heading=network?.heading??p.data.heading??0,last=p.ridePrevious;
         if(last&&dt>0){const dx=p.x-last.x,dz=p.z-last.z,distance=dx*Math.sin(heading)+dz*Math.cos(heading),yaw=Math.atan2(Math.sin(heading-last.heading),Math.cos(heading-last.heading)),wheelbase=p.ride.userData.physics?.wheelbase||1.74;
           if(Math.hypot(dx,dz)<8){const steer=Math.abs(distance)>.002?Math.max(-.55,Math.min(.55,Math.atan(wheelbase*yaw/distance))):p.rideMotion.steer;advanceVehicleMotion(p.rideMotion,{dt,distance,speed:distance/dt,steer,type:p.rideType,wheelbase});}
         }
         p.ride.userData.updateMotion?.(p.rideMotion);p.ridePrevious={x:p.x,z:p.z,heading};
-        p.ride.position.set(p.x,p.y||0,p.z);p.ride.rotation.y=heading;p.ride.visible=near<200;
+        p.ride.position.set(p.x,p.y||0,p.z);p.ride.rotation.set(network?.pitch||0,heading,['bike','scooter'].includes(p.rideType)?p.rideMotion.roll:0,'YXZ');p.ride.visible=near<200;
       }
-      if(!p.data.ai&&p.data.heading!=null)p.avatar.root.rotation.y=p.data.heading;
+      if(!p.data.ai&&p.data.heading!=null)p.avatar.root.rotation.y=network?.heading??p.data.heading;
       if(spot)p.avatar.root.rotation.y=Math.PI;
-      if(!p.data.ai){const sit=tables.find(s=>s.occupant===p.id),carry=tables.some(s=>s.carriedBy===p.id);p.avatar.setActivity(sit?'sit':carry?'carry':null);if(sit){p.avatar.root.position.set(sit.x,sit.y||.33,sit.z);p.avatar.root.rotation.y=sit.yaw;}}
-      if (near < 70) p.avatar.update(dt, p.speed);
+      if(!p.data.ai){const sit=seated.get(p.id),carry=carrying.has(p.id);p.avatar.setActivity(sit?'sit':carry?'carry':network?.activity||null);if(sit){p.avatar.root.position.set(sit.x,sit.y||.33,sit.z);p.avatar.root.rotation.y=sit.yaw;}}
+      p.animationElapsed=Math.min(.2,p.animationElapsed+dt);
+      const animationInterval=lowEnd?(p.speed>.1||p.waveUntil>frameNow?(near<18?1/30:1/15):1/10):0;
+      if(near<70&&p.animationElapsed+1e-6>=animationInterval){p.avatar.update(p.animationElapsed,p.speed);p.animationElapsed=0;}
       if (p.bubbleT > 0) { p.bubbleT -= dt; if (p.bubbleT <= 0) { p.bubble = null; renderTag(p); } }
     }
-    placeLabels(playerPos);
+    labelElapsed+=dt;if(labelElapsed>=(lowEnd?1/15:1/30)){labelElapsed=0;placeLabels(playerPos);}
   }
 
   // Nearest people get full tags (status, role); the rest get a compact name pill.

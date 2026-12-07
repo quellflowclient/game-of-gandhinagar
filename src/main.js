@@ -56,6 +56,7 @@ import {createEntertainment} from './systems/entertainment.js';
 import {CLUB,ARENA,entertainmentPoint,venueEntry,clubPoint} from './world/entertainment-layout.js';
 import {mapDestinations,safeMapArrival} from './systems/map-destinations.js';
 import {frameTime} from './world/frame-time.js';
+import {createPhoneFramePacer} from './world/phone-frame-pacer.js';
 import {openAppInstall,configureAppNotifications,syncAppNotifications,showAppNotification} from './ui/app-install.js';
 
 const loading = document.getElementById("loading");
@@ -93,6 +94,7 @@ window.gogMusic.configure(CONTENT.music);
 
 // ---------- core ----------
 const { renderer, scene, camera, setHour, follow, lowEnd,recordFrame,resetFrameBudget } = createScene(document.getElementById("app"));
+const phonePacing=createPhoneFramePacer();
 let humanProgress=0,waitingHumans=false;
 const humanAssets=withDeadline(()=>preloadAvatarAssets(f=>{humanProgress=f;setLoading(waitingHumans?'Bringing people to the streets…':null,waitingHumans?70+f*20:null);}),90000);
 // These downloads run while the world builds; handle an early rejection until awaited.
@@ -400,12 +402,12 @@ function presenceState() {
   const me = app.me;
   return app.session && me?.name && me.visible !== false
     ? { key: app.session.userId, userId: app.session.userId, name: me.name, role: me.role, openTo: me.openTo, oneLiner: me.oneLiner,
-        look: me.look, skin: me.skin, x: Math.round(p.x*10)/10, y: p.y, z: Math.round(p.z*10)/10, heading:player.heading, vehicle:['bike','scooter'].includes(player.vehicle)?'cycle':player.vehicle, place: player.areaId||explorationAreaForPlace(app.currentPlace?.id), placeName: app.currentPlace?.name }
+        look: me.look, skin: me.skin, ...player.networkPose, x: Math.round(p.x*100)/100, y: player.networkPose?.y??p.y, z: Math.round(p.z*100)/100, heading:player.heading, vehicle:player.vehicle, place: player.areaId||explorationAreaForPlace(app.currentPlace?.id), placeName: app.currentPlace?.name }
     : { key: visitorKey, x: null, z: null, place: app.currentPlace?.id };
 }
 // With hundreds online, only the nearest players get a full 3D avatar (phones
 // cannot animate 500 skinned characters). Everyone stays in lists and counts.
-const MAX_RENDERED_PLAYERS = 40;
+const MAX_RENDERED_PLAYERS = lowEnd?16:40;
 let lastArrivalToast = 0;
 backend.onPresence((list) => {
   const self = player.position;
@@ -663,9 +665,9 @@ let t = 0,honkAt=0,lastFrameAt=0,lastPeopleManage=-1,lastBusinessMinute=-1;
 const tourSamples=[];
 function frame(stamp=performance.now()) {
   requestAnimationFrame(frame);
-  if(document.hidden){clockT.getDelta();resetFrameBudget();return;}
+  if(document.hidden){clockT.getDelta();resetFrameBudget();phonePacing.reset();return;}
   const pagePaused=panelOpen()||hud.menuOpen||landscape.required||document.body.classList.contains('portrait-page-mode');
-  const fps=pagePaused?5:!entered?(lowEnd?12:24):30,interval=1000/fps;
+  const fps=pagePaused?5:!entered?(lowEnd?12:24):lowEnd?phonePacing.fps:30,interval=1000/fps;
   if(stamp-lastFrameAt<interval)return;
   lastFrameAt=stamp-(stamp-lastFrameAt)%interval;
   const workStarted=performance.now();
@@ -683,7 +685,7 @@ function frame(stamp=performance.now()) {
   // Account/menu pages do not need a running 3D simulation. Keep calls and
   // presence alive, without animating hidden crowds, traffic or campus effects.
   if(pagePaused){
-    resetFrameBudget();
+    resetFrameBudget();phonePacing.reset();
     app.voice?.updateDistance?.();
     if(t-lastPresence>1&&app.session&&app.me?.name){lastPresence=t;backend.updatePresence(presenceState());}
     return;
@@ -768,7 +770,7 @@ function frame(stamp=performance.now()) {
     hud.setTime(`${fmtHour(hr)} ${clock.mode==='live'?'IST':'PREVIEW'}`, night, w.loaded ? `${w.temp}°C${w.stale?' (last update)':''}` : 'Weather unavailable');
     progress.track("hour", { hour: hr });
   }
-  if (t - lastPresence > 0.25 && app.session && app.me?.name) {
+  if (t - lastPresence > 0.1 && app.session && app.me?.name) {
     lastPresence = t;
     backend.updatePresence(presenceState());
   }
@@ -782,7 +784,8 @@ function frame(stamp=performance.now()) {
   stage('hudAndEffects');
   if(!pagePaused)renderer.render(scene, camera);
   stage('render');if(tourMode)renderer.domElement.dataset.frameStages=JSON.stringify(stages);
-  recordFrame(performance.now()-workStarted,timing.elapsed*1000);
+  const frameWork=performance.now()-workStarted;
+  recordFrame(frameWork,timing.elapsed*1000);if(lowEnd)phonePacing.sample(frameWork,timing.elapsed*1000);
   if(tourMode&&tourSamples.length)tourSamples[tourSamples.length-1].work=performance.now()-workStarted;
 }
 let cycAcc = 0;
@@ -851,6 +854,10 @@ if (new URLSearchParams(location.search).has("tour")) {
     const garden=params.get('view')==='garden';
     tourCamera={position:new THREE.Vector3(at.x+(garden?-25:140),garden?2.2:140,at.z+(garden?-76:-180)),target:new THREE.Vector3(at.x-28,garden?3:0,at.z-20)};
     const view=params.get('view');
+    if(view==='parking-road'){
+      const f=world.campuses[0].frame,cp=f.toWorld(-100,-18),target=f.toWorld(-50,-10),sp=f.toWorld(-94,-15);
+      player.teleport(sp.x,sp.z,0);tourCamera={position:new THREE.Vector3(cp.x,2.1,cp.z),target:new THREE.Vector3(target.x,.8,target.z)};
+    }
     if(['metro','circle','market','babu','chintu','seats','tea-seats','lalbhai','masi','patel','sarpanch','natu','ajit'].includes(view)) {
       const s=MARKET_SHOPS.find(s=>s.id===(view==='tea-seats'?'masi':view))||MARKET_SHOPS[0],seating=['seats','tea-seats'].includes(view);
       const spawnPoint=shopPoint(s,seating?-4.8:0,seating?-6:3.5),sp=marketPoint(at,...spawnPoint);

@@ -4,12 +4,12 @@ import {roadElevation} from './swarnim-layout.js';
 export const ROAD_WIDTHS={motorway:26,trunk:22,primary:18,secondary:13,tertiary:10,residential:7,unclassified:7,living_street:6,service:5};
 const area=ring=>Math.abs(ring.reduce((sum,p,i)=>{const q=ring[(i+1)%ring.length];return sum+p[0]*q[1]-q[0]*p[1];},0));
 const clean=ring=>ring.map(p=>p.map(n=>Math.round(n*1000)/1000));
-function clipPolygons(polygons,clip=null){
+function clipPolygons(polygons,clip=null,difference=false){
  const engine=new ClipperLib.Clipper(ClipperLib.Clipper.ioStrictlySimple),tree=new ClipperLib.PolyTree();
  const paths=polygons.flatMap(polygon=>polygon.map((ring,index)=>{const points=ring.slice(0,-1).map(([x,z])=>({X:Math.round(x*1000),Y:Math.round(z*1000)}));if(ClipperLib.Clipper.Orientation(points)!==(index===0))points.reverse();return points;}));
  engine.AddPaths(paths,ClipperLib.PolyType.ptSubject,true);
  if(clip)engine.AddPaths(clip.map(ring=>ring.slice(0,-1).map(([x,z])=>({X:Math.round(x*1000),Y:Math.round(z*1000)}))),ClipperLib.PolyType.ptClip,true);
- engine.Execute(clip?ClipperLib.ClipType.ctIntersection:ClipperLib.ClipType.ctUnion,tree,ClipperLib.PolyFillType.pftNonZero,ClipperLib.PolyFillType.pftNonZero);
+ engine.Execute(clip?(difference?ClipperLib.ClipType.ctDifference:ClipperLib.ClipType.ctIntersection):ClipperLib.ClipType.ctUnion,tree,ClipperLib.PolyFillType.pftNonZero,ClipperLib.PolyFillType.pftNonZero);
  const result=[],ring=node=>{const points=node.Contour().map(p=>[p.X/1000,p.Y/1000]);points.push(points[0]);return points;};
  const visit=node=>{if(node.Contour().length&&!node.IsHole())result.push([ring(node),...node.Childs().filter(child=>child.IsHole()).map(ring)]);for(const child of node.Childs())visit(child);};visit(tree);return result;
 }
@@ -71,4 +71,25 @@ export function createRoadMarkings(roads){
   }
  }
  return runs;
+}
+
+// Cut the full paved footprint, not just its centreline. Parking ramps must
+// meet the asphalt edge; coplanar concrete quads over asphalt cause flicker.
+export function subtractRoadSurfaces(polygons,roads){
+ if(!polygons.length)return [];
+ const points=polygons.flat(2),xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
+ const bounds={minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)};
+ const candidates=[];
+ for(const road of roads){
+  if(!ROAD_WIDTHS[road.kind]||road.bridge||road.underpass||road.campus||road.pts.length<2)continue;
+  const width=road.width||ROAD_WIDTHS[road.kind],rx=road.pts.map(p=>p[0]),rz=road.pts.map(p=>p[1]);
+  if(Math.max(...rx)+width<bounds.minX||Math.min(...rx)-width>bounds.maxX||Math.max(...rz)+width<bounds.minZ||Math.min(...rz)-width>bounds.maxZ)continue;
+  candidates.push(roadOutline(road));
+ }
+ if(!candidates.length)return polygons;
+ const clips=clipPolygons(candidates).flatMap(polygon=>polygon.map((ring,i)=>{
+  const points=ring.slice(0,-1).map(([x,z])=>({X:Math.round(x*1000),Y:Math.round(z*1000)}));
+  return ClipperLib.Clipper.Orientation(points)===(i===0)?ring:[...ring].reverse();
+ }));
+ return clips.length?clipPolygons(polygons,clips,true):polygons;
 }

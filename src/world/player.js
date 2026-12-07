@@ -18,7 +18,7 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
   let avatar = createAvatar("casual");
   scene.add(avatar.root);
   const pos = new THREE.Vector3(); // Ground position used by navigation.
-  const airbornePosition=new THREE.Vector3();let jumpHeight=0,jumpVelocity=0;
+  const airbornePosition=new THREE.Vector3();let jumpHeight=0,jumpVelocity=0,networkWave=0,networkActivity=null;
 
   let yaw = Math.PI;      // camera yaw around the player
   let pitch = 0.32;       // camera pitch
@@ -90,16 +90,17 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
   const joy = { x: 0, y: 0, id: null };
   if (joystickEl) {
     const knob = joystickEl.querySelector(".knob");
-    const radius = () => Math.max(18,(joystickEl.clientWidth-44)/2);
+    let joyBounds=null;
+    const radius = () => Math.max(18,((joyBounds?.width||joystickEl.clientWidth)-44)/2);
     const start = (e) => {
       if(joy.id!==null)return;
-      joy.id = e.pointerId;
+      joy.id = e.pointerId;joyBounds=joystickEl.getBoundingClientRect();
       joystickEl.setPointerCapture(e.pointerId);
       moveJoy(e);
     };
     const moveJoy = (e) => {
       if (e.pointerId !== joy.id) return;
-      const b = joystickEl.getBoundingClientRect();
+      const b = joyBounds||joystickEl.getBoundingClientRect();
       let dx = e.clientX - (b.left + b.width / 2), dy = e.clientY - (b.top + b.height / 2);
       const r=radius(),len = Math.hypot(dx, dy);
       if (len > r) { dx = (dx / len) * r; dy = (dy / len) * r; }
@@ -108,9 +109,10 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
     };
     const end = (e) => {
       if (e.pointerId !== joy.id) return;
-      joy.id = null; joy.x = joy.y = 0;
+      joy.id = null; joyBounds=null;joy.x = joy.y = 0;
       knob.style.transform = "";
     };
+    window.addEventListener('resize',()=>{joyBounds=null;});
     joystickEl.addEventListener("pointerdown", start);
     joystickEl.addEventListener("pointermove", moveJoy);
     joystickEl.addEventListener("pointerup", end);
@@ -262,7 +264,8 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
     if(sitAnim){sitAnim.time+=dt;if(sitAnim.time<0.55)avatar.root.position.lerpVectors(sitAnim.from,pos,sitAnim.time/0.55);else sitAnim=null;}
     eatTime=Math.max(0,eatTime-dt);
     payTime=Math.max(0,payTime-dt);
-    avatar.setActivity(jumpHeight>0?'jump':mountT<.6?'helmet':gestureTime>0?gesture:payTime>0?'pay':eatTime>0?(sitting?'eat':'eat-standing'):sitting&&!sitAnim?(sittingGround?'ground-sit':'sit'):carrying?'carry':null);
+    networkActivity=jumpHeight>0?'jump':mountT<.6?'helmet':gestureTime>0?gesture:payTime>0?'pay':eatTime>0?(sitting?'eat':'eat-standing'):sitting&&!sitAnim?(sittingGround?'ground-sit':'sit'):carrying?'carry':null;
+    avatar.setActivity(networkActivity);
     avatar.update(dt, sitAnim?1.4:actualSpeed);
     if(twoWheeler&&mountT>.55){if(!helmetMesh){helmetMesh=new THREE.Mesh(new THREE.SphereGeometry(.14,18,12,0,Math.PI*2,0,Math.PI*.65),new THREE.MeshStandardMaterial({color:0x252e30,roughness:.38}));avatar.root.add(helmetMesh);}helmetMesh.visible=viewMode!=='eyes';helmetMesh.position.copy(avatar.socket('Head')).add(new THREE.Vector3(0,.15,0));}else if(helmetMesh)helmetMesh.visible=false;
     if(foodProp){foodProp.visible=eatTime>0;foodProp.position.copy(avatar.socket('LeftHand'));}
@@ -291,7 +294,7 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
       camTarget.y + Math.sin(pitch) * dist,
       camTarget.z + Math.cos(cameraYaw) * Math.cos(pitch) * dist
     );
-    camera.position.lerp(tmp, Math.min(1, dt * 8));
+    camera.position.lerp(tmp,1-Math.exp(-dt*8));
     camera.position.y=Math.max(pos.y+0.2,camera.position.y);
     constrainCamera(camTarget,camera.position);
     const closeLens=camera.position.distanceTo(camTarget)<.9;
@@ -382,7 +385,8 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
     toggleCycle(on = !cycling) {
       setVehicle(on?'cycle':'walk');return cycling;
     },
-    wave() { avatar.wave(); },
+    wave() { networkWave++;avatar.wave(); },
+    get networkPose(){return {speed:actualSpeed,y:pos.y+jumpHeight,activity:networkActivity,wave:networkWave,pitch:vehiclePitch};},
     setEmote(kind,phase=0){avatar.setEmote(kind,phase);},
     setEventSpot(point){
       if(!point){eventSpot=null;avatar.setEmote(null);return;}

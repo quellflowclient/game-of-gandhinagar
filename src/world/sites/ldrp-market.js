@@ -8,10 +8,11 @@ import {referenceStall,referenceBackdrop,parkedReferenceVan} from './ldrp-stall-
 import {createVehicleModel} from '../vehicle-models.js';
 import {buildKh5Sculpture} from '../kh5-sculpture.js';
 import {roadClearance} from '../metro-road-clearance.js';
+import {isMobileDevice} from '../device-tier.js';
 
 const idFor=(s,n)=>`${s.id}-seat-${n}`;
 export function buildLdrpMarket(scene,origin,map) {
-  const phone=matchMedia("(pointer: coarse)").matches;
+  const phone=isMobileDevice();
   const worldOrigin=marketPoint(origin,0,0),f=K.frame(worldOrigin,MARKET.yaw);
   const root=new THREE.Group();root.name='KH-5 street life';root.position.set(worldOrigin.x,0,worldOrigin.z);root.rotation.y=MARKET.yaw;scene.add(root);
   const solids=[],plots=MARKET_SHOPS.map(shopPlot),seats=[],actors=[],shops=[],smoke=[];
@@ -269,7 +270,7 @@ export function buildLdrpMarket(scene,origin,map) {
     bind(serviceState,seatLedger){service=serviceState;seatState=seatLedger;},
     staffDistance(){const meal=service?.meal;if(!meal)return Infinity;const a=actors.find(a=>a.shopId===meal.shop.id&&a.options.server);if(!a?.avatar)return Infinity;return a.avatar.root.getWorldPosition(new THREE.Vector3()).distanceTo(new THREE.Vector3(meal.customer.x,meal.customer.y??MARKET_GROUND,meal.customer.z));},
     update(t,playerPos) {
-      if(!playerPos)return;const dt=Math.min(0.05,Math.max(0,t-lastTime));lastTime=t;
+      if(!playerPos)return;const dt=Math.min(0.15,Math.max(0,t-lastTime));lastTime=t;
       for(const a of actors) {
         const s=shops.find(s=>s.id===a.shopId),shopDistance=Math.hypot(playerPos.x-s.x,playerPos.z-s.z);
         const active=(s.isOpen||service?.meal?.shop.id===s.id&&service.meal.phase!=='paid')&&shopDistance<(a.options.customer?(phone?22:32):(phone?36:50))&&(!a.options.occasional||Math.floor(t/55)%4===0);
@@ -312,7 +313,9 @@ export function buildLdrpMarket(scene,origin,map) {
         else if(isServer&&meal){const p=s.group3d.worldToLocal(new THREE.Vector3(meal.customer.x,0,meal.customer.z));a.yaw=Math.atan2(p.x-a.position.x,p.z-a.position.y);}
         else a.yaw=a.options.customer&&role!=='stand'?(seatState?.get(a.options.seatId)?.yaw??seats.find(q=>q.id===a.options.seatId)?.yaw??0)-MARKET.yaw-shopYaw(s):0;
         a.avatar.root.position.set(a.position.x,0,a.position.y);a.avatar.root.rotation.y=a.yaw;
-        a.avatar.setActivity(speed?null:role==='stand'?null:role);a.avatar.update(dt,speed);
+        a.avatar.setActivity(speed?null:role==='stand'?null:role);
+        a.animationElapsed=Math.min(.2,(a.animationElapsed||0)+dt);
+        if(a.animationElapsed>=(phone?(speed?1/24:1/10):1/30)){a.avatar.update(a.animationElapsed,speed);a.animationElapsed=0;}
         a.tag.position.y=['eat','sell','cash'].includes(role)&&!speed?1.45:1.98;
         if(a.prop){a.prop.position.copy(a.avatar.socket(a.options.prop==='packet'?'LeftHand':'RightHand'));a.prop.visible=!!a.options.prop&&(!speed||role==='serve');}
         if(a.tray){a.tray.visible=(isServer&&meal.phase==='delivering')||ambientDelivery;a.tray.position.copy(a.avatar.socket('LeftHand'));if(a.tray.visible&&a.prop)a.prop.visible=false;}

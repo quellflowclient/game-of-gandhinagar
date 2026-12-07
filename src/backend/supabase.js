@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { ENV, LIMITS, CONTACT_PATTERN } from "../config.js";
 import {emailAddress,emailOtpCode,emailOtpRequest} from './email.js';
 import {timeoutSignal} from '../systems/network.js';
+import {createMovementClient,movementRelayURL} from './movement-client.js';
 
 const sb = createClient(ENV.supabaseUrl, ENV.supabaseAnonKey);
 const DAY = 86400000;
@@ -40,14 +41,31 @@ async function pushEvent(kind,row){
 const CELL=160, POS_MS=1000, ROSTER_MS=20000, LEGACY_MS=4000, HEARTBEAT_MS=12000, INBOX_POLL_MS=12000;
 let online=[], counts={}, roster=new Map(), state=null, generation=0, joinRevision=0;
 let timers=[], inbox=null, inboxLive=false, inboxSeen=null, sendTask=null, lastSent=null, dirty=false;
-let snapshotApi=true, legacy=false, worldTop=0, polling=false;
+let snapshotApi=true, legacy=false, worldTop=0, polling=false,movement=null;
+const livePositions=new Map(),missingLivePlayers=new Map();
+const withLivePosition=p=>{const live=livePositions.get(p.userId);return live&&Date.now()-live._livePositionAt<2000?{...p,...live}:p;};
+function startMovement(epoch){
+  if(!movementRelayURL()||!state?.userId)return;
+  movement=createMovementClient({token:async()=>(await sb.auth.getSession()).data.session?.access_token||null,onStatus:live=>{
+    if(epoch!==generation||live)return;
+    livePositions.clear();missingLivePlayers.clear();for(const p of roster.values())p._livePose=false;
+    rebuildOnline();void refreshRoster(epoch);
+  },onPacket:players=>{
+    if(epoch!==generation)return;
+    const present=new Set(players.map(p=>p.userId));
+    for(const id of livePositions.keys())if(!present.has(id)){livePositions.delete(id);missingLivePlayers.set(id,Date.now());for(const [key,p]of roster)if(p.userId===id)roster.delete(key);}
+    for(const p of players){missingLivePlayers.delete(p.userId);const next={...p,_livePositionAt:Date.now(),_livePose:true};livePositions.set(p.userId,next);roster.set(p.residentNo??p.userId,next);}
+    for(const [id,p]of livePositions)if(Date.now()-p._livePositionAt>2000)livePositions.delete(id);
+    rebuildOnline();
+  }});movement.start(state.userId,state);
+}
 const presenceFns = [];
 const messageFns = [], worldFns = [], waveFns = [], planFns = [];
 const callFns=[],signalFns=[];
 const sessionValue = s => s?.user?.email_confirmed_at ? { userId:s.user.id, contact:s.user.email } : null;
 const emitPresence = () => presenceFns.forEach(fn => fn(online));
 const missingFn = e => /PGRST202|Could not find the function|does not exist/i.test(`${e?.code||''} ${e?.message||''}`);
-const rebuildOnline = () => { online=[...roster.values()]; emitPresence(); };
+const rebuildOnline = () => { online=[...roster.values()].map(withLivePosition).filter(p=>!missingLivePlayers.has(p.userId)||Date.parse(p.updatedAt)>missingLivePlayers.get(p.userId)); emitPresence(); };
 async function refreshRoster(epoch=generation) {
   if (!state?.userId) return;
   if (!legacy) {
@@ -67,7 +85,7 @@ async function refreshRoster(epoch=generation) {
   // Older database without scale-500.sql: plain polling, still no realtime fan-out.
   const {data,error}=await sb.rpc('online_players');
   if (epoch!==generation||error) return;
-  roster=new Map((data||[]).map((p,i)=>[p.residentNo??`l${i}`,p])); counts={};
+  roster=new Map((data||[]).map((p,i)=>[p.residentNo??p.userId??`l${i}`,withLivePosition(p)])); counts={};
   for (const p of data||[]) if(p.place) counts[p.place]=(counts[p.place]||0)+1;
   rebuildOnline();
 }
@@ -91,7 +109,7 @@ async function pollPositions(epoch=generation) {
     const snap=await fetchSnapshot(state.place, Math.floor(state.x/CELL), Math.floor(state.z/CELL));
     if (epoch!==generation || !snap) return;
     const at=new Date(snap.t||Date.now()).toISOString();
-    for (const [n,x,y,z,h,v] of snap.p||[]) { const p=roster.get(n); if(p){p.x=x;p.y=y;p.z=z;p.heading=h;p.vehicle=v;p.updatedAt=at;} }
+    for (const [n,x,y,z,h,v] of snap.p||[]) { const p=roster.get(n); if(p&&!missingLivePlayers.has(p.userId)&&Date.now()-(livePositions.get(p.userId)?._livePositionAt||0)>2000){p.x=x;p.y=y;p.z=z;p.heading=h;p.vehicle=v;p.updatedAt=at;p._livePose=false;} }
     if (snap.w>worldTop) { if(worldTop) worldFns.forEach(fn=>fn({id:snap.w,from:null,name:'',text:'',at:Date.now()})); worldTop=snap.w; }
     rebuildOnline();
   } finally { polling=false; }
@@ -107,7 +125,7 @@ async function sendPosition(force=false) {
   if (!force && (!dirty || now-(lastSent?.at||0)<gap || (!moved && now-lastSent.at<HEARTBEAT_MS))) return;
   dirty=false; lastSent={x:p.x,z:p.z,y:p.y||0,heading:p.heading||0,vehicle:p.vehicle,place:p.place,at:now};
   try {
-    sendTask=sb.rpc('update_player_presence', {px:p.x,py:p.y||0,pz:p.z,ph:p.heading||0,pv:p.vehicle||'walk',pp:p.place});
+    sendTask=sb.rpc('update_player_presence', {px:p.x,py:p.y||0,pz:p.z,ph:p.heading||0,pv:['bike','scooter'].includes(p.vehicle)?'cycle':p.vehicle||'walk',pp:p.place});
     const {error} = await sendTask;
     if(error) console.warn('Multiplayer position:',error.message);
   } finally { sendTask=null; }
@@ -141,7 +159,7 @@ function openLegacyEvents(userId) {
   legacyEvents.subscribe();
 }
 async function leavePresence() {
-  generation++; timers.forEach(clearInterval); timers=[];
+  generation++;movement?.close();movement=null;livePositions.clear();missingLivePlayers.clear();timers.forEach(clearInterval); timers=[];
   if(inbox) { sb.removeChannel(inbox); inbox=null; inboxLive=false; }
   if(legacyEvents) { sb.removeChannel(legacyEvents); legacyEvents=null; }
   const wasJoined = !!state?.userId;
@@ -225,13 +243,13 @@ export const supabase = {
     every(ROSTER_MS,()=>{if(!legacy)refreshRoster(epoch);});
     every(LEGACY_MS,()=>{if(legacy)refreshRoster(epoch);});
     every(INBOX_POLL_MS,()=>pollInbox());
-    dirty=true; await sendPosition(true); await refreshRoster(epoch); await pollPositions(epoch);
+    dirty=true; await sendPosition(true);if(epoch!==generation)return;startMovement(epoch);await refreshRoster(epoch);await pollPositions(epoch);
   },
   updatePresence(patch) {
     if (!state) {if(patch.userId)this.joinPresence(patch);return;}
     if(patch.userId === undefined && 'key' in patch) {leavePresence();return;}
     const placeChanged=patch.place&&patch.place!==state.place;
-    Object.assign(state,patch);dirty=true;
+    Object.assign(state,patch);dirty=true;movement?.update(state);
     if(placeChanged){sendPosition(true);refreshRoster();}
   },
   onPresence(fn) { presenceFns.push(fn); },
@@ -365,7 +383,7 @@ export const supabase = {
       .map((c) => ({ q: c.question, a: c.answer, fromName: c.profiles?.name || "A member", at: +new Date(c.created_at) }));
   },
 
-  async block(id) { ok(await sb.from("blocks").insert({ who: id })); },
+  async block(id) { ok(await sb.from("blocks").insert({ who: id }));movement?.exclude(id);livePositions.delete(id);for(const [key,p]of roster)if(p.userId===id)roster.delete(key);rebuildOnline(); },
   async report(id, reason) { ok(await sb.rpc("report_user", { target: id, reason })); },
 
   async submitScore(game, score) { if (await me()) await sb.from("scores").insert({ game, score }); },

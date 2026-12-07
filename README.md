@@ -61,7 +61,10 @@ Useful extras:
    steps, free-host limits and real-phone checks. This mode needs no Cloudflare
    account or TURN keys. Without the relay URL, the existing WebRTC/STUN path
    remains available, with optional `VITE_TURN_ENDPOINT` for restrictive networks.
-   Audio is not recorded. Real two-device email/voice acceptance tests remain necessary.
+   The same Render service also provides fast nearby-player movement at `/movement`,
+   derived automatically from the voice URL. Deploy its latest commit and check
+   `/health` includes `movement:1`; see the movement section in that setup guide.
+   Audio is not recorded. Real two-device movement/email/voice checks remain necessary.
 
 ## Rebuild the map
 

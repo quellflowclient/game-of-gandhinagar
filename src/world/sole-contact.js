@@ -17,5 +17,5 @@ export function createSoleContact(root,model){
   }
  });
  function minimum(){matrices();let y=Infinity;for(const p of probes){p.mesh.getVertexPosition(p.index,point);p.mesh.localToWorld(point);root.worldToLocal(point);y=Math.min(y,point.y);}return y;}
- return{minimum,count:probes.length,plant(){if(!probes.length)return;const y=minimum();model.position.y+=THREE.MathUtils.clamp(.006-y,-.2,.3);matrices();}};
+ return{minimum,count:probes.length,plant(){if(!probes.length)return;const y=minimum();model.position.y+=THREE.MathUtils.clamp(.006-y,-.2,.3);}};
 }

@@ -53,3 +53,5 @@
 
 /* Keep the vehicle and lane ahead visible while the driving controls are active. */
 body:is([data-ride="car"],[data-ride="auto"],[data-ride="bike"],[data-ride="scooter"]) :is(#labels,.ai-chat-nearby,.campus-actions,.street-actions,.context){visibility:hidden;pointer-events:none}
+
+.online-chip{align-self:flex-start;padding:6px 11px;border:1px solid #d4e0d4;border-radius:14px;color:#183e30;font:700 11px/1.4 Inter,system-ui;pointer-events:auto}.online-total{font-size:18px;font-weight:700}

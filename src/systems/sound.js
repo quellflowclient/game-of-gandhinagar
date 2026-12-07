@@ -10,6 +10,8 @@ export function createSound() {
   const st = { on: saved.on ?? true, city: saved.city ?? 80, voice: saved.voice ?? 80 };
   let ctx = null, master, cityGain, noise;
   let speechTicket=0;
+  const listeners=new Set();
+  window.gogMusic?.setMaster(st.on);
   const duck=on=>window.gogMusic?.duck(on);
   const dialogue=createDialogueAudio({context:()=>({ctx,output:master}),enabled:()=>st.on&&st.voice>0,volume:()=>st.voice/100,duck});
   function persist() {
@@ -110,6 +112,7 @@ export function createSound() {
       src.buffer=noise;filter.type='lowpass';filter.frequency.value=420;gain.gain.setValueAtTime(.9,t);gain.gain.exponentialRampToValueAtTime(.001,t+.32);
       src.connect(filter);filter.connect(gain);gain.connect(cityGain);src.start(t);src.stop(t+.35);
     },
-    set(k, v) { st[k] = v; apply(); persist();if(k==='on')window.gogMusic?.setMaster(v); },
+    onChange(fn){listeners.add(fn);return()=>listeners.delete(fn);},
+    set(k, v) { st[k] = v; apply(); persist();if(k==='on')window.gogMusic?.setMaster(v);for(const fn of listeners)fn(st); },
   };
 }

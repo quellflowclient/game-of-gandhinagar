@@ -14,4 +14,7 @@
 .auth-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
 .auth .otp-input{font-size:25px!important;letter-spacing:.28em;text-align:center;font-variant-numeric:tabular-nums}
 .auth button:focus-visible,.auth a:focus-visible{outline:3px solid #88af98;outline-offset:3px}
+.auth-password{display:flex;align-items:center;gap:6px;min-width:0}.auth-password input{min-width:0;flex:1}.auth .auth-show{min-height:44px;padding:8px;border:0;background:transparent;color:#276548;font-weight:700}.account-page{background:#e8efe8}.account-page #loading,.account-page #music-mute,.account-page #music-enable{display:none!important}.account-page .sheet{max-height:92dvh}
 @media(orientation:landscape) and (max-height:600px){.auth{gap:10px}.auth .auth-hero h3{font-size:21px}.auth-modes button{min-height:38px}}
+
+.auth .auth-input{box-sizing:border-box;width:100%;min-height:49px;padding:12px 14px;border:1px solid #cbd8cf;border-radius:13px;background:#fff;color:#173e30;font:400 16px/1.4 Inter,system-ui;outline:none}.auth .auth-input:focus{border-color:#6eaa8a;box-shadow:0 0 0 3px #6eaa8a26}

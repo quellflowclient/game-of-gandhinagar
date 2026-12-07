@@ -61,6 +61,7 @@ export async function createRenderAudio({backend,userId,kind,id,stream,onState=(
     async addPeer(peer,key){if(closed)return;await cipher.addPeer(peer,key);if(!closed)report();},
     removePeer(peer){cipher.removePeer(peer);node?.port.postMessage({type:'drop',id:peer});report();},
     mute(value){muted=!!value;node?.port.postMessage({type:'mute',muted});},
+    setOutputMuted(value){node?.port.postMessage({type:'output-mute',muted:!!value});},
     async resume(){if(closed)return;await context?.resume();report();},
     get connected(){return ready&&active().length>0;},
     async close(){

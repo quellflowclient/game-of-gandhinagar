@@ -1,19 +1,22 @@
 import {h,toast} from '../ui/dom.js';
 import {createRenderAudio} from './voice-relay-audio.js';
+import {createVoiceFocus} from './voice-focus.js';
 
 // Render-only voice uses the existing call permissions and signalling records.
 export function createRenderVoice(app,{media=globalThis.navigator?.mediaDevices,Audio=createRenderAudio}={}){
   const backend=app.backend;if(!backend.startCall)return null;
+  const focus=createVoiceFocus(app);
   let call=null,owner=null,stream=null,audio=null,opening=null,epoch=0,starting=false,muted=false,seen=new Set(),queue=Promise.resolve(),polling=false,lastPoll=0,lastBeat=0,deadline=0,state={},offered=false;
   const bar=h('div',{class:'voice-call',hidden:true,'aria-label':'Voice call'});document.body.append(bar);
   const me=()=>app.session?.userId;
   function render(message){
+    focus.hold(!!call||starting);focus.output(value=>audio?.setOutputMuted?.(value));
     bar.hidden=!call;document.body.classList.toggle('voice-ui-open',!!call||!!app.voiceRoom?.room);if(!call)return;
     const incoming=call.status==='ringing'&&call.callee===me();
     bar.replaceChildren(h('span',{},message||(incoming?'Incoming voice call':state.peers?.length?'Connected · Voice call':'Connecting voice…')),
       ...(state.needsAudio?[h('button',{type:'button',onclick:()=>audio?.resume().catch(()=>toast('Enable audio dobara tap karo.'))},'Enable audio')]:[]),
       ...(incoming?[h('button',{type:'button',disabled:starting,onclick:accept},starting?'Opening mic…':'Accept'),h('button',{type:'button',onclick:()=>end('declined')},'Decline')]:[
-        h('button',{type:'button',onclick:()=>{muted=!muted;stream?.getAudioTracks().forEach(t=>t.enabled=!muted);audio?.mute(muted);render(muted?'Mic muted':undefined);}},muted?'Unmute':'Mute'),
+        h('button',{type:'button',onclick:()=>{muted=!muted;stream?.getAudioTracks().forEach(t=>t.enabled=!muted);audio?.mute(muted);render(muted?'Mic muted':undefined);}},muted?'Unmute mic':'Mute mic'),
         h('button',{type:'button',onclick:()=>end()},'End call')]));
   }
   function cleanup(){
@@ -95,7 +98,7 @@ export function createRenderVoice(app,{media=globalThis.navigator?.mediaDevices,
   return {get active(){return !!call;},async start(target){
     if(!app.requireSignIn('voice chat'))return;if(app.voiceRoom?.room)return toast('Pehle table voice se leave karo.');
     if(call||starting)return toast('Pehle current call finish karo.');if(!target?.id||target.id===me())return;
-    starting=true;owner=me();const ticket=epoch;
+    starting=true;owner=me();render();const ticket=epoch;
     try{await mic(ticket);const c=await backend.startCall(target.id);
       if(ticket!==epoch){void backend.setCall(c.id,'ended');return;}call=c;deadline=Date.now()+45000;render('Calling '+(target.name||'Player')+'…');void poll();
     }catch(e){if(ticket===epoch)fail(e);}finally{if(ticket===epoch)starting=false;}
@@ -104,14 +107,16 @@ export function createRenderVoice(app,{media=globalThis.navigator?.mediaDevices,
 
 export function createRenderVoiceRoom(app,{media=globalThis.navigator?.mediaDevices,mount=true,Audio=createRenderAudio}={}){
   const backend=app.backend;if(!backend.voiceRoom)return null;
+  const focus=createVoiceFocus(app);
   const bar=mount?h('div',{class:'voice-call voice-room',hidden:true,'aria-label':'Table voice'}):null;if(bar)document.body.append(bar);
   let room=null,label='',joining=false,stream=null,audio=null,link=null,muted=false,members=[],epoch=0,retry=null,state={},queue=Promise.resolve();
   const peers=new Map(),speaking=new Set(),me=()=>app.session?.userId;
   function render(){
+    focus.hold(!!room||joining);focus.output(value=>audio?.setOutputMuted?.(value));
     if(!bar)return;bar.hidden=!room;document.body.classList.toggle('voice-ui-open',!!room||!!app.voice?.active);if(!room)return;
     bar.replaceChildren(h('span',{},label+' · '+members.length+' people · '+(state.peers?.length||0)+' connected'),
       ...(state.needsAudio?[h('button',{onclick:()=>audio?.resume().catch(()=>{})},'Enable audio')]:[]),
-      h('button',{onclick:toggleMute},muted?'Unmute':'Mute'),h('button',{onclick:()=>leave()},'Leave'));
+      h('button',{onclick:toggleMute},muted?'Unmute mic':'Mute mic'),h('button',{onclick:()=>leave()},'Leave'));
   }
   function announce(){
     if(!link||!audio)return;
@@ -139,7 +144,7 @@ export function createRenderVoiceRoom(app,{media=globalThis.navigator?.mediaDevi
   async function join(id,name='Table voice'){
     if(!app.requireSignIn?.('table voice'))return false;if(room===id)return true;if(joining)return false;
     if(app.voice?.active){toast('Pehle current call khatam karo.');return false;}
-    await leave(true);const ticket=epoch,owner=me();joining=true;let acquired;
+    await leave(true);const ticket=epoch,owner=me();joining=true;render();let acquired;
     try{
       if(!media?.getUserMedia)throw Error('Voice needs HTTPS and microphone support.');
       acquired=await media.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});

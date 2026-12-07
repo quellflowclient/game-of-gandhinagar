@@ -201,6 +201,7 @@ const app = {
   isOnline: (id) => backend.presenceList().some((p) => p.userId === id),
   presenceMembers: () => backend.presenceList().filter((p) => p.userId && p.userId !== app.session?.userId && p.name),
   visitorCount: () => backend.presenceList().filter((p) => !p.userId).length,
+  onlineSummary:()=>backend.onlineSummary?.()||{total:null,status:'unavailable'},
   countsByPlace() {
     const out = {};
     for (const p of hubs()) out[p.id] = 0;
@@ -424,8 +425,7 @@ backend.onPresence((list) => {
       hud.activity(`${m.name} just moved to Digital Gandhinagar`, { label: "👋 Say hi", fn: () => social.openCard(app, m) });
     }
   }
-  const total = Object.values(backend.placeCounts?.() || {}).reduce((a, b) => a + b, 0);
-  hud.setOnline(Math.max(app.presenceMembers().length, total - (app.me?.name ? 1 : 0)));
+  hud.setOnline(app.onlineSummary().total);
 });
 const seenArrivals = new Set();
 const locationSharing = createLocationSharing({ backend, isSignedIn: () => !!app.session, toast });

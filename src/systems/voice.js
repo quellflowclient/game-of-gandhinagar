@@ -2,23 +2,26 @@ import {h,toast} from '../ui/dom.js';
 import {voiceIce,hasTurn} from './voice-ice.js';
 import {renderVoiceURL} from './voice-relay-audio.js';
 import {createRenderVoice} from './voice-render.js';
+import {createVoiceFocus} from './voice-focus.js';
 
 // Email-authenticated consent-based calls. Incoming fallback does not rely on a
 // presence channel being subscribed at exactly the moment the phone rings.
 export function createVoice(app,{Peer=globalThis.RTCPeerConnection,media=navigator.mediaDevices}={}){
  if(renderVoiceURL())return createRenderVoice(app,{media});
  const backend=app.backend;if(!backend.startCall)return null;
+ const focus=createVoiceFocus(app);
  let call=null,pc=null,connecting=null,stream=null,micPending=null,epoch=0,muted=false,starting=false,offerSent=false,needsAudio=false,relay=false;
  let seen=new Set(),queuedIce=[],queue=Promise.resolve(),polling=false,lastPoll=0,lastBeat=0,deadline=0,pollErrors=0;
  const audio=h('audio',{autoplay:true,playsinline:true}),bar=h('div',{class:'voice-call',hidden:true,'aria-label':'Voice call'});audio.volume=1;document.body.append(bar,audio);
  const me=()=>app.session?.userId;
  function render(message){
+  focus.hold(!!call||starting);focus.output(value=>{audio.muted=value;});
   bar.hidden=!call;document.body.classList.toggle('voice-ui-open',!!call||!!app.voiceRoom?.room);if(!call)return;
   const incoming=call.status==='ringing'&&call.callee===me();
   bar.replaceChildren(h('span',{},message||(incoming?'Incoming voice call':pc?.connectionState==='connected'?'Connected · Voice call':'Connecting…')),
    ...(needsAudio?[h('button',{type:'button',onclick:()=>audio.play().then(()=>{needsAudio=false;render();}).catch(()=>toast('Audio ke liye browser permission check karo.','bad'))},'Enable audio')]:[]),
    ...(incoming?[h('button',{type:'button',onclick:accept,disabled:starting},starting?'Opening mic…':'Accept'),h('button',{type:'button',onclick:()=>end('declined')},'Decline')]:[
-    h('button',{type:'button',onclick:()=>{muted=!muted;stream?.getAudioTracks().forEach(t=>t.enabled=!muted);render(muted?'Mic muted':undefined);}},muted?'Unmute':'Mute'),
+    h('button',{type:'button',onclick:()=>{muted=!muted;stream?.getAudioTracks().forEach(t=>t.enabled=!muted);render(muted?'Mic muted':undefined);}},muted?'Unmute mic':'Mute mic'),
     h('button',{type:'button',onclick:()=>end()},'End call')]));
  }
  function cleanup(){epoch++;pc?.close();pc=null;connecting=null;stream?.getTracks().forEach(t=>t.stop());stream=null;micPending=null;audio.pause();audio.srcObject=null;audio.volume=1;call=null;queuedIce=[];seen.clear();queue=Promise.resolve();offerSent=false;starting=false;muted=false;needsAudio=false;deadline=0;lastPoll=lastBeat=0;render();}
@@ -93,6 +96,6 @@ export function createVoice(app,{Peer=globalThis.RTCPeerConnection,media=navigat
  const timer=setInterval(poll,1500);window.addEventListener('pagehide',()=>{clearInterval(timer);void end();});
  return{get active(){return !!call;},async start(target){
   if(!app.requireSignIn('voice chat'))return;if(app.voiceRoom?.room)return toast('Pehle table voice se leave karo.');if(call||starting)return toast('Pehle current call finish karo.');if(!target?.id||target.id===me())return;
-  starting=true;const ticket=epoch;try{await mic();const c=await backend.startCall(target.id);if(ticket!==epoch){await backend.setCall(c.id,'ended');return;}call=c;deadline=Date.now()+45000;render(`Calling ${target.name||'Player'}…`);lastPoll=0;void poll();}catch(error){if(ticket===epoch)fail(error);}finally{if(ticket===epoch)starting=false;}
+  starting=true;render();const ticket=epoch;try{await mic();const c=await backend.startCall(target.id);if(ticket!==epoch){await backend.setCall(c.id,'ended');return;}call=c;deadline=Date.now()+45000;render(`Calling ${target.name||'Player'}…`);lastPoll=0;void poll();}catch(error){if(ticket===epoch)fail(error);}finally{if(ticket===epoch)starting=false;}
  },updateDistance(){audio.volume=1;},end};
 }

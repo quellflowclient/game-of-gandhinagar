@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 // Exercise the real account UI and demo persistence without email delivery or WebGL.
 class Element{
  constructor(tag='div',text=''){this.tag=tag;this.children=[];this.listeners={};this.attrs={};this.value='';this.checked=false;this.disabled=false;this.text=text;this.isConnected=true;this.classes=new Set();this.classList={add:v=>this.classes.add(v),remove:v=>this.classes.delete(v),contains:v=>this.classes.has(v)};}
- setAttribute(k,v){this.attrs[k]=v;if(k==='class')this.classes=new Set(v.split(' '));if(k==='value')this.value=v;}
+ setAttribute(k,v){this.attrs[k]=v;if(k==='class')this.classes=new Set(v.split(' '));if(k==='value')this.value=v;if(k==='type')this.type=v;}
  set className(v){this.classes=new Set(v.split(' '));}get className(){return [...this.classes].join(' ');}
  append(...nodes){for(const n of nodes){this.children.push(n);if(n instanceof Element)n.parent=this;}}
  replaceChildren(...nodes){this.children=[];this.text='';this.append(...nodes);}
@@ -22,34 +22,41 @@ const memory=()=>{const data=new Map();return{getItem:k=>data.get(k)||null,setIt
 Object.assign(globalThis,{localStorage:memory(),sessionStorage:memory(),BroadcastChannel:undefined});
 const intervals=new Map();let serial=0;const saved={setInterval,clearInterval,setTimeout,clearTimeout};
 globalThis.setInterval=fn=>{intervals.set(++serial,fn);return serial;};globalThis.clearInterval=id=>intervals.delete(id);globalThis.setTimeout=()=>++serial;globalThis.clearTimeout=()=>{};
-const {openSignUp,openSignIn}=await import('../src/ui/auth.js');
+
+const {openSignUp,openSignIn,openForgotPassword,openResetPassword}=await import('../src/ui/auth.js');
 const {closePanel}=await import('../src/ui/dom.js');
-const {local}=await import('../src/backend/local.js');
-const settle=async()=>{for(let i=0;i<8;i++)await new Promise(resolve=>setImmediate(resolve));};
+const settle=async()=>{for(let i=0;i<10;i++)await new Promise(resolve=>setImmediate(resolve));};
 const all=()=>descendants(body),button=text=>all().find(n=>n.tag==='button'&&n.textContent===text),field=label=>all().find(n=>n.attrs['aria-label']===label),form=()=>all().find(n=>n.tag==='form');
-let ready=0,verifications=0;const requests=[],backend={mode:'demo',async signInWithOtp(email,options){requests.push({email,options});return local.signInWithOtp(email,options);},verifyOtp(...args){verifications++;return local.verifyOtp(...args);}};
-const app={backend,async onSignedIn(){ready++;app.session=await local.getSession();}};
-await assert.rejects(local.signInWithOtp('new@example.com'),/Sign up/);
-openSignUp(app);field('Email address').value=' New@Example.com ';
-form().emit('submit');await settle();assert.equal(requests.length,0,'signup requires age and terms confirmation');
-const checks=all().filter(n=>n.attrs.type==='checkbox');checks.forEach(n=>n.checked=true);
-form().emit('submit');form().emit('submit');await settle();assert.equal(requests.length,1,'duplicate send is suppressed');assert.equal(requests[0].email,'new@example.com');assert.equal(requests[0].options.createUser,true);
-assert.equal(intervals.size,1);assert(field('6-digit code'));assert(button('Verify and continue'));
-const db=()=>JSON.parse(localStorage.getItem('gnr-db-v1'));
-const correct=db().otps['new@example.com'].code;
-assert.match(correct,/^\d{6}$/,'new demo emails use exactly six digits');
-assert.equal(field('6-digit code').attrs.maxlength,6);assert.equal(field('6-digit code').attrs.minlength,6);
-let pasteBlocked=false;field('6-digit code').emit('paste',{clipboardData:{getData:()=>correct+'12'},preventDefault(){pasteBlocked=true;}});await settle();assert(pasteBlocked);assert.equal(field('6-digit code').value,'');assert.equal(verifications,0,'an old eight-digit code cannot be truncated and auto-submitted');
-await assert.rejects(local.verifyOtp('new@example.com',correct+'12'),/6-digit/);assert.equal(await local.getSession(),null);
-field('6-digit code').value=correct+'12';field('6-digit code').emit('input');await settle();assert.equal(verifications,0,'overlong autofill cannot auto-submit a partial code');assert.equal(field('6-digit code').value,'');
-field('6-digit code').value=correct==='000000'?'111111':'000000';form().emit('submit');await settle();assert.equal(ready,0,'invalid OTP cannot create a session');assert.equal(await local.getSession(),null);
-field('6-digit code').value=correct;field('6-digit code').emit('input');form().emit('submit');await settle();assert.equal(ready,1,'auto-submit and Enter cannot verify twice');assert(app.session.userId);assert.equal(intervals.size,0,'successful verification stops the resend timer');
-await local.saveProfile({name:'Test Resident',look:'fcasual',skin:0xc58c63});const id=app.session.userId;await local.signOut();
-openSignIn(app);field('Email address').value='new@example.com';assert.equal(all().filter(n=>n.attrs.type==='checkbox').length,0,'returning users do not repeat signup consent');form().emit('submit');await settle();assert.equal(requests.at(-1).options.createUser,false);
-field('6-digit code').value=db().otps['new@example.com'].code;form().emit('submit');await settle();assert.equal(app.session.userId,id,'sign-in returns to the same account');assert.equal((await local.getMyProfile()).look,'fcasual','sign-in preserves the saved character');
-openSignUp(app);field('Email address').value='other@example.com';button('Sign in').emit('click');assert.equal(field('Email address').value,'other@example.com','switching modes preserves the email');assert(button('Send sign-in code'));button('Sign up').emit('click');assert(button('Send verification code'));
-all().filter(n=>n.attrs.type==='checkbox').forEach(n=>n.checked=true);form().emit('submit');await settle();assert.equal(intervals.size,1);button('Change email').emit('click');assert.equal(intervals.size,0,'changing email cleans up the old resend timer');
-let finish;const pendingApp={backend:{signInWithOtp:()=>new Promise(r=>finish=r)},onSignedIn(){throw Error('Closed panel must not finish auth');}};
-openSignIn(pendingApp);field('Email address').value='new@example.com';form().emit('submit');closePanel();finish({sent:true});await settle();assert.equal(form(),undefined,'a late response cannot reopen a dismissed auth panel');assert.equal(intervals.size,0);
+let ready=0,verified=0,signup=0,login=0,resets=0,updates=0,failLogin=false,finishPending;
+const backend={
+ async signUpWithPassword(email,password){signup++;assert.equal(email,'new@example.com');assert.equal(password,'  correct password  ');return {sent:true};},
+ async resendSignup(){return {sent:true};},
+ async signInWithPassword(email,password){login++;if(failLogin)throw {code:'invalid_credentials'};assert.equal(password,'my password');},
+ async verifyOtp(email,code){verified++;if(code!=='012345')throw {code:'otp_expired',message:'Token has expired'};},
+ async requestPasswordReset(){resets++;return {sent:true};},
+ async updatePassword(){updates++;}
+};
+const app={backend,async onSignedIn(){ready++;}};
+openSignUp(app);field('Email address').value=' New@Example.com ';field('Password').value=field('Confirm password').value='  correct password  ';
+assert.equal(field('Email address').attrs.autocomplete,'username');assert.equal(field('Password').attrs.autocomplete,'new-password');
+form().emit('submit');await settle();assert.equal(signup,0,'Age/terms consent is required');
+all().filter(n=>n.attrs.type==='checkbox').forEach(n=>n.checked=true);
+field('Confirm password').value='different password';form().emit('submit');await settle();assert.equal(signup,0,'Mismatched passwords cannot submit');
+field('Confirm password').value=field('Password').value;form().emit('submit');form().emit('submit');await settle();assert.equal(signup,1,'Only one signup request');
+assert(field('6-digit code'));assert.equal(intervals.size,1);
+field('6-digit code').value='01234578';field('6-digit code').emit('input');await settle();assert.equal(verified,0,'Old eight-digit autofill cannot be truncated');
+field('6-digit code').value='000000';form().emit('submit');await settle();assert.equal(ready,0);
+field('6-digit code').value='012345';field('6-digit code').emit('input');form().emit('submit');await settle();assert.equal(ready,1);assert.equal(verified,2);assert.equal(intervals.size,0);
+openSignIn(app);field('Email address').value='new@example.com';field('Password').value='my password';
+assert.equal(field('Password').attrs.autocomplete,'current-password');assert(!field('6-digit code'));assert(!all().some(n=>n.attrs.type==='checkbox'));
+failLogin=true;form().emit('submit');await settle();assert.equal(ready,1);assert(all().some(n=>n.textContent.includes('Email or password is incorrect')));
+failLogin=false;form().emit('submit');form().emit('submit');await settle();assert.equal(login,2);assert.equal(ready,2,'Password sign-in has no OTP step');
+openForgotPassword(app,'new@example.com');form().emit('submit');form().emit('submit');await settle();assert.equal(resets,1);assert(all().some(n=>n.textContent.includes('If an account exists')));
+closePanel();assert.equal(intervals.size,0);
+openResetPassword(app,{email:'new@example.com'});field('New password').value='new password';field('Confirm new password').value='different password';form().emit('submit');await settle();assert.equal(updates,0);
+field('Confirm new password').value='new password';form().emit('submit');form().emit('submit');await settle();assert.equal(updates,1);assert(button('Continue to sign in'));closePanel();
+openSignIn({backend:{signInWithPassword:()=>new Promise(resolve=>finishPending=resolve)},onSignedIn(){throw Error('A closed panel cannot finish auth');}});
+field('Email address').value='new@example.com';field('Password').value='my password';form().emit('submit');closePanel();finishPending();await settle();assert.equal(form(),undefined);
+openSignUp(app);field('Email address').value='other@example.com';button('Sign in').emit('click');assert.equal(field('Email address').value,'other@example.com');closePanel();
 Object.assign(globalThis,saved);
-console.log('Account access passed: explicit signup/signin, age/terms, email normalization, duplicate request guards, wrong-code rejection, new account verification, existing character persistence, mode switching and closed-panel/timer cleanup.');
+console.log('Account UI passed: signup-only OTP, consent/password checks, wrong credentials, password-only login, autocomplete, forgot/reset, duplicate guards and closed-panel cleanup.');

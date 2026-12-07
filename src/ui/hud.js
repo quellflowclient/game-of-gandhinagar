@@ -17,7 +17,8 @@ export function createHud({ open, act }) {
   const timeChip = h("button", { type: "button", class: "pc-time", onclick: () => open("time"), "aria-label": "Time and weather" }, "☀ --:--");
   const placeCard = h("div", { class: "place-card glass" }, h("div", { class: "pc-dot" }), h("div", { class: "pc-txt" }, placeName, placeGu), timeChip);
 
-  const topLeft = h("div", { class: "hud-tl" }, placeCard);
+  const onlineChip=h("button",{type:"button",class:"online-chip glass","aria-label":"Online players",onclick:()=>open("online")},"— online");
+  const topLeft = h("div", { class: "hud-tl" }, placeCard,onlineChip);
 
   // Profile identity lives in the utility menu.
   const meAv = h("span", { class: "me-av" }, "🙂");
@@ -127,7 +128,7 @@ export function createHud({ open, act }) {
       meAv.textContent=name?name.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase():'🙂';
       const label=signedIn?'Profile':'Sign up / Sign in';menuButtons.profile.setAttribute('aria-label',label);menuButtons.profile.querySelector('.l').textContent=label;
     },
-    setOnline(n) { if(moreBadges.online){moreBadges.online.hidden=!n;moreBadges.online.textContent=String(n);}},
+    setOnline(n) { const value=Number.isSafeInteger(n)&&n>=0?String(n):'—';if(onlineChip.textContent!==value+' online')onlineChip.textContent=value+' online';if(moreBadges.online){moreBadges.online.hidden=false;moreBadges.online.textContent=value;}},
     setBadge(which, n) {
       unread[which]=Math.max(0,Number(n)||0);const total=unread.chats+unread.world;
       chatsBadge.hidden=!total;chatsBadge.textContent=total>9?'9+':String(total);

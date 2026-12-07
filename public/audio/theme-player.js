@@ -8,6 +8,8 @@
  const needsGain=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const sourceUrl=name=>files[name].startsWith('/audio/')?files[name]+'?v=20261126-volume2':files[name];
  let dialogueDucked=false,venue=null;
+ const holds=new Set();
+ const canPlay=()=>choice===true&&!muted&&master&&!document.hidden&&!holds.size;
  const venueTime=()=>venue?.clock?.()??Date.now();
  const venueActive=()=>entered&&venue&&venue.url&&venueTime()>=venue.startAt&&venueTime()<venue.endAt;
  const seekVenue=()=>{if(track!=='venue'||!venue)return;const elapsed=Math.max(0,(venueTime()-venue.startAt)/1000),duration=audio.duration;let at=elapsed;if(Number.isFinite(duration)&&duration>0)at=venue.loop?elapsed%duration:Math.min(elapsed,Math.max(0,duration-.03));if(Number.isFinite(at)&&Math.abs(audio.currentTime-at)>.7)try{audio.currentTime=at;}catch{}};
@@ -24,7 +26,7 @@
   audio.dataset.musicVolume=String(value);audio.dataset.musicContext=context?.state||'native';audio.dataset.musicTrack=track;
  }
  function play(){
-  if(choice!==true||muted||!master||document.hidden||pending)return;
+  if(!canPlay()||pending)return;
   pending=true;const current=ticket;
   audio.play().then(()=>{if(current===ticket){blocked=!!context&&context.state!=='running';retry.hidden=!blocked;}}).catch(()=>{
    if(current===ticket){blocked=true;retry.hidden=choice!==true||muted||!master;}
@@ -34,10 +36,11 @@
   const next=venueActive()?'venue':entered&&place==='gift'&&giftEntryPending?'gift':entered&&place==='swarnim'?'swarnim':entered&&inside?'campus':'general';
   if(next!==desired){desired=next;clearTimeout(switchTimer);switchTimer=0;}
   const enabled=choice===true&&!muted&&master;
-  toggle.hidden=choice===null;toggle.textContent=enabled?(blocked?'♫ Resume':'♫ On'):'♫ Off';
+  toggle.hidden=choice===null;toggle.textContent=enabled?(holds.size?'♫ Paused':blocked?'♫ Resume':'♫ On'):'♫ Off';
   toggle.setAttribute('aria-label',enabled?(blocked?'Resume music':'Mute music'):'Play music');toggle.setAttribute('aria-pressed',String(enabled));
   retry.textContent=desired==='venue'?'♪ Tap to hear event audio':desired==='gift'?'♪ Tap to hear GIFT City audio':desired==='swarnim'?'♪ Tap to hear Swarnim Park music':'♪ Tap to resume music';
-  if(!enabled||document.hidden){clearTimeout(switchTimer);switchTimer=0;audio.pause();retry.hidden=true;return;}
+  audio.muted=!canPlay();
+  if(!canPlay()){clearTimeout(switchTimer);switchTimer=0;ticket++;pending=false;audio.pause();setVolume(0);if(gain){gain.gain.cancelScheduledValues(context.currentTime);gain.gain.setValueAtTime(0,context.currentTime);}retry.hidden=true;return;}
   if(track!==desired){
    if(!switchTimer){
     setVolume(0);
@@ -68,7 +71,7 @@
   blocked=false;refresh();
  }
  function choose(on,event){
-  const first=choice===null;choice=on;muted=!on;if(on){master=true;audio.preload='auto';}else{ticket++;pending=false;}
+  const first=choice===null;choice=on;muted=!on;if(on){audio.preload='auto';}else{ticket++;pending=false;}
   if(dialog.open)dialog.close();
   if(on)unlock(event);else refresh();
   if(first){resolveReady();document.dispatchEvent(new Event('gog-music-choice'));}
@@ -76,7 +79,7 @@
  audio.addEventListener('loadedmetadata',()=>{if(track==='venue'){seekVenue();return;}const saved=positions[track];if(saved>0&&saved<audio.duration)audio.currentTime=saved;});
  // The supplied recording plays once per visit, then the regular soundtrack resumes.
  audio.addEventListener('ended',()=>{if(track==='gift'){giftEntryPending=false;positions.gift=0;refresh();}});
- audio.addEventListener('playing',()=>{blocked=!!context&&context.state!=='running';retry.hidden=!blocked;});
+ audio.addEventListener('playing',()=>{if(!canPlay()){audio.muted=true;audio.pause();return;}blocked=!!context&&context.state!=='running';retry.hidden=!blocked;});
  audio.addEventListener('error',()=>{blocked=true;refresh();});
  document.getElementById('music-yes').addEventListener('click',event=>choose(true,event));
  document.getElementById('music-no').addEventListener('click',event=>choose(false,event));
@@ -87,7 +90,7 @@
  document.addEventListener('visibilitychange',()=>{if(document.hidden){ticket++;pending=false;}else if(!context){blocked=false;}else if(context.state!=='running'){blocked=true;}refresh();});
  window.addEventListener('focus',()=>{if(!context&&!audio.error)blocked=false;refresh();});
  window.addEventListener('pagehide',()=>audio.pause());window.addEventListener('pageshow',refresh);
- window.gogMusic={ready,duck(on){if(dialogueDucked===on)return;dialogueDucked=on;refresh();},configure(config){settings={...settings,...config};files.general=config.general;files.campus=config.campus;audio.src=sourceUrl('general');document.getElementById('music-title').textContent=config.prompt;document.getElementById('music-description').textContent=config.description;document.getElementById('music-yes').textContent=config.yes;document.getElementById('music-no').textContent=config.no;if(choice===null&&!dialog.open)dialog.showModal();},update(state){
+ window.gogMusic={ready,hold(owner,on){if(on)holds.add(owner);else holds.delete(owner);refresh();},duck(on){if(dialogueDucked===on)return;dialogueDucked=on;refresh();},configure(config){settings={...settings,...config};files.general=config.general;files.campus=config.campus;audio.src=sourceUrl('general');document.getElementById('music-title').textContent=config.prompt;document.getElementById('music-description').textContent=config.description;document.getElementById('music-yes').textContent=config.yes;document.getElementById('music-no').textContent=config.no;if(choice===null&&!dialog.open)dialog.showModal();},update(state){
   const nextEntered=!!state.entered,nextInside=!!state.inside,nextVehicle=state.vehicle||'walk',nextPlace=state.place||null;
   if(entered===nextEntered&&inside===nextInside&&vehicle===nextVehicle&&place===nextPlace)return;
   if(nextEntered&&nextPlace==='gift'&&(!entered||place!=='gift')){

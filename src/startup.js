@@ -1,6 +1,7 @@
 import {browserProblem} from './browser-support.js';
 import {BRAND} from './brand.js';
 import {humanModelPath} from './world/device-tier.js';
+import {isRecoveryURL} from './backend/password-auth.js';
 import './ui/app-install.js';
 
 // The game is a full-screen app: a pinch or trackpad-zoom must never zoom the
@@ -24,8 +25,12 @@ function showFailure(message){
  box.append(logo,title,detail,retry);loading.replaceChildren(box);retry.focus();
 }
 
-const problem=browserProblem(window);
-if(problem)showFailure(problem);
+const accountMode=new URLSearchParams(location.search).get('account');
+let recoveryPending=false;try{recoveryPending=!!sessionStorage.getItem('bro-password-recovery');}catch{}
+const accountEntry=isRecoveryURL(location)||recoveryPending||['reset','signin','signup','forgot'].includes(accountMode);
+const problem=accountEntry?null:browserProblem(window);
+if(accountEntry)import('./account-entry.js').then(m=>m.startAccount()).catch(()=>showFailure('Account access could not load. Check your connection and retry.'));
+else if(problem)showFailure(problem);
 else{
  // Start only after the compatibility check; do not waste model downloads on
  // a browser that cannot create this game. These requests overlap the JS bundle.

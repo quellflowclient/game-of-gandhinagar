@@ -58,7 +58,8 @@
     "test:scale": "node scripts/test-scale.mjs",
     "test:render-voice": "node scripts/test-render-voice.mjs",
     "voice:relay": "node relay/server.mjs",
-    "test:movement": "node scripts/test-movement-sync.mjs && node scripts/test-remote-people.mjs"
+    "test:movement": "node scripts/test-movement-sync.mjs && node scripts/test-remote-people.mjs",
+    "test:password-auth": "node scripts/test-password-auth.mjs"
   },
   "keywords": [],
   "author": "",

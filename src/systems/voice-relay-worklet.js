@@ -1,8 +1,9 @@
 // Runs capture and bounded playback away from the game's rendering thread.
 class BroVoiceProcessor extends AudioWorkletProcessor{
   constructor(){
-    super();this.capture=true;this.sum=0;this.count=0;this.phase=0;this.frame=new Float32Array(640);this.offset=0;this.peers=new Map();
+    super();this.outputMuted=false;this.capture=true;this.sum=0;this.count=0;this.phase=0;this.frame=new Float32Array(640);this.offset=0;this.peers=new Map();
     this.port.onmessage=({data:m})=>{
+      if(m.type==='output-mute'){this.outputMuted=!!m.muted;return;}
       if(m.type==='mute'){this.capture=!m.muted;this.offset=0;return;}
       if(m.type==='drop'){this.peers.delete(m.id);return;}
       if(m.type!=='audio'||!(m.samples instanceof Float32Array)||m.samples.length!==640)return;
@@ -28,7 +29,7 @@ class BroVoiceProcessor extends AudioWorkletProcessor{
         p.phase+=16000/sampleRate;
         while(p.phase>=1&&p.length>0){p.phase--;p.read=(p.read+1)%6400;p.length--;}
       }
-      output[i]=Math.max(-1,Math.min(1,mixed));
+      output[i]=this.outputMuted?0:Math.max(-1,Math.min(1,mixed));
     }return true;
   }
 }

@@ -110,3 +110,12 @@ quietPark.elements['music-mute'].emit('click');await quietPark.flush();assert(is
 const blockedPark=createPlayer();await blockedPark.choose();blockedPark.audio.rejectNext=true;blockedPark.enter('swarnim');await blockedPark.flush();assert(blockedPark.audio.paused);assert(!blockedPark.elements['music-enable'].hidden);assert.match(blockedPark.elements['music-enable'].textContent,/Swarnim Park/);
 blockedPark.elements['music-enable'].emit('click');await blockedPark.flush();assert(!blockedPark.audio.paused);
 console.log('Swarnim music passed: park loop, continuous movement, new-visit restart, city/campus/metro exit, one-stream event restore, consent, mute, background pause and autoplay recovery.');
+
+const focused=createPlayer();await focused.choose();focused.audio.currentTime=23;
+const one=Symbol('call'),two=Symbol('table');focused.music.hold(one,true);assert(focused.audio.paused&&focused.audio.muted,'Call immediately pauses and hard-mutes the real music element');
+focused.music.hold(two,true);focused.music.hold(one,false);await focused.flush();assert(focused.audio.paused,'Another voice hold cannot be resumed by an ending call');
+focused.audio.paused=false;focused.audio.emit('playing');assert(focused.audio.paused,'A late play event cannot restart music during a call');
+focused.music.hold(two,false);await focused.flush();assert(!focused.audio.paused&&!focused.audio.muted);assert.equal(focused.audio.currentTime,23,'Call end resumes the saved soundtrack position');
+focused.music.hold(one,true);focused.elements['music-mute'].emit('click');focused.music.hold(one,false);await focused.flush();assert(focused.audio.paused&&focused.audio.muted,'User mute during voice remains respected after hangup');
+focused.music.setMaster(false);focused.elements['music-mute'].emit('click');await focused.flush();assert(focused.audio.paused,'Music On cannot override master sound Off');
+console.log('Audio focus passed: hard pause/mute during voice, overlapping holds, late play cancellation, saved-position restore and master/user mute precedence.');

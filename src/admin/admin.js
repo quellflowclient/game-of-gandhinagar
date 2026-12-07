@@ -2,7 +2,7 @@ import {BRAND} from '../brand.js';
 import { createClient } from "@supabase/supabase-js";
 import { ENV } from "../config.js";
 import { h } from "../ui/dom.js";
-import {emailOtpCode,EMAIL_OTP_LENGTH} from '../backend/email.js';
+import {authMessage} from '../backend/password-auth.js';
 import {createContentEditor} from './content-editor.js';
 import {createEventEditor} from './event-editor.js';
 import {createCharacterEditor} from './character-editor.js';
@@ -64,35 +64,16 @@ function authCard(...children) {
     h("a",{class:"auth-back",href:"/"},"← Back to game"),h('img',{class:'bro-logo admin-auth-logo',src:BRAND.logo,alt:BRAND.name,width:BRAND.logoWidth,height:BRAND.logoHeight}),h("small",{class:"eyebrow"},"CONTROL ROOM / ADMIN ACCESS"),...children)));
 }
 function signIn() {
-  const email=h("input",{id:"admin-email",name:"email",class:"in",type:"email",placeholder:"you@example.com",autocomplete:"email",inputmode:"email",required:true,"aria-label":"Admin email",spellcheck:"false",autocapitalize:"none"});
-  const err=h("p",{class:"err",role:"alert","aria-live":"polite"});
-  const btn=h("button",{type:"submit",class:"btn primary"},"Send email code →");
-  const form=h("form",{class:"auth-form",onsubmit:send},h("label",{for:"admin-email"},"Email address"),email,btn,err);
-  authCard(h("h1",{},"Welcome back."),h("p",{},"Sign in with your authorised admin email."),form,h("small",{class:"muted"},"Email only · Access is checked securely on the server."));
-  async function send(e){
-    e?.preventDefault();if(btn.disabled||!email.reportValidity())return;
-    const address=email.value.trim();err.textContent="";btn.disabled=true;btn.textContent="Sending…";
-    try{
-      const {error}=await sb.auth.signInWithOtp({email:address,options:{shouldCreateUser:false,emailRedirectTo:location.origin+"/admin"}});if(error)throw error;
-      codeStep(address);
-    }catch(error){err.textContent=error.message;btn.disabled=false;btn.textContent="Send email code →";}
-  }
-}
-function codeStep(address){
-  let busy=false;
-  const code=h("input",{id:"admin-code",name:"code",class:"in otp",type:"text",inputmode:"numeric",maxlength:EMAIL_OTP_LENGTH,minlength:EMAIL_OTP_LENGTH,required:true,pattern:"[0-9]{6}",placeholder:"000000",autocomplete:"one-time-code","aria-label":"6-digit email verification code"});
-  const err=h("p",{class:"err",role:"alert"}),verify=h("button",{type:"submit",class:"btn primary"},"Verify & open console →");
-  const form=h("form",{class:"auth-form",onsubmit:async e=>{
-    e.preventDefault();if(busy||!code.reportValidity())return;busy=true;verify.disabled=true;err.textContent="";
-    try{const {error}=await sb.auth.verifyOtp({email:address,token:emailOtpCode(code.value),type:"email"});if(error)throw error;await start();}
-    catch(error){err.textContent=error.message;}
-    finally{busy=false;verify.disabled=false;}
-  }},h("label",{for:"admin-code"},"Verification code"),code,verify,err);
-  const oldCode=()=>{code.value='';err.textContent='Request a new 6-digit code. Use the latest email.';};
-  code.addEventListener('paste',event=>{if((event.clipboardData?.getData('text')||'').replace(/\D/g,'').length>EMAIL_OTP_LENGTH){event.preventDefault();oldCode();}});
-  code.addEventListener("input",()=>{const digits=code.value.replace(/\D/g,'');if(digits.length>EMAIL_OTP_LENGTH)oldCode();else{code.value=digits;err.textContent='';}});
-  authCard(h("h1",{},"Check your inbox."),h("p",{},`Enter the 6-digit code sent to ${address}.`),form,h("button",{type:"button",class:"btn",onclick:signIn},"Use another email / resend"));
-  code.focus();
+  const email=h('input',{id:'admin-email',name:'email',class:'in',type:'email',placeholder:'you@example.com',autocomplete:'username',inputmode:'email',required:true,'aria-label':'Admin email',spellcheck:'false',autocapitalize:'none'});
+  const password=h('input',{id:'admin-password',name:'password',class:'in',type:'password',autocomplete:'current-password',required:true,'aria-label':'Admin password'});
+  const err=h('p',{class:'err',role:'alert','aria-live':'polite'}),btn=h('button',{type:'submit',class:'btn primary'},'Sign in →');
+  const form=h('form',{class:'auth-form',method:'post',onsubmit:async e=>{
+    e.preventDefault();if(btn.disabled||!email.reportValidity()||!password.reportValidity())return;
+    btn.disabled=true;btn.textContent='Signing in…';err.textContent='';
+    try{const {error}=await sb.auth.signInWithPassword({email:email.value.trim(),password:password.value});if(error)throw error;await start();}
+    catch(error){err.textContent=authMessage(error);btn.disabled=false;btn.textContent='Sign in →';}
+  }},h('label',{for:'admin-email'},'Email address'),email,h('label',{for:'admin-password'},'Password'),password,btn,err);
+  authCard(h('h1',{},'Welcome back.'),h('p',{},'Sign in with your authorised admin account.'),form,h('a',{href:'/?account=forgot'},'Forgot password?'),h('small',{class:'muted'},'Admin access is checked securely on the server.'));
 }
 
 function notAdmin(email, why) {

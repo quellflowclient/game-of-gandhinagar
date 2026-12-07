@@ -41,7 +41,10 @@ Useful extras:
      Adding these variables to Vercel alone does not configure hosted Supabase Auth.
      Sign-in accepts email addresses only; SMS and WhatsApp login are not supported.
    - In **Authentication → Sign In / Providers → Email**, set **Email OTP length**
-     to **6**. Signup, player sign-in and admin sign-in all verify exactly six digits.
+     to **6**. Signup verifies exactly six digits; returning players and admins use email + password.
+     Keep email confirmation enabled. Existing OTP-only accounts can use Forgot password.
+     Verify the production root in URL Configuration and Recovery email links; see
+     [account and audio setup](docs/ACCOUNT-AUDIO.md).
      Hosted Auth has its own setting; the local `supabase/config.toml` value does not
      update it. Email templates must render the full `{{ .Token }}`. Request a fresh
      code after changing the OTP length.

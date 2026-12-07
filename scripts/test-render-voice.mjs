@@ -148,25 +148,26 @@ class Element{
 }
 globalThis.Node=Element;const body=new Element();
 globalThis.document={body,createElement:t=>new Element(t),createTextNode:t=>Object.assign(new Element('text'),{text:t}),getElementById:()=>new Element()};
-globalThis.window={addEventListener(){}};
+const musicHolds=new Set();globalThis.window={addEventListener(){},gogMusic:{hold(owner,on){if(on)musicHolds.add(owner);else musicHolds.delete(owner);}}};
 const {createRenderVoice,createRenderVoiceRoom}=await import('../src/systems/voice-render.js');
 let micCount=0,stopped=0,closed=0,callHandler,signalHandler,pendingMic,offered=[],audioSessions=[];
 const media={async getUserMedia(){micCount++;if(pendingMic)return pendingMic;const track={enabled:true,stop(){stopped++;}};return {getTracks:()=>[track],getAudioTracks:()=>[track]};}};
 const Audio=async options=>{
   const session={publicKey:{test:'key'},peers:new Set(),async addPeer(id){this.peers.add(id);options.onState({ready:true,peers:[...this.peers]});},
-    removePeer(id){this.peers.delete(id);},mute(){},resume:async()=>{},close:async()=>{closed++;}};
+    removePeer(id){this.peers.delete(id);},mute(){},setOutputMuted(value){this.outputMuted=value;},resume:async()=>{},close:async()=>{closed++;}};
   audioSessions.push(session);return session;
 };
 let current={id:callId,caller:ids[0],callee:ids[1],status:'ringing',created_at:new Date().toISOString()};
 const backend={onCall(fn){callHandler=fn;},onVoiceSignal(fn){signalHandler=fn;},startCall:async()=>({...current}),setCall:async(id,status)=>(current={...current,status}),
   getCall:async()=>({...current}),voiceSignals:async()=>[],sendVoiceSignal:async(id,p)=>offered.push(p),incomingCall:async()=>null};
-const app={backend,session:{userId:ids[0]},requireSignIn:()=>true};
+const soundListeners=[];const sound={state:{on:true},onChange(fn){soundListeners.push(fn);}};
+const app={backend,session:{userId:ids[0]},requireSignIn:()=>true,sound};
 const voice=createRenderVoice(app,{media,Audio});
 assert.equal(micCount,0);await voice.start({id:ids[1]});assert.equal(micCount,1);
 await callHandler(current={...current,status:'accepted'});await flush();
 assert.equal(offered[0].transport,'render-v1');
 await signalHandler({id:1,call_id:callId,sender:ids[1],payload:{type:'answer',transport:'render-v1',publicKey:{test:'other'}}});await flush();
-assert.equal(audioSessions[0].peers.size,1);await voice.end();assert.equal(stopped,1);assert.equal(closed,1);
+assert.equal(audioSessions[0].peers.size,1);assert.equal(musicHolds.size,1,'Call pauses music');sound.state.on=false;for(const fn of soundListeners)fn();assert.equal(audioSessions[0].outputMuted,true,'Master sound mutes received voice');await voice.end();assert.equal(musicHolds.size,0,'Hangup releases the music hold');assert.equal(stopped,1);assert.equal(closed,1);
 current={...current,caller:ids[1],callee:ids[0],status:'ringing'};await callHandler(current);await flush();
 assert.equal(micCount,1,'incoming ring does not open microphone');await voice.end('declined');assert.equal(micCount,1);
 let resolveMic;pendingMic=new Promise(r=>{resolveMic=r;});const starting=voice.start({id:ids[1]});await flush();await voice.end();
@@ -182,8 +183,9 @@ function roomBackend(){return {voiceRoom(room,who,{onPeers,onSignal}){
 }};}
 const rooms=ids.map(id=>createRenderVoiceRoom({backend:roomBackend(),session:{userId:id},requireSignIn:()=>true},{media,Audio,mount:false}));
 for(const room of rooms){assert.ok(await room.join('table-masi-circle-1'));await flush();}
+assert.equal(musicHolds.size,3,'Each table client owns an independent music hold');
 for(const room of rooms){assert.equal(room.members.length,3);assert.equal(room.peers.size,2);}
 rooms[0].toggleMute();assert.ok(rooms[0].muted);await rooms[2].leave(true);await flush();assert.equal(rooms[0].peers.size,1);
-for(const room of rooms.slice(0,2))await room.leave(true);
+for(const room of rooms.slice(0,2))await room.leave(true);assert.equal(musicHolds.size,0,'Every table music hold is cleaned up');
 console.log('Render controllers: call key exchange, consent, cancellation, visitor rejection, table join/mute/leave and cleanup passed.');
 process.exit(0);

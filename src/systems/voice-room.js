@@ -2,6 +2,7 @@ import {voiceIce} from './voice-ice.js';
 import {renderVoiceURL} from './voice-relay-audio.js';
 import {createRenderVoiceRoom} from './voice-render.js';
 import {h,toast} from '../ui/dom.js';
+import {createVoiceFocus} from './voice-focus.js';
 
 // Group voice for people sitting together (a tapri circle of 4-5 seats).
 // Every member opens one WebRTC audio link to every other member (mesh, max 6).
@@ -18,19 +19,21 @@ export function createVoiceRoom(app,{Peer=globalThis.RTCPeerConnection,media=glo
   const bar=mount?h('div',{class:'voice-call voice-room',hidden:true,'aria-label':'Table voice'}):null;
   if(bar)document.body.append(bar);
   const me=()=>app.session?.userId;
+  const focus=createVoiceFocus(app);
   function render(){
+    focus.hold(!!room||joining);focus.output(value=>{for(const peer of peers.values())if(peer.audio)peer.audio.muted=value;});
     if(!bar)return;bar.hidden=!room;document.body.classList.toggle("voice-ui-open",!!room||!!app.voice?.active);if(!room)return;
     const others=members.filter(id=>id!==me()),live=others.filter(id=>peers.get(id)?.pc.connectionState==='connected').length;
     bar.replaceChildren(h('span',{},`🎙 ${label} · ${members.length} ${members.length===1?'person':'people'}${others.length?` · ${live}/${others.length} connected`:' · waiting for friends'}`),
       ...(needsAudio.size?[h('button',{onclick:async()=>{for(const id of [...needsAudio]){try{await peers.get(id)?.audio?.play();needsAudio.delete(id);}catch{}}render();}},'Enable audio')]:[]),
-      h('button',{onclick:toggleMute},muted?'Unmute':'Mute'),h('button',{onclick:()=>leave()},'Leave'));
+      h('button',{onclick:toggleMute},muted?'Unmute mic':'Mute mic'),h('button',{onclick:()=>leave()},'Leave'));
   }
   const iceServers=()=>voiceIce(backend);
   function drop(id){const e=peers.get(id);if(!e)return;peers.delete(id);needsAudio.delete(id);e.pc.close();if(e.audio){e.audio.srcObject=null;e.audio.remove?.();}}
   function peerFor(id){
     if(peers.has(id))return peers.get(id);
     const pc=new Peer({iceServers:ice}),audio=mount?h('audio',{autoplay:true,playsinline:true}):null,entry={pc,audio,queued:[]};
-    if(audio)document.body.append(audio);
+    if(audio){audio.muted=app.sound?.state?.on===false;document.body.append(audio);}
     peers.set(id,entry);
     stream?.getTracks().forEach(t=>pc.addTrack(t,stream));
     pc.ontrack=e=>{if(!audio)return;audio.srcObject=e.streams?.[0]||new MediaStream([e.track]);audio.play?.().catch(()=>{needsAudio.add(id);render();});};

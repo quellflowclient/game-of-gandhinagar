@@ -5,6 +5,8 @@
 import { LIMITS, CONTACT_PATTERN } from "../config.js";
 import {emailAddress,emailOtpCode} from './email.js';
 import {demoEventRpc} from './events-demo.js';
+import {demoPasswordAuth} from './demo-passwords.js';
+import {onlineSummary} from './online-summary.js';
 
 const DB_KEY = "gnr-db-v1";
 const SESSION_KEY = "gnr-session";
@@ -64,6 +66,8 @@ export const local = {
   // ---------- auth ----------
   async getSession() { return session(); },
   onAuth(fn) { handlers.auth.push(fn); },
+  _emitAuth(){for(const fn of handlers.auth)fn(session());},
+  onlineSummary(){return onlineSummary({members:this.presenceList(),updatedAt:Date.now()});},
   async signInWithOtp(contact,{createUser=false}={}) {
     contact = emailAddress(contact);
     if(!createUser&&!Object.values(load().users).some(u=>u.contact===contact))throw new Error('No account found. Choose Sign up to create your account.');
@@ -88,6 +92,7 @@ export const local = {
           name: "", role: "", oneLiner: "", openTo: "walk", interests: [], reasons: [],
           links: {}, look: "casual", skin: 0xa86b47, home: "", hours: [], about: {}, created: now() };
       }
+      if(o.passwordDigest)u.passwordDigest=o.passwordDigest;
       return u.id;
     });
     sessionStorage.setItem(SESSION_KEY, JSON.stringify({ userId, contact }));
@@ -138,17 +143,13 @@ export const local = {
   joinPresence(state) {
     this._self = { ...state, at: now() };
     if (this._timer) clearInterval(this._timer);
-    const tick = () => { this._self.at = now(); bc?.postMessage({ type: "presence", payload: this._self }); this._prune(); };
+    const tick = () => { this._self.at = now();emit("presence",this._self);this._prune(); };
     this._timer = setInterval(tick, 1500);
     tick();
   },
   updatePresence(patch) { if (this._self) Object.assign(this._self, patch); },
   onPresence(fn) {
-    handlers.presence.push((p) => {
-      if (!p || !p.key) return;
-      this._presence.set(p.key, p);
-      fn(this.presenceList());
-    });
+    const handler=p=>{if(!p||!p.key)return;this._presence.set(p.key,p);fn(this.presenceList());};handlers.presence.push(handler);return()=>{const i=handlers.presence.indexOf(handler);if(i>=0)handlers.presence.splice(i,1);};
   },
   _prune() {
     for (const [k, p] of this._presence) if (now() - p.at > 6000) this._presence.delete(k);
@@ -344,3 +345,5 @@ export const local = {
     return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 10);
   },
 };
+
+Object.assign(local,demoPasswordAuth(local,{load,tx,emailAddress,session}));

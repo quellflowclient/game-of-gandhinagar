@@ -1,3 +1,12 @@
+## Call music, password accounts and live online count — 2026-12-07
+
+- Call and table controllers pause the single soundtrack stream with per-session holds; hard mute/pause catches late play events and preserves the user's music/master setting. Master sound mutes received Render/WebRTC audio; mic mute remains separate. Initial saved sound setting now reaches music.
+- Added password signup + six-digit email verification, password-only returning/admin sign-in, resend verification, forgot/reset, old OTP-account password setup, stable password-manager form markup, 8–128 character validation and a lightweight account entry before 3D loading. Live passwords remain in the Supabase Auth path; offline demo persists salted PBKDF2 digests.
+- Real online totals include the current visible player, deduplicate IDs and stay independent from nearby avatar caps. The HUD shows a count chip; Online now refreshes and cleans up subscriptions. Unknown/stale server data is not shown as a fake zero.
+- Account UI, password adapter/demo persistence and online-total tests passed. Existing music, voice, table voice, Render voice, mobile and app checks passed. Production build passed.
+- Native Chromium private audio check passed: two encrypted synthetic tones decoded at RMS 0.1052/0.1057; mic mute and speaker mute RMS 0. No real microphone, speakers, account messages or mail was used. Account forms checked at 390x844 and 844x390; no horizontal overflow, correct autocomplete and no account-entry WebGL canvas. Temporary QA viewport reset and tabs closed.
+- Production public Supabase settings confirmed email signup enabled and auto-confirm off. Hosted recovery redirect URL/template and real email delivery remain unverified after browser use was stopped with Escape. An older saved screenshot points to the retired game-of-gandhinagar domain. Exact current root configuration and physical-device acceptance steps are in docs/ACCOUNT-AUDIO.md. No hosted auth setting or SQL migration was changed.
+
 ## Multiplayer movement, phone smoothness and LDRP parking road — 2026-12-07
 
 - Replaced the movement hot path's 1–4 second polling delay with authenticated 10 Hz WebSocket poses on the existing Render service at /movement. Existing database presence remains as a slower fallback; no SQL migration or extra provider/account is required. The existing VITE_VOICE_RELAY_URL derives the movement endpoint automatically.

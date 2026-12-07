@@ -255,14 +255,22 @@ export async function openFind(app) {
 
 // ---------- Online now ----------
 export function openOnline(app) {
-  const list = app.presenceMembers();
-  const visitors = app.visitorCount();
-  openPanel("● ONLINE NOW", h("div", {},
-    h("p", { class: "muted small" }, `${list.length} member${list.length === 1 ? "" : "s"} online${visitors ? ` · ${visitors} just looking` : ""}`),
-    list.length ? list.map((m) => h("div", { class: "person-row static" }, avatarDot(m.name),
-      h("div", { class: "grow" }, h("div", { class: "nm" }, m.name), h("div", { class: "muted small" }, [m.role, m.placeName].filter(Boolean).join(" · "))),
-      h("button", { type: "button", class: "btn sm", onclick: () => { closePanel(); app.goNear(m.x, m.z); } }, "Go and talk ▸")))
-      : h("p", {}, "Nobody else is here yet. AI residents are always around; tap a name above someone's head to say hi.")));
+  const body=h('div',{});let signature='',off=()=>{},timer=0;
+  function render(){
+    const list=app.presenceMembers(),summary=app.onlineSummary();
+    const key=JSON.stringify([summary.total,!!app.session,list.map(p=>[p.userId,p.name,p.role,p.place])]);
+    if(key===signature)return;signature=key;
+    const status=summary.total==null?(app.session?'Online data is temporarily unavailable. Try Refresh.':'Sign in to see live players.'):
+      `${summary.total} player${summary.total===1?'':'s'} online across the city`;
+    body.replaceChildren(h('p',{role:'status',class:'online-total'},status),
+      summary.total!=null?h('p',{class:'muted small'},'Signed-in players with a visible profile, including you. AI characters and uncounted visitors are separate.'):null,
+      ...list.map(m=>h('div',{class:'person-row static'},avatarDot(m.name),h('div',{class:'grow'},h('div',{class:'nm'},m.name),h('div',{class:'muted small'},[m.role,m.placeName].filter(Boolean).join(' · '))),h('button',{type:'button',class:'btn sm',onclick:()=>{closePanel();app.goNear(m.x,m.z);}},'Go and talk ▸'))),
+      !list.length&&summary.total!=null?h('p',{class:'muted'},summary.total>1?'Other players are outside your nearby list. Travel to meet them.':'No other visible players are nearby yet.'):null,
+      app.session?h('button',{type:'button',class:'btn',onclick:async event=>{event.target.disabled=true;try{await app.backend.refreshNearby();signature='';render();}finally{event.target.disabled=false;}}},'Refresh'):h('button',{type:'button',class:'btn primary',onclick:()=>app.requireSignIn('see live players')},'Sign in'));
+  }
+  openPanel('Online now',body,{onClose:()=>{off();clearInterval(timer);}});
+  off=app.backend.onPresence(render)||off;render();
+  if(app.session){void app.backend.refreshNearby().then(render).catch(()=>{});timer=setInterval(()=>{void app.backend.refreshNearby().then(render).catch(()=>{});},5000);}
 }
 
 // ---------- Connections and chats ----------

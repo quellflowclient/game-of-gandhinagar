@@ -4,9 +4,12 @@ import { createClient } from "@supabase/supabase-js";
 import { ENV, LIMITS, CONTACT_PATTERN } from "../config.js";
 import {emailAddress,emailOtpCode,emailOtpRequest} from './email.js';
 import {timeoutSignal} from '../systems/network.js';
+import {createPasswordAuth} from './password-auth.js';
+import {onlineSummary} from './online-summary.js';
 import {createMovementClient,movementRelayURL} from './movement-client.js';
 
 const sb = createClient(ENV.supabaseUrl, ENV.supabaseAnonKey);
+const passwordAuth=createPasswordAuth(sb);
 const DAY = 86400000;
 
 // DB rows use snake_case; the app uses camelCase.
@@ -39,7 +42,7 @@ async function pushEvent(kind,row){
 // signals) arrive on the private Realtime topic user:<id>, pushed by DB triggers to
 // just the two people involved. Nothing fans out to all players any more.
 const CELL=160, POS_MS=1000, ROSTER_MS=20000, LEGACY_MS=4000, HEARTBEAT_MS=12000, INBOX_POLL_MS=12000;
-let online=[], counts={}, roster=new Map(), state=null, generation=0, joinRevision=0;
+let online=[], counts={}, roster=new Map(), state=null, generation=0, joinRevision=0,rosterAt=0;
 let timers=[], inbox=null, inboxLive=false, inboxSeen=null, sendTask=null, lastSent=null, dirty=false;
 let snapshotApi=true, legacy=false, worldTop=0, polling=false,movement=null;
 const livePositions=new Map(),missingLivePlayers=new Map();
@@ -73,7 +76,7 @@ async function refreshRoster(epoch=generation) {
     if (epoch!==generation) return;
     if (error) { if(missingFn(error)) {legacy=true;openLegacyEvents(state.userId);} else return; }
     else if (data) {
-      counts=data.counts||{}; const next=new Map();
+      counts=data.counts||{};rosterAt=Date.now();const next=new Map();
       for (const p of data.players||[]) {
         const old=roster.get(p.residentNo);
         // Keep the fresher snapshot position if the roster row is older.
@@ -85,7 +88,7 @@ async function refreshRoster(epoch=generation) {
   // Older database without scale-500.sql: plain polling, still no realtime fan-out.
   const {data,error}=await sb.rpc('online_players');
   if (epoch!==generation||error) return;
-  roster=new Map((data||[]).map((p,i)=>[p.residentNo??p.userId??`l${i}`,withLivePosition(p)])); counts={};
+  rosterAt=Date.now();roster=new Map((data||[]).map((p,i)=>[p.residentNo??p.userId??`l${i}`,withLivePosition(p)])); counts={};
   for (const p of data||[]) if(p.place) counts[p.place]=(counts[p.place]||0)+1;
   rebuildOnline();
 }
@@ -163,11 +166,12 @@ async function leavePresence() {
   if(inbox) { sb.removeChannel(inbox); inbox=null; inboxLive=false; }
   if(legacyEvents) { sb.removeChannel(legacyEvents); legacyEvents=null; }
   const wasJoined = !!state?.userId;
-  state=null; dirty=false; lastSent=null; online=[]; roster=new Map(); counts={}; inboxSeen=null; emitPresence();
+  state=null;rosterAt=0; dirty=false; lastSent=null; online=[]; roster=new Map(); counts={}; inboxSeen=null; emitPresence();
   if(wasJoined) {if(sendTask)await sendTask;await sb.rpc('leave_city');}
 }
 
 export const supabase = {
+  ...passwordAuth,
   async entertainmentCatalog(){return ok(await sb.rpc('entertainment_catalog'));},
   async joinConcert(eventId,tier){return ok(await sb.rpc('join_concert',{eid:eventId,zone:tier}));},
   async renewConcert(eventId){return ok(await sb.rpc('renew_concert',{eid:eventId}));},
@@ -252,7 +256,8 @@ export const supabase = {
     Object.assign(state,patch);dirty=true;movement?.update(state);
     if(placeChanged){sendPosition(true);refreshRoster();}
   },
-  onPresence(fn) { presenceFns.push(fn); },
+  onPresence(fn) { presenceFns.push(fn);return()=>{const i=presenceFns.indexOf(fn);if(i>=0)presenceFns.splice(i,1);}; },
+  onlineSummary(){return onlineSummary({members:online,counts,updatedAt:rosterAt});},
   presenceList() { return online; },
   placeCounts() { return counts; },
   // Consented GPS location; only admins can read it (admin_locations).

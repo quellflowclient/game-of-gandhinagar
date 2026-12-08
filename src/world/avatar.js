@@ -83,6 +83,13 @@ export function createAvatar(lookId,skin=0xa86b47) {
     o.visible=shown.has(o.name);o.frustumCulled=false;o.castShadow=true;o.receiveShadow=true;
     o.material=o.material.clone();materials.push(o.material);meshes.push(o);
     o.material.metalness=0;
+    // Avatar materials are cloned after the main scene's texture pass. Keep
+    // clothing and face textures sharp at oblique camera angles without
+    // changing their source resolution or adding extra draw calls.
+    for(const key of ['map','normalMap','roughnessMap']){
+      const texture=o.material[key];
+      if(texture?.isTexture){texture.anisotropy=Math.max(texture.anisotropy||1,4);texture.needsUpdate=true;}
+    }
     if(o.name==='Hair'){o.material.transparent=false;o.material.alphaTest=0.42;o.material.side=THREE.DoubleSide;o.material.roughness=0.87;o.material.color.setHex(look.hair);}
     if(/^Top_/.test(o.name))o.material.color.setHex(look.top);
     if(o.name==='Outfit_formal')o.material.color.setHex(look.top);

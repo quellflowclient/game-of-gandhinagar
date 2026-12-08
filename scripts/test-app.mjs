@@ -10,6 +10,7 @@ const sub={endpoint:'https://fcm.googleapis.com/fcm/send/test',keys:{p256dh:'A'.
 assert(validSubscription(sub));for(const endpoint of ['http://fcm.googleapis.com/test','https://evil.example/test','https://fcm.googleapis.com.evil.test/test','https://127.0.0.1/test','https://fcm.googleapis.com:8080/test'])assert(!validSubscription({...sub,endpoint}));
 assert(isMobileDevice({navigator:{userAgent:'Macintosh',platform:'MacIntel',maxTouchPoints:5},innerWidth:1024}),'iPad desktop user agents still get the memory budget');
 assert.match(humanModelPath('male',{navigator:{userAgent:'iPhone'}}),/-mobile.glb$/);
+assert.match(humanModelPath('male',{navigator:{userAgent:'Android Mobile',deviceMemory:8,hardwareConcurrency:8},innerWidth:390}),/-lite.glb$/);
 let totalTextureBytes=0;
 for(const gender of ['male','female']){
  const parse=name=>{const data=fs.readFileSync(new URL(`../public/models/humans/${name}.glb`,import.meta.url)),length=data.readUInt32LE(12);return {json:JSON.parse(data.subarray(20,20+length)),binary:data.subarray(28+length)};};
@@ -31,6 +32,8 @@ let eventSender=sender,duplicate=false,expired=false,sent=[],writes=[];
 const fetcher=async(url,options={})=>{
  if(url.endsWith('/auth/v1/user'))return Response.json({id:sender});
  if(url.includes('/messages?')){assert.equal(options.headers.Authorization,'Bearer user-token');return Response.json([{id:1,sender:eventSender,thread:'thread1',created_at:new Date().toISOString()}]);}
+ if(url.includes('/waves?'))return Response.json([{id:2,sender:eventSender,target:other,created_at:new Date().toISOString()}]);
+ if(url.endsWith('/rpc/wake_notification_dispatch')){writes.push('wake');return Response.json(null);}
  if(url.includes('/threads?'))return Response.json([{a:sender,b:other}]);
  if(url.endsWith('/push_deliveries'))return new Response(null,{status:duplicate?409:201});
  if(url.includes('/push_subscriptions?')&&options.method==='DELETE'){writes.push(url);return new Response(null,{status:204});}
@@ -44,9 +47,10 @@ assert.equal((await invoke({action:'subscribe',subscription:sub})).status,200);a
 assert.equal((await invoke({action:'subscribe',subscription:{...sub,endpoint:'https://localhost/internal'}})).status,400);
 assert.equal((await invoke({action:'event',kind:'message',id:1},'')).status,401);
 eventSender=other;assert.equal((await invoke({action:'event',kind:'message',id:1})).status,403);assert.equal(sent.length,0);
-eventSender=sender;assert.equal((await invoke({action:'event',kind:'message',id:1,recipient:'attacker',body:'forged text'})).status,200);assert.equal(sent.length,1);assert(!JSON.stringify(sent).includes('forged text'));assert.equal(sent[0].tag,'bro-message:1');
-duplicate=true;assert.equal((await invoke({action:'event',kind:'message',id:1})).body.sent,0);assert.equal(sent.length,1);
-duplicate=false;expired=true;await invoke({action:'event',kind:'message',id:1});assert(writes.some(w=>typeof w==='string'&&w.includes('endpoint=eq.')),'Remove expired subscriptions');
+eventSender=sender;assert.equal((await invoke({action:'event',kind:'message',id:1,recipient:'attacker',body:'forged text'})).body.queued,true);assert.equal(sent.length,0);assert(writes.includes('wake'),'Messages wake the durable server queue');
+assert.equal((await invoke({action:'event',kind:'wave',id:2,recipient:'attacker',body:'forged text'})).status,200);assert.equal(sent.length,1);assert(!JSON.stringify(sent).includes('forged text'));assert.equal(sent[0].tag,`bro-wave:${sender}`);
+duplicate=true;assert.equal((await invoke({action:'event',kind:'wave',id:2})).body.sent,0);assert.equal(sent.length,1);
+duplicate=false;expired=true;await invoke({action:'event',kind:'wave',id:2});assert(writes.some(w=>typeof w==='string'&&w.includes('endpoint=eq.')),'Remove expired subscriptions');
 assert.equal((await invoke({},'', 'GET',createPushHandler({}))).body.configured,false);
 
 // Exercise actual worker handlers without a browser permission prompt.

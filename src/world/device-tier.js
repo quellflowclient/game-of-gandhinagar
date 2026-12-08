@@ -1,6 +1,11 @@
-// Phones keep the same character meshes with 512px color-only textures. Avoid
-// decoding every outfit's normal/roughness atlas into scarce mobile GPU memory.
+// Weak phones keep the same character meshes with 512px color-only textures.
+// Better-equipped phones can use the shipped 1024px normal/roughness variant
+// for a more natural person close-up without changing geometry or draw count.
 export function isMobileDevice(win=globalThis){
  return /Android|iPhone|iPad|iPod|Mobile/i.test(win.navigator?.userAgent||'')||(win.navigator?.maxTouchPoints>1&&/MacIntel|Macintosh/.test((win.navigator?.platform||'')+(win.navigator?.userAgent||'')))||!!win.matchMedia?.('(pointer:coarse)').matches||(win.innerWidth||1024)<700;
 }
-export const humanModelPath=(gender,win=globalThis)=>`/models/humans/${gender}${isMobileDevice(win)?'-mobile':''}.glb`;
+export function prefersDetailedHumans(win=globalThis){
+ const memory=Number(win.navigator?.deviceMemory||0),cores=Number(win.navigator?.hardwareConcurrency||0);
+ return !isMobileDevice(win)||(memory>=6&&cores>=6);
+}
+export const humanModelPath=(gender,win=globalThis)=>`/models/humans/${gender}${isMobileDevice(win)?(prefersDetailedHumans(win)?'-lite':'-mobile'):''}.glb`;

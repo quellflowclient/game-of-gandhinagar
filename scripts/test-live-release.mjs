@@ -15,5 +15,5 @@ const seen=new Set();for(const road of live.roads)for(let i=1;i<road.pts.length;
   const key=road.id+':'+[road.pts[i-1],road.pts[i]].map(p=>p.map(n=>n.toFixed(2)).join(',')).sort().join('|');
   assert.ok(!seen.has(key),'Overlapping clipping bounds never duplicate road geometry');seen.add(key);
 }
-for(const [w,h,dpr] of [[390,844,1],[360,800,3],[1280,720,1],[1920,1080,1],[2560,1440,2]])for(const lowEnd of [false,true]){const ratio=hdPixelRatio(w,h,dpr,lowEnd);assert.ok(ratio>=.5&&ratio<=Math.min(dpr,lowEnd?1.25:1.5));assert.ok(w*h*ratio**2<=(lowEnd?1_200_001:2_200_001));}
+for(const [w,h,dpr] of [[390,844,1],[360,800,3],[1280,720,1],[1920,1080,1],[2560,1440,2]])for(const lowEnd of [false,true]){const ratio=hdPixelRatio(w,h,dpr,lowEnd);assert.ok(ratio>=.5&&ratio<=Math.min(dpr,lowEnd?1.35:1.6));assert.ok(w*h*ratio**2<=(lowEnd?1_500_001:2_600_001));}
 console.log(`Live release passed: five destinations, all archived locations retained, supported mission goals, ${full.buildings.length} → ${live.buildings.length} background buildings, clipped roads, phone/desktop HD buffers.`);

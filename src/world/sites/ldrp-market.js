@@ -236,7 +236,7 @@ export function buildLdrpMarket(scene,origin,map) {
   }
   function label(text) {
     const tex=K.canvasTex(768,144,(c,w,h)=>{c.fillStyle='rgba(32,38,32,.86)';c.roundRect(0,0,w,h,28);c.fill();c.fillStyle='#fff2d5';c.textAlign='center';c.textBaseline='middle';c.font='700 52px sans-serif';const max=w-34,measured=c.measureText(text).width;if(measured>max)c.font=`700 ${Math.max(24,Math.floor(52*max/measured))}px sans-serif`;c.fillText(text,w/2,h/2,max);});
-    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:true,transparent:true}));sprite.scale.set(2.05,0.38,1);return sprite;
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:true,transparent:true,toneMapped:false}));sprite.scale.set(2.05,0.38,1);return sprite;
   }
   function instantiate(a) {
     const s=shops.find(s=>s.id===a.shopId),look=a.options.female?'fcasual':a.options.older?'worker':a.name==='Chintu'?'tshirt':'casual';

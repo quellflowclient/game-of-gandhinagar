@@ -65,7 +65,7 @@ function palm(g, x, z) {
 }
 function signBoard(g, lines, opts, w, h, x, y, z, ry = 0) {
   const tex = T.textTexture(lines, opts);
-  const plane = add(g, new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, transparent: true }), x, y, z, ry);
+  const plane = add(g, new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, transparent: true, toneMapped: false }), x, y, z, ry);
   return plane;
 }
 function hedge(g, w, d, x, z) { box(g, w, 1, d, 0x3f7a35, x, 0, z); }
@@ -103,7 +103,7 @@ export function makeSign(en, gu, color = 0xf2b84b, width = 12) {
   const g = new THREE.Group();
   const hex = "#" + color.toString(16).padStart(6, "0");
   const tex = T.textTexture([en.toUpperCase(), gu], { bg: "#0f2a24", fg: "#fff7e0", w: 1024, h: 400 });
-  const board = add(g, new THREE.PlaneGeometry(width, width * 0.39), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }), 0, 3.2 + width * 0.2, 0);
+  const board = add(g, new THREE.PlaneGeometry(width, width * 0.39), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }), 0, 3.2 + width * 0.2, 0);
   add(g, new THREE.BoxGeometry(width, 0.25, 0.15), mat(new THREE.Color(hex).getHex()), 0, 3.2 + width * 0.4, 0);
   cyl(g, 0.15, 0.15, 3.4 + width * 0.2, 0x333333, -width / 2 + 0.6, 0, -0.1, 6);
   cyl(g, 0.15, 0.15, 3.4 + width * 0.2, 0x333333, width / 2 - 0.6, 0, -0.1, 6);

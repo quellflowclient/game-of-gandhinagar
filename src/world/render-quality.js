@@ -3,7 +3,7 @@
 export function hdPixelRatio(width,height,dpr=1,lowEnd=false){
  // Keep phones efficient, but do not undersample signs, stall names and faces.
  // The adaptive budget below can still step this down on slower devices.
- const cap=lowEnd?1.25:1.5,pixels=lowEnd?1_200_000:2_200_000;
+ const cap=lowEnd?1.35:1.6,pixels=lowEnd?1_500_000:2_600_000;
  return Math.max(.5,Math.min(cap,dpr,Math.sqrt(pixels/Math.max(1,width*height))));
 }
 

@@ -42,11 +42,11 @@ assert(stopping.sample(1000).x>=stopping.sample(400).x,'A lost packet never snap
 console.log('Remote motion passed: continuous walking at 10–60 FPS, packet gaps, stale samples, heading wrap and teleport reset.');
 
 const pacing=createPhoneFramePacer();assert.equal(pacing.fps,30);
-for(let i=0;i<96;i++)pacing.sample(5,1000/30);assert.equal(pacing.fps,60,'Measured headroom enables 60 Hz');
-for(let i=0;i<32;i++)pacing.sample(14,28);assert.equal(pacing.fps,30,'Overloaded phones recover a stable 30 Hz target');
-for(let i=0;i<160;i++)pacing.sample(4,33);assert.equal(pacing.fps,30,'Cooldown prevents rapid cadence oscillation');
+for(let i=0;i<96;i++)pacing.sample(5,1000/30);assert.equal(pacing.fps,30,'Phones keep a stable 30 Hz target');
+for(let i=0;i<32;i++)pacing.sample(14,28);assert.equal(pacing.fps,30,'Overloaded phones remain at a stable 30 Hz target');
+for(let i=0;i<160;i++)pacing.sample(4,33);assert.equal(pacing.fps,30,'Headroom does not trigger a heat-producing 60 Hz ramp');
 const slow=createPhoneFramePacer();for(let i=0;i<320;i++)slow.sample(30,80);assert.equal(slow.fps,30);
-console.log('Phone pacing passed: sustained-headroom promotion, overload fallback and cooldown.');
+console.log('Phone pacing passed: stable 30 Hz cadence and overload protection.');
 
 const ringArea=ring=>Math.abs(ring.reduce((s,p,i)=>{const q=ring[(i+1)%ring.length];return s+p[0]*q[1]-q[0]*p[1];},0))/2;
 const area=polys=>polys.reduce((n,p)=>n+ringArea(p[0])-p.slice(1).reduce((a,h)=>a+ringArea(h),0),0);

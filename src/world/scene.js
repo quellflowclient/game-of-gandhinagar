@@ -12,7 +12,7 @@ export function createScene(container) {
   const lowEnd = isMobileDevice(window);
   const quality=createAdaptiveQuality(lowEnd);
   const pixelRatio=()=>Math.max(.5,hdPixelRatio(window.innerWidth,window.innerHeight,window.devicePixelRatio,lowEnd)*quality.scale);
-  const renderer = new THREE.WebGLRenderer({ antialias: !lowEnd, powerPreference: "low-power" });
+  const renderer = new THREE.WebGLRenderer({ antialias: !lowEnd, powerPreference: lowEnd ? "low-power" : "high-performance" });
   renderer.setPixelRatio(pixelRatio());
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;

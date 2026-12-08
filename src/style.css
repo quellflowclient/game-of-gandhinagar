@@ -213,7 +213,7 @@ body.on-landing #hud, body.on-landing #labels { visibility: hidden; }
 #labels { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
 .tag { position: absolute; transform: translate(-50%, -100%); display: none; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; pointer-events: auto; padding: 0; }
 .tag .nm { display: inline-flex; align-items: center; gap: 4px; background: rgba(255,255,255,0.92); color: var(--ink); border-radius: 999px; padding: 3px 10px 3px 4px;
-  font-weight: 700; font-size: 12px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+  font-weight: 700; font-size: 13px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.2); text-shadow: 0 1px 2px rgba(0,0,0,0.22); }
 .tag.real .nm { background: var(--blue); color: white; }
 .tag .role, .tag .chip { display: none; }
 .tag.full .role { display: block; font-size: 11px; color: white; text-shadow: 0 1px 4px rgba(0,0,0,0.85); white-space: nowrap; font-weight: 600; }

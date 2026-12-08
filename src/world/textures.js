@@ -300,10 +300,14 @@ export function textTexture(lines, { bg = "#1d4e89", fg = "#ffffff", w = 1024, h
   x.fillStyle = fg; x.textAlign = "center"; x.textBaseline = "middle";
   const arr = Array.isArray(lines) ? lines : [lines];
   arr.forEach((line, i) => {
-    x.font = i === 0 ? font : font.replace(/\d+px/, (m) => Math.round(parseInt(m) * 0.55) + "px");
-    x.fillText(line, w / 2, (h / (arr.length + 1)) * (i + 1), w - 40);
+    const base = i === 0 ? font : font.replace(/\d+px/, (m) => Math.round(parseInt(m) * 0.55) + "px");
+    x.font = base;
+    const max = w - 40, measured = x.measureText(line).width;
+    if (measured > max) x.font = base.replace(/(\d+)px/, (_, n) => `${Math.max(18, Math.floor(Number(n) * max / measured))}px`);
+    x.fillText(line, w / 2, (h / (arr.length + 1)) * (i + 1), max);
   });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
   return t;
 }

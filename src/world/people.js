@@ -16,7 +16,7 @@ import '../ui/campaign-identity.css';
 
 // AI residents (spawned only around the place you are near, to keep the frame rate up),
 // other members' avatars from presence, and HTML name tags above everyone nearby.
-const SPAWN_R = 380, DESPAWN_R = 520, PER_PLACE = 9, LABEL_R = 40, MAX_LABELS = 8;
+const SPAWN_R = 380, DESPAWN_R = 520, PER_PLACE = 9, LABEL_R = 48, MAX_LABELS = 8;
 
 export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navigation,lowEnd=false,furniture=()=>[],canGreet=()=>true,avatarFactory=createAvatar,now=()=>performance.now() }) {
   const active = new Map(); // id -> person
@@ -260,7 +260,7 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
       p.el.style.display = "flex";
       p.el.style.left = `${sx}px`;
       p.el.style.top = `${sy}px`;
-      p.el.style.opacity = String(Math.max(0.5, 1 - d / LABEL_R));
+      p.el.style.opacity = String(Math.max(0.62, 1 - d / LABEL_R));
       p.el.style.zIndex = String(100 - shown);
       shown++;
     }

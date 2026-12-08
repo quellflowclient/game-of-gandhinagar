@@ -354,7 +354,13 @@ export function textPlane(g, lines, { bg = "#1d4e89", fg = "#ffffff", w = 1024, 
   const tex = canvasTex(w, h, (c) => {
     c.fillStyle = bg; c.fillRect(0, 0, w, h);
     c.fillStyle = fg; c.textAlign = "center"; c.textBaseline = "middle";
-    lines.forEach((line, i) => { c.font = i ? font.replace(/\d+px/, (m) => Math.round(parseInt(m) * 0.55) + "px") : font; c.fillText(line, w / 2, (h / (lines.length + 1)) * (i + 1), w - 30); });
+    lines.forEach((line, i) => {
+      const base = i ? font.replace(/\d+px/, (m) => Math.round(parseInt(m) * 0.55) + "px") : font;
+      c.font = base;
+      const max = w - 30, measured = c.measureText(line).width;
+      if (measured > max) c.font = base.replace(/(\d+)px/, (_, n) => `${Math.max(16, Math.floor(Number(n) * max / measured))}px`);
+      c.fillText(line, w / 2, (h / (lines.length + 1)) * (i + 1), max);
+    });
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, transparent: true }));
   mesh.position.set(x, y, z); mesh.rotation.y = ry;

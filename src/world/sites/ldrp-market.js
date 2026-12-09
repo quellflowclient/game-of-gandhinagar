@@ -51,6 +51,7 @@ export function buildLdrpMarket(scene,origin,map) {
   function actor(s,name,role,x,z,options={}) {
     actors.push({shopId:s.id,name,role,x,z,home:[x,z],yaw:0,phase:name.length*0.8,options,avatar:null,position:new THREE.Vector2(x,z)});
   }
+  const clearCustomerSpot=(s,x,z)=>s.id==='lalbhai'?[2.75,3.85]:[x,z];
   // Existing OSM carriageways remain intact. The green island sits inside the
   // mapped KH-5 roundabout, never underneath moving traffic lanes.
   // 15.8 m OSM ring centreline minus its 6.5 m half-road = 9.3 m island.
@@ -178,7 +179,9 @@ export function buildLdrpMarket(scene,origin,map) {
       actor(s,'Chintu','cook',-1.1,-0.65,{server:true,prop:'spatula',apron:true});actor(s,'Kaka','cook',1.35,-0.65,{older:true,prop:'spatula'});
     } else if(s.id==='lalbhai') {
       actor(s,'Lalbhai','sell',0,-0.55,{older:true,server:true});chair(g,0,-0.55);
-      actor(s,'Adult customer','smoke',4.8,2,{prop:'cigarette'});actor(s,'Adult customer','rub',-4.7,2,{prop:'packet'});
+      // The auto is parked at the right edge of this stall. Keep customers on
+      // the clear shoulder so their bodies never spawn inside its cabin.
+      actor(s,'Adult customer','smoke',2.75,3.85,{prop:'cigarette'});actor(s,'Adult customer','rub',-4.7,2,{prop:'packet'});
       // Neutral display stock; these adult ambient actions are not an order menu.
       for(let i=0;i<5;i++)K.box(g,0.1,0.18,0.045,0xd6cdb9,2.3+i*0.12,1.2,-0.9);
     } else if(s.id==='natu'){actor(s,'Natu','sell',0,-0.55,{server:true});chair(g,0,-0.55);}
@@ -294,11 +297,11 @@ export function buildLdrpMarket(scene,origin,map) {
         }
         if(a.options.customer) {
           const seat=seatState?.get(a.options.seatId),npcId=market.seats.find(x=>x.id===a.options.seatId)?.occupant;
-          if(ambient>53){if(seat?.occupant===npcId)seatState.stand(seat.id,npcId);target.set(4.9,ambient<62?1.7:4.2);role=ambient<58?'pay':'stand';if(ambient>70)a.avatar.root.visible=false;}
+          if(ambient>53){if(seat?.occupant===npcId)seatState.stand(seat.id,npcId);const [cx,cz]=clearCustomerSpot(s,4.9,ambient<62?1.7:4.2);target.set(cx,cz);role=ambient<58?'pay':'stand';if(ambient>70)a.avatar.root.visible=false;}
           else if(seat) {
             if(!seat.occupant&&!seat.carriedBy&&seat.group===a.options.group)seatState.sit(seat.id,npcId);
             if(seat.occupant===npcId){const p=s.group3d.worldToLocal(new THREE.Vector3(seat.x,0,seat.z));target.set(p.x,p.z);role=ambient>36?'eat':'sit';if(ambient>9&&ambient<12&&a.lastWave!==Math.floor(t/74)){a.avatar.wave();a.lastWave=Math.floor(t/74);}}
-            else{target.set(4.9,2.7);role='stand';}
+            else{const [cx,cz]=clearCustomerSpot(s,4.9,2.7);target.set(cx,cz);role='stand';}
           }
         }
         const routeKey=`${Math.round(target.x/0.4)},${Math.round(target.y/0.4)}`;

@@ -362,6 +362,7 @@ export function textPlane(g, lines, { bg = "#1d4e89", fg = "#ffffff", w = 1024, 
       c.fillText(line, w / 2, (h / (lines.length + 1)) * (i + 1), max);
     });
   });
+  tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;tex.anisotropy=8;tex.generateMipmaps=true;tex.needsUpdate=true;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, transparent: true, toneMapped: false }));
   mesh.position.set(x, y, z); mesh.rotation.y = ry;
   g.add(mesh);

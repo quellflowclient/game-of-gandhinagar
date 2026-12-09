@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {createPushHandler,validSubscription} from '../api/push.js';
-import {humanModelPath,isMobileDevice} from '../src/world/device-tier.js';
+import {humanModelPath,isMobileDevice,isLowEndDevice} from '../src/world/device-tier.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 globalThis.ProgressEvent??=class{constructor(type,props){Object.assign(this,props);}};
 
@@ -11,6 +11,8 @@ assert(validSubscription(sub));for(const endpoint of ['http://fcm.googleapis.com
 assert(isMobileDevice({navigator:{userAgent:'Macintosh',platform:'MacIntel',maxTouchPoints:5},innerWidth:1024}),'iPad desktop user agents still get the memory budget');
 assert.match(humanModelPath('male',{navigator:{userAgent:'iPhone'}}),/-mobile.glb$/);
 assert.match(humanModelPath('male',{navigator:{userAgent:'Android Mobile',deviceMemory:8,hardwareConcurrency:8},innerWidth:390}),/-lite.glb$/);
+assert.equal(isLowEndDevice({navigator:{userAgent:'Android Mobile',deviceMemory:8,hardwareConcurrency:8},innerWidth:390}),false);
+assert.equal(isLowEndDevice({navigator:{userAgent:'Android Mobile',deviceMemory:4,hardwareConcurrency:4},innerWidth:390}),true);
 let totalTextureBytes=0;
 for(const gender of ['male','female']){
  const parse=name=>{const data=fs.readFileSync(new URL(`../public/models/humans/${name}.glb`,import.meta.url)),length=data.readUInt32LE(12);return {json:JSON.parse(data.subarray(20,20+length)),binary:data.subarray(28+length)};};

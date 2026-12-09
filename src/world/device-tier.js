@@ -8,4 +8,12 @@ export function prefersDetailedHumans(win=globalThis){
  const memory=Number(win.navigator?.deviceMemory||0),cores=Number(win.navigator?.hardwareConcurrency||0);
  return !isMobileDevice(win)||(memory>=6&&cores>=6);
 }
+// Mobile is a form factor, not a performance diagnosis. Keep conservative
+// settings for phones that do not expose enough GPU/CPU headroom, while giving
+// modern 6GB+/6-core phones the same crisp lighting path as desktop.
+export function isLowEndDevice(win=globalThis){
+ if(!isMobileDevice(win))return false;
+ const memory=Number(win.navigator?.deviceMemory||0),cores=Number(win.navigator?.hardwareConcurrency||0);
+ return !memory||!cores||memory<6||cores<6;
+}
 export const humanModelPath=(gender,win=globalThis)=>`/models/humans/${gender}${isMobileDevice(win)?(prefersDetailedHumans(win)?'-lite':'-mobile'):''}.glb`;

@@ -3,13 +3,13 @@ import {lightingSchedule} from '../systems/clock.js';
 import * as THREE from "three";
 import { Sky } from "three/examples/jsm/objects/Sky.js";
 import {hdPixelRatio,createAdaptiveQuality} from './render-quality.js';
-import {isMobileDevice} from './device-tier.js';
+import {isLowEndDevice} from './device-tier.js';
 
 // Realistic rendering: physically based sky with a sun that follows the real path over
 // Gujarat, image-based lighting from that sky, soft shadows that follow the player,
 // ACES filmic tone mapping, stars at night.
 export function createScene(container) {
-  const lowEnd = isMobileDevice(window);
+  const lowEnd = isLowEndDevice(window);
   const quality=createAdaptiveQuality(lowEnd);
   // Never render below the CSS pixel grid. The adaptive budget may reduce GPU
   // work on a hot phone, but a sub-1 pixel ratio makes the whole 3D view look

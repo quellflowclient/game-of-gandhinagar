@@ -1,0 +1,87 @@
+{
+  "name": "Keep Render Voice Relay Awake",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "2f6c6f35-9b9f-4db7-a2aa-6c96c9d1c6f1",
+      "name": "Manual test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      },
+      "id": "8f9e40bf-1aa1-4f7a-8f27-27a7b6f69d8b",
+      "name": "Every 10 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://bro-voice-relay.onrender.com/health",
+        "responseFormat": "json",
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "id": "4f19af2e-7e31-41bf-a7f9-75d99a27b18b",
+      "name": "Ping Render voice relay",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        300,
+        90
+      ]
+    }
+  ],
+  "connections": {
+    "Manual test": {
+      "main": [
+        [
+          {
+            "node": "Ping Render voice relay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 10 minutes": {
+      "main": [
+        [
+          {
+            "node": "Ping Render voice relay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "d4f5d5f0-37a7-4cf3-a0c7-18fa39ac9b74",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

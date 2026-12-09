@@ -11,7 +11,10 @@ import {isMobileDevice} from './device-tier.js';
 export function createScene(container) {
   const lowEnd = isMobileDevice(window);
   const quality=createAdaptiveQuality(lowEnd);
-  const pixelRatio=()=>Math.max(.5,hdPixelRatio(window.innerWidth,window.innerHeight,window.devicePixelRatio,lowEnd)*quality.scale);
+  // Never render below the CSS pixel grid. The adaptive budget may reduce GPU
+  // work on a hot phone, but a sub-1 pixel ratio makes the whole 3D view look
+  // soft because the browser has to upscale the canvas on every frame.
+  const pixelRatio=()=>Math.max(1,hdPixelRatio(window.innerWidth,window.innerHeight,window.devicePixelRatio,lowEnd)*quality.scale);
   const renderer = new THREE.WebGLRenderer({ antialias: !lowEnd, powerPreference: lowEnd ? "low-power" : "high-performance" });
   renderer.setPixelRatio(pixelRatio());
   renderer.setSize(window.innerWidth, window.innerHeight);

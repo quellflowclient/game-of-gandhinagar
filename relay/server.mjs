@@ -13,6 +13,8 @@ export function createVoiceRelay({env=process.env,authorize=createAccess(env),mo
   const maxClients=Math.max(2,Math.min(500,Number(env.VOICE_MAX_CLIENTS)||80));
   const rooms=new Map(),sockets=new Set(),pendingByIp=new Map();
   const server=createServer((req,res)=>{
+    const origin=String(req.headers.origin||'');
+    if(origins.has(origin)){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');}
     res.setHeader('Cache-Control','no-store');
     res.writeHead(req.url==='/health'?200:404,{'Content-Type':'application/json'});
     res.end(req.url==='/health'?'{"ok":true,"movement":1}':'{"error":"Not found"}');

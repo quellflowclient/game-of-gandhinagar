@@ -1,0 +1,18 @@
+name: Keep Render relay warm
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  health:
+    # Add RENDER_HEALTH_URL in GitHub repository secrets, for example:
+    # https://bro-voice-relay.onrender.com/health
+    if: ${{ secrets.RENDER_HEALTH_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping relay health endpoint
+        env:
+          RENDER_HEALTH_URL: ${{ secrets.RENDER_HEALTH_URL }}
+        run: curl --fail --silent --show-error --max-time 45 "$RENDER_HEALTH_URL"

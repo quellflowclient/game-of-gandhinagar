@@ -7,6 +7,25 @@ meet signed-in players. Other locations remain archived in the source catalogue.
 The city is built from real OpenStreetMap data (21k buildings, roads, lakes, the Sabarmati),
 and each landmark is a hand-built model based on photos of the real place.
 
+## Search discovery
+
+Public discovery pages are generated from `site/seo.mjs` by `scripts/build-seo.mjs`
+before development and production builds. `/about`, `/how-to-play` and
+`/advertise` work without JavaScript or WebGL. The home page receives canonical,
+social and JSON-LD metadata through the Vite SEO plugin; `public/site.css` styles
+the guides. `sitemap.xml` lists only the six canonical public pages, while admin
+and API routes have indexing exclusions. `llms.txt` is a factual agent overview,
+not a Google ranking mechanism. Run `npm run build` then `npm run test:seo` to
+check the production HTML, links, structured data and crawler files.
+
+Google Search Console uses the user-provided
+`public/google7b34c43d2e3beb6d.html` verification file. Keep its filename and
+contents unchanged after ownership is verified. Verify the canonical URL-prefix
+property `https://www.beyond-reality.online/`, submit
+`https://www.beyond-reality.online/sitemap.xml` in Sitemaps, and request indexing
+for the home page and guides using URL Inspection. Publishing these files does
+not itself verify the Google property or guarantee indexing or ranking.
+
 ## Run it
 
 ```powershell
@@ -46,7 +65,10 @@ Useful extras:
      Verify the production root in URL Configuration and Recovery email links; see
      [account and audio setup](docs/ACCOUNT-AUDIO.md).
      Hosted Auth has its own setting; the local `supabase/config.toml` value does not
-     update it. Email templates must render the full `{{ .Token }}`. Request a fresh
+     update it. Deploy the current BRO email templates with the narrow production
+     config via `./scripts/supabase-email-config.ps1 -Action diff`, then `-Action push`.
+     See the account setup guide for validation and SMTP details.
+     Email templates must render the full `{{ .Token }}`. Request a fresh
      code after changing the OTP length.
    - Optional: turn on `pg_cron` and the two retention jobs at the end of the schema.
 2. **Gemini Flash**: set server-only `GEMINI_API_KEY` and connect a private Google
@@ -56,6 +78,11 @@ Useful extras:
    message. Admin selects Basic, Reach or Premium placement; no prices are shown.
 3. **Hosting**: Vercel works as is. It serves `dist/` and runs `api/ai.js` as `/api/ai`. Set
    the same env vars in the Vercel project. Build command `npm run build`, output `dist`.
+   Phone notifications and unread-message reminders use `node scripts/setup-notifications.mjs`,
+   then a production deployment. See [app notifications](docs/APP-INSTALL.md) for device
+   permission, call/message sounds, the 2-hour push reminder and 5-hour email rules.
+   The installable PWA caches the shell and game assets as they are used; finish
+   one full online load before expecting the installed city to reopen offline.
 4. Review `public/terms.html` and `public/privacy.html` (both drafts) and add your contact email.
 5. Optional voice: calls need microphone permission and HTTPS. For voice using
    only Vercel + Render, deploy `render.yaml`, set `VOICE_ALLOWED_ORIGINS` on

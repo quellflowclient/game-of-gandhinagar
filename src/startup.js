@@ -2,7 +2,7 @@ import {browserProblem} from './browser-support.js';
 import {BRAND} from './brand.js';
 import {humanModelPath} from './world/device-tier.js';
 import {isRecoveryURL} from './backend/password-auth.js';
-import './ui/app-install.js';
+import {appWorker} from './ui/app-install.js';
 
 // The game is a full-screen app: a pinch or trackpad-zoom must never zoom the
 // whole page (iOS Safari ignores user-scalable=no). The map and the 3D view
@@ -22,7 +22,9 @@ function showFailure(message){
  const title=document.createElement('h1');title.textContent='BRO could not open';
  const detail=document.createElement('p');detail.textContent=message;
  const retry=document.createElement('button');retry.type='button';retry.textContent='Retry loading';retry.className='startup-retry';retry.onclick=()=>location.reload();
- box.append(logo,title,detail,retry);loading.replaceChildren(box);retry.focus();
+ const info=document.createElement('nav');info.className='loading-links';info.setAttribute('aria-label','BRO information');
+ for(const [href,label] of [['/about','About BRO'],['/how-to-play','How to play']]){const link=document.createElement('a');link.href=href;link.textContent=label;info.append(link);}
+ box.append(logo,title,detail,retry,info);loading.replaceChildren(box);retry.focus();
 }
 
 const accountMode=new URLSearchParams(location.search).get('account');
@@ -32,6 +34,9 @@ const problem=accountEntry?null:browserProblem(window);
 if(accountEntry)import('./account-entry.js').then(m=>m.startAccount()).catch(()=>showFailure('Account access could not load. Check your connection and retry.'));
 else if(problem)showFailure(problem);
 else{
+ // Let the worker claim this page before the heavy city requests begin. That
+ // way the first complete online session can populate the offline cache too.
+ await appWorker;
  // Start only after the compatibility check; do not waste model downloads on
  // a browser that cannot create this game. These requests overlap the JS bundle.
  for(const gender of ['male','female']){

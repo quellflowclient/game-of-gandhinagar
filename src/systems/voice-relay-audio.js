@@ -5,11 +5,24 @@ export function validRelayURL(raw){
     (u.protocol==='wss:'||(u.protocol==='ws:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname)));
   }catch{return false;}
 }
+export function renderHealthURL(raw){
+ try{const u=new URL(raw);u.protocol=u.protocol==='wss:'?'https:':'http:';u.pathname='/health';u.search='';u.hash='';return u.href;}catch{return '';}
+}
+// A free Render service can be asleep when the first call starts. A normal
+// HTTPS health request wakes it before the WebSocket handshake, avoiding a
+// confusing "call accepted but never connected" timeout on phones.
+export async function wakeRelay(raw,fetcher=globalThis.fetch){
+ const health=renderHealthURL(raw);if(!health||typeof fetcher!=='function')return false;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
+ try{const response=await fetcher(health,{cache:'no-store',signal:controller.signal});return !!response?.ok;}
+ catch{return false;}finally{clearTimeout(timer);}
+}
 // A microphone stream is supplied only after the user starts/accepts/joins.
 export async function createRenderAudio({backend,userId,kind,id,stream,onState=()=>{},url=renderVoiceURL(),
   Socket=globalThis.WebSocket,Context=globalThis.AudioContext||globalThis.webkitAudioContext}){
   if(!validRelayURL(url))throw Error('Voice relay URL is missing or invalid.');
   if(!Context||!Socket||!globalThis.AudioWorkletNode)throw Error('Is browser mein voice supported nahi hai. Browser update karo.');
+  await wakeRelay(url);
   const scope=kind+':'+id.toLowerCase(),cipher=await createVoiceCipher(userId,scope);
   let closed=false,socket=null,retry=null,attempt=0,ready=false,muted=false,roster=[],context=null,node=null,source=null,receive=Promise.resolve(),connectionEpoch=0,socketTimer=null,receiving=0;
   const active=()=>roster.filter(peer=>peer!==userId&&cipher.peers.has(peer));

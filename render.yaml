@@ -6,11 +6,15 @@ services:
     buildCommand: npm ci --prefix relay --omit=dev
     startCommand: node relay/server.mjs
     healthCheckPath: /health
-    autoDeployTrigger: 'off'
+    autoDeployTrigger: 'commit'
     envVars:
       - key: NODE_VERSION
         value: '22'
       - key: VOICE_ALLOWED_ORIGINS
+        value: 'https://www.beyond-reality.online,https://beyond-reality.online'
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
         sync: false
       - key: VOICE_MAX_CLIENTS
         value: 80

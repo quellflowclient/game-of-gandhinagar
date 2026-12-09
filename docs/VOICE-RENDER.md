@@ -16,13 +16,16 @@ The code must first be available on the Git branch connected to Render.
    - Build: npm ci --prefix relay --omit=dev
    - Start: node relay/server.mjs
    - Health check: /health
-3. Set VOICE_ALLOWED_ORIGINS to the exact game origin, for example:
-   https://your-game.vercel.app
+3. Set VOICE_ALLOWED_ORIGINS to the exact game origins:
+   https://www.beyond-reality.online,https://beyond-reality.online
    Use a comma-separated list for additional approved origins. Do not include a
    path or trailing slash. Add a preview URL explicitly if testing a Vercel preview.
-4. Set NODE_VERSION to 22. VOICE_MAX_CLIENTS defaults to 80 relay connections;
+4. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to the same public Supabase
+   project used by Vercel. The publishable key is safe for this server; never put
+   a service-role key in the relay.
+5. Set NODE_VERSION to 22. VOICE_MAX_CLIENTS defaults to 80 relay connections;
    this is a voice relay resource limit, not a game account/player limit.
-5. Deploy and confirm https://YOUR-SERVICE.onrender.com/health returns {"ok":true,"movement":1}.
+6. Deploy and confirm https://YOUR-SERVICE.onrender.com/health returns {"ok":true,"movement":1}.
 
 The relay defaults to the same public Supabase project as the game. If using a
 different project, set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY on Render to the
@@ -37,8 +40,9 @@ In the game project's environment variables, add:
 Set it for the intended deployment environment and redeploy the game. This is a
 public server URL, not a password. No TURN keys are required in this mode.
 Both players must reload the new version; the two media transports cannot talk
-to each other. To restore the previous WebRTC path, remove this variable and
-redeploy.
+to each other. The client wakes a sleeping Render service through `/health`
+before opening the WebSocket. To restore the previous WebRTC path, remove this
+variable and redeploy.
 
 ## Check on real devices
 
@@ -57,8 +61,13 @@ redeploy.
 
 Render Free services sleep after 15 minutes without inbound HTTP requests or
 WebSocket messages. The first connection after sleep can take about a minute.
-During active voice, real audio/authentication messages keep the service active;
-the app does not run an artificial keep-alive while no voice session exists.
+During active voice, real audio/authentication messages keep the service active.
+The repository includes an optional GitHub Actions health job at
+`.github/workflows/render-relay-health.yml`: add the repository secret
+`RENDER_HEALTH_URL=https://YOUR-SERVICE.onrender.com/health` for a 10-minute
+warm-up ping. This spends inbound traffic and free instance hours; it is not a
+production uptime guarantee. A paid Render plan is the reliable way to avoid
+sleep and cold-start delays.
 Render may restart free services and enforces free instance hours and outbound
 bandwidth limits. Render documents that bandwidth overage can be billed when a
 payment method is present; without one, free services can be suspended instead.
@@ -105,8 +114,10 @@ The service must use the repository root: it imports the shared pose protocol
 and public Supabase project configuration from `src/`.
 
 After pulling this change, deploy the latest commit on the existing Render
-service (the supplied blueprint has automatic deploys disabled), then reload
-both game clients. `/health` must return `{"ok":true,"movement":1}`.
+service, then reload both game clients. The supplied blueprint now uses
+`autoDeployTrigger: commit`; if the existing service still shows Auto-Deploy
+Off in Render, turn it on or run a manual deploy once. `/health` must return
+`{"ok":true,"movement":1}`.
 No SQL migration, extra account or service-role credential is needed.
 
 Signed-in players send compact movement poses at up to 10 Hz, including

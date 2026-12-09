@@ -7,7 +7,7 @@ const setOptedIn=value=>{optedIn=value;try{localStorage.setItem('bro.notificatio
 const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const ios=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
 export const appWorker= ('serviceWorker' in navigator&&isSecureContext)
- ? navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(value=>{registration=value;return value;}).catch(error=>{console.warn('App worker unavailable:',error.message);return null;})
+ ? navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(async value=>{registration=value;await navigator.serviceWorker.ready;return value;}).catch(error=>{console.warn('App worker unavailable:',error.message);return null;})
  : Promise.resolve(null);
 addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;settings?.();});
 addEventListener('appinstalled',()=>{installPrompt=null;settings?.();toast('BRO added to your home screen','good');});
@@ -44,7 +44,7 @@ export async function clearAppNotifications(){
 // pushes use the same event tag, so the OS replaces duplicates rather than stacks.
 export async function showAppNotification(title,body,{tag='bro-update',tab='chats'}={}){
  if(!optedIn||!document.hidden||permission()!=='granted')return;
- try{const worker=await appWorker;await worker?.showNotification(title,{body,tag,icon:'/art/bro-icon-192.png',data:{url:`/?app=1&inbox=${encodeURIComponent(tab)}`}});}catch{}
+ try{const worker=await appWorker,call=tag.startsWith('bro-call:');await worker?.showNotification(title,{body,tag,icon:'/art/bro-icon-192.png',badge:'/art/bro-icon-192.png',silent:false,requireInteraction:call,vibrate:call?[500,250,500,250,1000]:[150,70,150],data:{url:call?'/?app=1&incoming-call=1':`/?app=1&inbox=${encodeURIComponent(tab)}`}});}catch{}
 }
 export function openAppInstall(){
  const status=h('p',{class:'app-status',role:'status','aria-live':'polite'});
@@ -66,6 +66,6 @@ export function openAppInstall(){
  const test=h('button',{type:'button',class:'btn',onclick:async()=>{try{const worker=await appWorker;if(permission()!=='granted'||!worker)throw Error('Enable notifications first.');await worker.showNotification('BRO notifications are ready',{body:'Messages and city updates will appear here.',tag:'bro-test',icon:'/art/bro-icon-192.png',data:{url:'/?app=1'}});status.textContent='Test notification sent.';}catch(error){status.textContent=error.message;}}},'Send test notification');
  const hint=h('p',{class:'muted'}),notificationHint=h('p',{class:'muted'});
  function draw(){install.disabled=installed();install.textContent=installed()?'BRO is installed':'Install BRO';hint.textContent=installed()?'Open BRO from your home screen any time.':ios()?'iPhone / iPad: Share → Add to Home Screen → Add.':'Install for a home-screen icon and a separate app window.';enable.disabled=busy;disable.disabled=busy||permission()!=='granted';test.disabled=busy||permission()!=='granted';notificationHint.textContent=permission()==='granted'?'Permission allowed. Enable to connect this account, or turn off below.':ios()?'App notifications need iOS 16.4 or later and BRO added to the Home Screen.':'Choose Enable to allow messages, waves, calls and city chat notifications.';}
- settings=draw;draw();openPanel('App & notifications',h('div',{class:'app-install'},h('h3',{},'BRO on your phone'),hint,install,h('h3',{},'Notifications'),notificationHint,h('div',{class:'app-notification-actions'},enable,disable,test),status),{onClose:()=>{settings=null;}});
+ settings=draw;draw();openPanel('App & notifications',h('div',{class:'app-install'},h('h3',{},'BRO on your phone'),hint,install,h('p',{class:'muted'},'Pehle game ko ek baar poora online load hone do. Service worker city files ko phone me save karega, phir installed BRO shell cached city ke saath offline khul sakta hai. Multiplayer, calls, sign-in aur live weather offline nahi chalenge.'),h('h3',{},'Notifications'),notificationHint,h('p',{class:'muted'},'Incoming calls use a repeating ringtone while BRO is open; messages play a short tone. Sound Off mutes these tones. Your phone controls notification sounds when BRO is closed.'),h('p',{class:'muted'},'Unread private messages get one reminder after 2 hours. After 5 hours, an email is sent if email alerts are enabled in your profile. Reading the conversation stops its reminders.'),h('div',{class:'app-notification-actions'},enable,disable,test),status),{onClose:()=>{settings=null;}});
  appWorker.then(draw);
 }

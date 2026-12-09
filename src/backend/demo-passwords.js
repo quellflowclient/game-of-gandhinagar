@@ -34,7 +34,10 @@ export function demoPasswordAuth(local,{load,tx,emailAddress,session}){
   },
   async updatePassword(password){
    if(!(await this.recoveryState()).active)throw Error('Open a fresh password reset link.');
-   const digest=await passwordDigest(accountPassword(password));tx(db=>{db.users[db.demoRecovery.userId].passwordDigest=digest;delete db.demoRecovery;});await local.signOut();
+   const reset=load().demoRecovery,user=load().users[reset.userId];
+   const digest=await passwordDigest(accountPassword(password));
+   tx(db=>{if(db.demoRecovery?.token!==reset.token)throw Error('Open a fresh password reset link.');db.users[user.id].passwordDigest=digest;delete db.demoRecovery;});
+   sessionStorage.setItem('gnr-session',JSON.stringify({userId:user.id,contact:user.contact}));local._emitAuth();
   },
   async cancelRecovery(){await local.signOut();}
  };

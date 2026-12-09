@@ -91,6 +91,21 @@ export function createStreetLife(app,market) {
     }
     openPanel('Chhoti table',body);
   }
+  function groupCallPeople(seat,onlySeated=false) {
+    const p=player.position,near=app.backend.presenceList().filter(m=>m.userId&&m.userId!==me&&m.name&&m.x!=null&&Math.hypot(m.x-seat.x,m.z-seat.z)<18);
+    const seatedIds=new Set(seats.all().filter(s=>s.circle===seat.circle&&s.occupant&&s.occupant!==me).map(s=>s.occupant));
+    const rows=new Map(near.map(m=>[m.userId,m]));
+    for(const id of seatedIds){if(!rows.has(id)){const m=app.backend.presenceList().find(x=>x.userId===id);if(m)rows.set(id,m);}}
+    return [...rows.values()].filter(m=>!onlySeated||seatedIds.has(m.userId)).sort((a,b)=>Math.hypot(a.x-seat.x,a.z-seat.z)-Math.hypot(b.x-seat.x,b.z-seat.z));
+  }
+  function openGroupCallPanel(seat) {
+    const owner=app.voiceRoom?.isOwner,people=groupCallPeople(seat,!owner);
+    const title=owner?'Invite nearby people':'Request to join the table call';
+    const body=h('div',{class:'group-call-panel'},
+      h('p',{class:'muted'},owner?'You started this table call. Invite only people sitting or standing nearby.':'The table host decides who joins. Send a request and wait for approval.'),
+      people.length?people.map(person=>h('div',{class:'person-row static'},h('div',{class:'grow'},h('b',{},person.name),h('div',{class:'muted small'},`${Math.round(Math.hypot(person.x-seat.x,person.z-seat.z))} m away`)),h('button',{type:'button',class:'btn sm',onclick:async()=>{try{if(owner){await app.voiceRoom.invite(person.userId,`${market.shops.find(s=>s.id===seat.shopId)?.name||'Tapri'} table`);toast(`Invite sent to ${person.name}.`);}else{await app.voiceRoom.requestJoin(person.userId,`${market.shops.find(s=>s.id===seat.shopId)?.name||'Tapri'} table`);toast(`Join request sent to ${person.name}.`);}}catch(e){toast(e.message,'bad');}}},owner?'Invite':'Request'))):h('p',{class:'muted'},'No nearby signed-in players found. Ask them to come near this table first.'));
+    openPanel(title,body,{wide:true});
+  }
   function drop() {
     const x=player.position.x+Math.sin(player.heading)*1.2,z=player.position.z+Math.cos(player.heading)*1.2;
     if(!market.canDrop(x,z)||seats.all().some(s=>s.id!==carried&&!s.carriedBy&&Math.hypot(s.x-x,s.z-z)<.9))return toast('Path, road, doorway ya doosri table ke upar nahi. Baithne ki jagah par rakho.');
@@ -114,10 +129,18 @@ export function createStreetLife(app,market) {
     const streetSitting=player.sitting&&!!seats.get(player.sitting);
     const sitSeat=streetSitting?seats.get(player.sitting):null,room=app.voiceRoom?.room;
     if(room&&(!sitSeat||room!==`table-${sitSeat.circle}`))app.voiceRoom.leave();
-    const key=[nearby?.id,seat?.id,seat?.occupant,seat?.permission,carried,player.sitting,meal?.phase,nearby&&business(nearby).open,app.voiceRoom?.room].join('|');
+    const key=[nearby?.id,seat?.id,seat?.occupant,seat?.permission,carried,player.sitting,meal?.phase,nearby&&business(nearby).open,app.voiceRoom?.room,app.voiceRoom?.ownerId].join('|');
     strip.hidden=!nearby&&!seat&&!streetSitting&&!carried;
     if(key!==lastKey){lastKey=key;strip.replaceChildren();const btn=(text,fn)=>strip.append(h('button',{type:'button',onclick:fn},text));
-      if(streetSitting){btn('Utho',stand);if(app.voiceRoom&&sitSeat?.circle&&!app.voiceRoom.room)btn('🎙 Table voice join karo',()=>app.voiceRoom.join(`table-${sitSeat.circle}`,`${market.shops.find(s=>s.id===sitSeat.shopId)?.name||'Tapri'} table`));}
+      if(streetSitting){
+        btn('Utho',stand);
+        if(app.voiceRoom&&sitSeat?.circle&&!app.voiceRoom.room){
+          btn('🎙 Start group call',()=>app.voiceRoom.join(`table-${sitSeat.circle}`,`${market.shops.find(s=>s.id===sitSeat.shopId)?.name||'Tapri'} table`,{ownerId:me}));
+          if(groupCallPeople(sitSeat).length)btn('🙋 Request to join',()=>openGroupCallPanel(sitSeat));
+        } else if(app.voiceRoom?.room){
+          btn(app.voiceRoom.isOwner?'👥 Invite nearby':'🙋 Ask host to add me',()=>openGroupCallPanel(sitSeat));
+        }
+      }
       else if(carried)btn('Table yahan rakho',drop);
       else if(seat)btn(seat.occupant?'Table occupied':'Baitho / Table lo',()=>seatMenu(seat));
       if(nearby)btn(active?meal.phase==='bill-due'?`Bill ₹${meal.price} do`:'Apna order dekho':business(nearby).open?`${nearby.caller} ko bulao / Order`:business(nearby).text,()=>openMenu(nearby));

@@ -1,0 +1,43 @@
+# Narrow hosted config: apply only BRO's email branding and production site URL.
+# Use scripts/supabase-email-config.ps1 to stage this file without app secrets.
+# Review config diff before config push; undeclared hosted settings are preserved.
+project_id = "bro-email-production"
+
+[auth]
+site_url = "https://www.beyond-reality.online"
+additional_redirect_urls = ["https://game-of-gandhinagar.vercel.app", "http://localhost:5175", "http://localhost:5177", "https://internship.quellflow.online/**", "https://beyondrealityonline.vercel.app", "https://beyondrealityonline.vercel.app/", "https://beyond-reality.online", "https://beyond-reality.online/", "https://www.beyond-reality.online", "https://www.beyond-reality.online/"]
+
+[auth.email.smtp]
+enabled = true
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+admin_email = "no-reply@beyond-reality.online"
+# Unset normally, preserving the hosted password. Domain migration explicitly
+# supplies the new Resend key through this environment variable, never this file.
+pass = "env(BRO_AUTH_SMTP_PASSWORD)"
+sender_name = "BRO — Beyond Reality Online"
+
+[auth.email.template.confirmation]
+subject = "Confirm your BRO email"
+content_path = "./supabase/templates/confirm-signup.html"
+
+[auth.email.template.magic_link]
+subject = "Your BRO sign-in code"
+content_path = "./supabase/templates/magic-link.html"
+
+[auth.email.template.invite]
+subject = "You are invited to BRO"
+content_path = "./supabase/templates/invite-user.html"
+
+[auth.email.template.email_change]
+subject = "Confirm your new BRO email"
+content_path = "./supabase/templates/change-email.html"
+
+[auth.email.template.recovery]
+subject = "Reset your BRO password"
+content_path = "./supabase/templates/reset-password.html"
+
+[auth.email.template.reauthentication]
+subject = "Your BRO verification code"
+content_path = "./supabase/templates/reauthentication.html"

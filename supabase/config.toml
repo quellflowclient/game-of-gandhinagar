@@ -429,16 +429,28 @@ enabled = true
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
 
 # Signup uses a six-digit confirmation code; returning players use passwords.
-# Hosted templates are separate from this local configuration. Use confirm-signup.html
-# for Confirmation and reset-password.html for Recovery in the hosted dashboard.
+# These local templates are also used by the production email configuration below.
+# Push the production config separately; never push local-stack defaults to production.
 [auth.email.template.confirmation]
-subject = "Verify your BRO email"
+subject = "Confirm your BRO email"
 content_path = "./supabase/templates/confirm-signup.html"
 
 [auth.email.template.magic_link]
-subject = "Your GOG sign-in code"
-content_path = "./supabase/templates/otp.html"
+subject = "Your BRO sign-in code"
+content_path = "./supabase/templates/magic-link.html"
 
 [auth.email.template.recovery]
 subject = "Reset your BRO password"
 content_path = "./supabase/templates/reset-password.html"
+
+[auth.email.template.invite]
+subject = "You are invited to BRO"
+content_path = "./supabase/templates/invite-user.html"
+
+[auth.email.template.email_change]
+subject = "Confirm your new BRO email"
+content_path = "./supabase/templates/change-email.html"
+
+[auth.email.template.reauthentication]
+subject = "Your BRO verification code"
+content_path = "./supabase/templates/reauthentication.html"

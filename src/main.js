@@ -16,6 +16,7 @@ import { placedPlaces, placePos, placeById, hubs,isLivePlace } from "./data/plac
 import { createProgress } from "./systems/progress.js";
 import { createLocationSharing } from "./systems/location.js";
 import { createSound } from "./systems/sound.js";
+import {createNotificationSounds} from './systems/notification-sounds.js';
 import { createClock, fmtHour, lightingSchedule } from "./systems/clock.js";
 import { createFestival } from "./systems/festival.js";
 import { createHud } from "./ui/hud.js";
@@ -149,6 +150,9 @@ const labelsEl = document.getElementById("labels");
 const qaScope=tourMode?new URLSearchParams(location.search).get('qa'):null;
 const progress = createProgress(qaScope?`gnr-progress-qa-${qaScope.replace(/[^a-z0-9]/gi,'').slice(0,32)}`:undefined);
 const sound = createSound();
+const notificationSounds=createNotificationSounds({enabled:()=>sound.state.on});
+sound.onChange(()=>{notificationSounds.muteChanged();if(sound.state.on)void notificationSounds.unlock();});
+for(const type of ['pointerdown','keydown'])document.addEventListener(type,()=>{void notificationSounds.unlock();},{passive:true});
 const clock = createClock();
 setHour(clock.hour(),clock.solar); // live IST, local seasonal sunrise/sunset
 const festival = createFestival(scene);
@@ -161,7 +165,7 @@ setInterval(() => clock.loadWeather().then(onWeatherLoaded), 2 * 60 * 1000);
 const backend=await backendReady;
 const visitorKey = "v-" + Math.random().toString(36).slice(2, 9);
 const app = {
-  backend, world, progress, sound, clock,camera,renderer,scene,lowEnd,
+  backend, world, progress, sound, alerts:notificationSounds, clock,camera,renderer,scene,lowEnd,
   session: await backend.getSession(),
   me: null,
   currentPlace: null,
@@ -214,6 +218,20 @@ const app = {
   travel(placeId) { travel(placeId); },
   travelTo(id){travelToDestination(id);},
   goNear(x, z) { player.teleport(x + 3, z + 3); },
+  goToPlayer(target) {
+    if (!target) return;
+    const arrive = () => {
+      if (target.x == null || target.z == null) return;
+      player.teleport(target.x + 3, target.z + 3);
+      checkPlace();
+    };
+    if (target.place && target.place !== player.areaId && mapDestinations(world).some(p => p.id === target.place)) {
+      closePanel();
+      return travelToDestination(target.place, arrive);
+    }
+    closePanel();
+    arrive();
+  },
   waveAt(target) { waveAt(target); },
   setFestival(id) { app.festival = id; festival.set(id, player.position); if (id) toast("Festival preview on. Open Utsav to stop it."); },
   showCheckpoints(storyId) { for (const c of world.checkpoints) c.mesh.visible = progress.missionsEnabled && c.story === storyId; },
@@ -241,6 +259,14 @@ const people = createPeople({ scene, camera, labelsEl, spawns: world.spawns, nav
 app.voice=createVoice(app);
 app.voiceRoom=createVoiceRoom(app);
 app.people = people;
+backend.onGroupCall?.(event=>{
+  if(!event||!app.session||event.expiresAt&&event.expiresAt<Date.now())return;
+  if(event.type==='invite'&&event.ownerId!==app.session.userId){
+    toast(`🎙 ${event.ownerName||'Someone'} invited you to a nearby table call.`, 'good', 9000, {label:'Join',fn:()=>app.voiceRoom?.join(event.roomId,event.label,{ownerId:event.ownerId})});
+  } else if(event.type==='request'&&app.voiceRoom?.isOwner&&event.requesterId){
+    toast(`🙋 ${event.requesterName||'Someone'} wants to join your table call.`, 'info', 9000, {label:'Allow',fn:()=>app.voiceRoom.invite(event.requesterId,event.label).then(()=>toast(`Invite sent to ${event.requesterName||'them'}.`)).catch(e=>toast(e.message,'bad'))});
+  }
+});
 // Campaign settings and chat records live in Google Sheets, not the game DB.
 let charactersLoadedAt=0,charactersLoading=false;
 async function refreshCharacters(){
@@ -264,7 +290,7 @@ function openNamed(name) {
     profile: () => app.session?prof.openAccount(app):prof.openSignUp(app), about: () => prof.openAbout(app), twin: () => prof.openTwin(app), card: () => prof.openResidentCard(app),
     ai: () => social.openAiDirectory(app),find: () => social.openFind(app), online: () => social.openOnline(app), chats: () => social.openChats(app), world: () => social.openWorld(app),
     plans: () => city.openPlans(app), events:()=>app.entertainment.open(), utsav: () => city.openUtsav(app), travel: () => city.openTravel(app), map: () => city.openMap(app),
-    time: () => city.openTime(app), sound: () => city.openSound(app),install:openAppInstall,camera:()=>openCamera(app),controls:()=>openControlGuide(),fullscreen:()=>landscape.toggleFullscreen(),vehicles:()=>openVehicles(app,hud),campus:()=>app.campus?.inventory(), suggest: () => city.openSuggest(app), ads: () => city.openAds(app),
+    time: () => city.openTime(app), sound: () => city.openSound(app),install:openAppInstall,camera:()=>openCamera(app),controls:()=>openControlGuide(),fullscreen:()=>landscape.toggleFullscreen(),vehicles:()=>openVehicles(app,hud),campus:()=>app.campus?.inventory(), suggest: () => city.openSuggest(app), support:()=>city.openSupport(app), ads: () => city.openAds(app),
   };
   Promise.resolve().then(map[name] || (() => toast("Coming soon"))).catch((e) => {
     console.error(`Panel "${name}" failed to open:`, e);
@@ -322,7 +348,7 @@ const metroJourney=createMetroJourney(renderer,{lowEnd,onLock:()=>player.freeze(
 function travel(placeId) {
   return travelToDestination(placeId);
 }
-function travelToDestination(id){
+function travelToDestination(id, afterArrive){
   if(app.entertainment?.attending)return toast('Leave your concert spot before taking the metro.');
   if(app.entertainment?.joining)return toast('Your concert entry is being confirmed. Please wait.');
   if(metroJourney.active)return;
@@ -339,6 +365,7 @@ function travelToDestination(id){
       if(app.festival)festival.set(app.festival,player.position);
       if(target.area!=='gift'&&target.gu)sound.say(target.gu);
       toast(`Arrived at ${target.name}.`,'good');
+      afterArrive?.();
     }catch(e){console.error('Metro arrival:',e);toast('Arrival could not complete. Please choose your destination again.','bad');}
   };
   if(player.areaId===target.area){closePanel();arrive();return;}
@@ -433,7 +460,8 @@ const unread = { chats: 0, world: 0 };
 backend.onMessage?.((m) => {
   if (!app.session || m.from === app.session.userId) return;
   if (m.to && m.to !== app.session.userId) return; // local demo broadcasts every message
-  if (app.openThreadKey && (app.openThreadKey === m.thread || app.openThreadKey.includes(m.from))) return app.reloadThread?.();
+  notificationSounds.message();
+  if (!document.hidden&&app.openThreadKey && (app.openThreadKey === m.thread || app.openThreadKey.includes(m.from))) return app.reloadThread?.();
   unread.chats++; hud.setBadge("chats", unread.chats);
   void showAppNotification('BRO · New message','Open BRO to read your message.',{tag:`bro-message:${m.id}`});
   toast("💬 New message", "info", 4000, { label: "Open", fn: () => social.openChats(app) });
@@ -450,11 +478,16 @@ backend.onWave?.((w) => {
   backend.getProfile(w.from).then((p) => toast(`👋 ${p?.name || "Someone"} waved at you!`, "good", 6000,
     p ? { label: "View", fn: () => social.openCard(app, p) } : undefined));
 });
-backend.onCall?.(call=>{if(call?.callee===app.session?.userId&&call.status==='ringing')void showAppNotification('BRO · Incoming call','Open BRO to answer your call.',{tag:`bro-call:${call.id}`});});
+backend.onCall?.(call=>{
+  // Keep the ringtone independent from the WebRTC UI. A call can arrive
+  // before the peer connection is ready, and ending/declining must silence it.
+  notificationSounds.call(call,app.session?.userId);
+  if(call?.callee===app.session?.userId&&call.status==='ringing')void showAppNotification('BRO · Incoming call','Open BRO to answer your call.',{tag:`bro-call:${call.id}`});
+});
 backend.onPlans?.(() => {});
 backend.onAuth?.(async session => {
   if(session?.userId === app.session?.userId) return;
-  if(!session){app.voice?.end();app.voiceRoom?.leave(true);locationSharing.signedOut();}
+  if(!session){notificationSounds.stop();app.voice?.end();app.voiceRoom?.leave(true);locationSharing.signedOut();}
   else locationSharing.signedIn();
   app.session=session;
   if(session)void syncAppNotifications();
@@ -462,7 +495,7 @@ backend.onAuth?.(async session => {
   catch(e){toast(e.message,'bad');}
 });
 void syncAppNotifications();
-navigator.serviceWorker?.addEventListener('message',event=>{if(event.data?.type!=='bro-notification-open')return;const tab=new URL(event.data.url,location.origin).searchParams.get('inbox');if(app.session){if(tab==='world')social.openWorld(app);else social.openChats(app);}});
+navigator.serviceWorker?.addEventListener('message',event=>{if(event.data?.type!=='bro-notification-open')return;const params=new URL(event.data.url,location.origin).searchParams;if(params.has('incoming-call'))return;const tab=params.get('inbox');if(app.session){if(tab==='world')social.openWorld(app);else social.openChats(app);}});
 
 progress.subscribe((e) => { if (e.toast) toast(e.toast, e.kind); });
 

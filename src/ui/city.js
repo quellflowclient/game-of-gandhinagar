@@ -1,4 +1,5 @@
 import {CONTENT} from '../systems/game-content.js';
+import {BRAND} from '../brand.js';
 import { h, openPanel, toast, chips, closePanel, ago } from "./dom.js";
 import { PLAN_CATEGORIES, SAMPLE_EVENTS, FESTIVALS, STALLS } from "../data/live-content.js";
 import { hubs, placedPlaces, placePos, HOME_DISTRICTS } from "../data/places.js";
@@ -172,6 +173,17 @@ export function openSuggest(app) {
 }
 
 // ---------- Advertise ----------
+export function openSupport(){
+  openPanel('Help & support',h('div',{},
+    h('h3',{},'How can we help?'),
+    h('p',{},'For questions, account help, bugs or privacy requests, email BRO support.'),
+    h('a',{class:'btn primary wide',href:`mailto:${BRAND.emails.support}?subject=${encodeURIComponent('BRO support enquiry')}`},BRAND.emails.support),
+    h('p',{class:'muted small'},'Describe what happened. Keep passwords and verification codes private.'),
+    h('h3',{},'Advertising & partnerships'),
+    h('p',{},'Want to advertise a business, place a billboard, sponsor an event or discuss a brand campaign? Email our marketing team.'),
+    h('a',{class:'btn wide',href:`mailto:${BRAND.emails.marketing}?subject=${encodeURIComponent('Advertising enquiry for BRO')}`},BRAND.emails.marketing)));
+}
+
 export function openAds(app) {
   const ad = { kind: "Startup", place: "Anywhere", business: "", contact: "", note: "" };
   const input = (k, ph, type = "text") => h("input", { type, placeholder: ph, maxlength: 120, oninput: (e) => { ad[k] = e.target.value; } });
@@ -179,6 +191,9 @@ export function openAds(app) {
     h("h2", { class: "big" }, "Advertise your startup, store or cafe"),
     h("p", { class: "good-note" }, "Free for the first month: add your startup, store or cafe at no cost."),
     h("p", {}, "Put your business in front of people walking the city: a named shopfront, a billboard, a stall or an event. Tell us what you have in mind and we will get back to you."),
+    h('p',{},'For advertising, sponsorships and brand partnerships, email:'),
+    h('a',{class:'btn primary wide',href:`mailto:${BRAND.emails.marketing}?subject=${encodeURIComponent('Advertising enquiry for BRO')}`},BRAND.emails.marketing),
+    h('h3',{},'Or send an enquiry in BRO'),
     h("h3", {}, "WHAT IS IT"), chips(["Startup", "Store", "Cafe or restaurant", "Other"], [ad.kind], { onChange: ([v]) => { ad.kind = v; } }),
     h("h3", {}, "WHERE IN THE CITY"), chips(["Anywhere", ...HOME_DISTRICTS], [ad.place], { onChange: ([v]) => { ad.place = v; } }),
     input("business", "Business name"), input("contact", "Your email or phone, so we can reply"),

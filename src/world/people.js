@@ -12,6 +12,7 @@ import {campaignTarget} from '../systems/ai-characters.js';
 import {campaignGreeting,languageOf} from '../systems/ai-language.js';
 import {createCampaignAvatar} from './campaign-avatar.js';
 import {campaignAppearance} from '../systems/campaign-appearance.js';
+import {plainText} from '../ui/dom.js';
 import '../ui/campaign-identity.css';
 
 // AI residents (spawned only around the place you are near, to keep the frame rate up),
@@ -70,12 +71,27 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
     const chip = OPEN_TO.find((o) => o.id === p.data.openTo)?.chip;
     const style=p.data.campaignId?campaignAppearance(p.data.plan):null;
     if(style){p.el.className=`tag ai sponsored campaign-${style.id}`;p.el.style.setProperty('--bot-accent',style.accent);p.el.style.setProperty('--bot-shell',style.shell);p.el.style.setProperty('--bot-dark',style.dark);p.el.setAttribute('aria-label',`${p.data.name} · Sponsored AI · ${p.data.company}`);}
-    p.el.innerHTML =
-      (p.bubble ? `<span class="bubble">${esc(p.bubble)}</span>` : "") +
-      (chip ? `<span class="chip">${chip}</span>` : "") +
-      `<span class="nm">${p.data.ai ? '<i class="ai-badge">AI</i>' : ""}${esc(p.data.name)}</span>` +
-      (style?'<span class="campaign-tier">COMPANY AI</span>':'')+
-      `<span class="role">${esc(p.data.role || "")}</span>`;
+    const span = (className, value) => {
+      const node = document.createElement("span");
+      node.className = className;
+      node.textContent = plainText(value);
+      return node;
+    };
+    const name = span("nm", "");
+    if (p.data.ai) {
+      const badge = document.createElement("i");
+      badge.className = "ai-badge";
+      badge.textContent = "AI";
+      name.append(badge);
+    }
+    name.append(document.createTextNode(plainText(p.data.name)));
+    p.el.replaceChildren(
+      p.bubble ? span("bubble", p.bubble) : null,
+      chip ? span("chip", chip) : null,
+      name,
+      style ? span("campaign-tier", "COMPANY AI") : null,
+      span("role", p.data.role || "")
+    );
   }
 
   function say(p, text, seconds = 4) {

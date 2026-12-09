@@ -11,7 +11,7 @@ const auth={
  async resetPasswordForEmail(...p){calls.push(['reset',p]);return {data:{}};},
  async getSession(){return {data:{session}};},
  async updateUser(p){calls.push(['update',p]);return {data:{}};},
- async signOut(p){calls.push(['logout',p]);listener('SIGNED_OUT');session=null;return {data:{}};}
+ async signOut(p){calls.push(['logout',p]);if(p?.scope!=='others'){listener('SIGNED_OUT');session=null;}return {data:{}};}
 };
 const live=createPasswordAuth({auth},{loc:{origin:'https://game.example',hash:''},storage});
 for(const bad of ['', '1234567','a'.repeat(129)])assert.throws(()=>accountPassword(bad));
@@ -23,7 +23,12 @@ await live.requestPasswordReset('new@example.com');assert.equal(calls.at(-1)[1][
 await assert.rejects(live.updatePassword('a new password'),/fresh password reset/);
 listener('PASSWORD_RECOVERY');session={user:{email:'new@example.com',email_confirmed_at:'2026-01-01'}};
 assert((await live.recoveryState()).active);
-await live.updatePassword('a new password');assert.equal(calls.at(-1)[1].scope,'global');assert.equal(values.size,0);
+assert.equal((await live.updatePassword('a new password')).otherSessionsSignedOut,true);assert.equal(calls.at(-1)[1].scope,'others');assert.equal(values.size,0);
+assert.equal(session.user.email,'new@example.com','Password reset keeps the current authenticated session');
+assert(!(await live.recoveryState()).active,'Saving the password consumes recovery access');
+const updateCount=calls.filter(([kind])=>kind==='update').length;
+await assert.rejects(live.updatePassword('another password'),/fresh password reset/);
+assert.equal(calls.filter(([kind])=>kind==='update').length,updateCount,'Consumed recovery cannot update again');
 autoConfirm=true;await assert.rejects(live.signUpWithPassword('new@example.com','a new password'),/verification must be enabled/);
 assert.equal(calls.at(-1)[0],'logout');
 assert(isRecoveryURL({hash:'#access_token=example&type=recovery'}));
@@ -49,5 +54,10 @@ assert(!localStorage.getItem('gnr-db-v1').includes('my demo password'));
 await local.signOut();await assert.rejects(local.signInWithPassword('demo@example.com','wrong password'));
 await local.signInWithPassword('demo@example.com','my demo password');assert.equal((await local.getSession()).userId,id);assert.equal((await local.getMyProfile()).look,'fcasual');
 const reset=await local.requestPasswordReset('demo@example.com');globalThis.location={search:'?account=reset&demo_reset='+reset.demoResetToken};
-await local.updatePassword('changed demo password');await assert.rejects(local.signInWithPassword('demo@example.com','my demo password'));await local.signInWithPassword('demo@example.com','changed demo password');
-console.log('Demo compatibility passed: hashed password persistence, existing character retained, reset invalidates the old password.');
+await local.signOut();await local.updatePassword('changed demo password');
+assert.equal((await local.getSession()).userId,id,'Demo reset signs in automatically');
+assert.equal((await local.getMyProfile()).look,'fcasual','Reset keeps the saved character');
+assert(!(await local.recoveryState()).active);
+await assert.rejects(local.updatePassword('replayed demo password'),/fresh password reset/);
+await assert.rejects(local.signInWithPassword('demo@example.com','my demo password'));await local.signInWithPassword('demo@example.com','changed demo password');
+console.log('Demo compatibility passed: hashed password persistence, existing character retained, single-use recovery, automatic sign-in and rejection of the old password.');

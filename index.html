@@ -3,8 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <title>BRO — Beyond Reality Online</title>
-    <meta name="description" content="Explore BRO — Beyond Reality Online, a living 3D Gandhinagar. Walk LDRP campus and Mahatma Mandir, ride, stop for chai and meet real people." />
+    <!-- BRO SEO -->
     <meta name="theme-color" content="#06121b" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -14,17 +13,6 @@
     <link rel="icon" type="image/png" href="/art/bro-icon.png" />
     <link rel="apple-touch-icon" href="/art/bro-icon-192.png" />
     <link rel="preload" href="/art/bro-logo.webp" as="image" type="image/webp" fetchpriority="high" />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="BRO — Beyond Reality Online" />
-    <meta property="og:description" content="Explore BRO — Beyond Reality Online, a living 3D Gandhinagar. Walk, ride, stop for chai and meet real people." />
-    <meta property="og:locale" content="en_IN" />
-    <meta property="og:site_name" content="BRO" />
-    <meta property="og:image" content="/art/bro-logo.png" />
-    <meta property="og:image:alt" content="BRO — Beyond Reality Online" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="BRO — Beyond Reality Online" />
-    <meta name="twitter:image" content="/art/bro-logo.png" />
-    <meta name="twitter:image:alt" content="BRO — Beyond Reality Online" />
     <!-- Start the heavy downloads before any script runs. -->
     <link rel="preload" href="/data/gandhinagar-live.json?v=20261126-districts2" as="fetch" crossorigin="anonymous" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -98,9 +86,21 @@
       #loading .meta p{margin:0;color:#a9bfb5;font:500 12px/1.5 Inter,system-ui}
       #loading .meta b{color:#f8e2ad;font:700 12px/1.5 Inter,system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
       #loading .ld>p{margin:0 0 4px;color:#cfdcd4;font:400 14px/1.6 Inter,system-ui}
+      #loading .loading-links{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin-top:18px}#loading .loading-links a{color:#e9c98a;font:500 12px/1.5 Inter,system-ui;text-underline-offset:4px;min-height:32px;display:inline-flex;align-items:center}
       .startup-retry{margin-top:20px;min-height:48px;padding:12px 26px;border:1px solid rgba(255,240,200,.8);border-radius:14px;background:linear-gradient(135deg,#f8e2ad,#e9c98a 50%,#cfa45a);color:#1b3226;font:700 14px Inter,system-ui;cursor:pointer;box-shadow:0 12px 28px rgba(207,164,90,.3)}
       .startup-retry:focus-visible{outline:3px solid #f8e2ad;outline-offset:3px}
       #loading[role=alert] .ld h1{margin:8px 0 10px;color:#f5f1e3;font:700 21px/1.3 Inter,system-ui;letter-spacing:-.01em;text-transform:none}
+      #loading.startup-failure{background:radial-gradient(65% 50% at 50% 38%,rgba(233,201,138,.12),transparent 72%),linear-gradient(180deg,#071722,#06121b)}
+      #loading.startup-failure .ld{width:min(430px,90vw);padding:26px 24px 24px;border:1px solid rgba(214,232,222,.16);border-radius:28px;background:linear-gradient(180deg,rgba(16,40,52,.88),rgba(8,23,33,.92));box-shadow:0 28px 80px rgba(0,0,0,.38),inset 0 1px rgba(255,255,255,.06)}
+      #loading.startup-failure .loading-logo{width:min(220px,62vw);margin:0 auto 6px}
+      #loading.startup-failure .failure-badge{display:inline-flex;align-items:center;min-height:28px;padding:4px 11px;border:1px solid rgba(233,201,138,.32);border-radius:999px;background:rgba(233,201,138,.1);color:#f8e2ad;font:700 11px/1 Inter,system-ui;letter-spacing:.08em;text-transform:uppercase}
+      #loading.startup-failure .failure-hint{margin-top:8px;color:#a9bfb5;font-size:12px}
+      #loading.startup-failure .failure-actions{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+      #loading.startup-failure .startup-retry{margin-top:18px}
+      #loading.startup-failure .startup-secondary{display:inline-flex;align-items:center;min-height:46px;margin-top:18px;padding:0 14px;border:1px solid rgba(214,232,222,.22);border-radius:13px;color:#dce9df;font:600 13px Inter,system-ui;text-decoration:none}
+      #loading.startup-failure .startup-secondary:hover{background:rgba(255,255,255,.06)}
+      #loading.startup-failure .loading-links{margin-top:20px;padding-top:16px;border-top:1px solid rgba(214,232,222,.1)}
+      #loading.startup-failure .loading-links a{min-height:28px}
       @keyframes metro-pass{from{transform:translateX(-200px)}to{transform:translateX(400px)}}
       @keyframes ld-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
       @media(max-height:560px){#loading .ld .loading-logo,#loading .ld-logo{width:min(220px,60vw)}#loading .ld-tag{display:none}#loading .ld h1{margin-bottom:14px}.metro-loader{height:46px;margin-bottom:12px}}
@@ -135,12 +135,18 @@
         <div class="ld-logo"><span class="ld-rays" aria-hidden="true"></span><span class="ld-aura" aria-hidden="true"></span><span class="ld-embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><img class="bro-logo loading-logo" src="/art/bro-logo.webp" alt="BRO — Beyond Reality Online" width="1774" height="887" fetchpriority="high" /><span class="ld-line" aria-hidden="true"></span><span class="ld-ring" aria-hidden="true"></span></div>
         <span class="ld-tag" lang="gu">આપણું શહેર. આપણી રમત.</span>
         <h1>Entering Gandhinagar</h1>
+        <p>A free 3D multiplayer browser game set in Gandhinagar, Gujarat.</p>
         <div class="metro-loader" aria-hidden="true"><div class="metro-track"></div><div class="metro-train"><span class="metro-car"><i></i><i></i><i></i></span><span class="metro-car"><i></i><i></i><i></i></span><span class="metro-car"><i></i><i></i><i></i></span></div></div>
         <div class="bar"><i></i></div>
         <div class="meta"><p>Waking up the city…</p><b>0%</b></div>
+        <nav class="loading-links" aria-label="About the game"><a href="/about">About BRO</a><a href="/how-to-play">How to play</a><a href="/advertise">Advertise</a></nav>
       </div>
     </div>
-    <noscript>BRO — Beyond Reality Online needs JavaScript and WebGL to run.</noscript>
+    <noscript>
+      <link rel="stylesheet" href="/site.css">
+      <style>html,body{height:auto;overflow:auto;background:#fffdf8}#loading,#app,#labels{display:none!important}.public-site{min-height:100vh}.site-main{padding-top:48px}</style>
+      <div class="public-site"><main class="site-main"><h1>BRO — Beyond Reality Online</h1><p class="intro">A free 3D multiplayer browser game inspired by Gandhinagar, Gujarat. Explore virtual LDRP-ITR, GIFT City, Mahatma Mandir, Swarnim Park and Swagat Holiday Mall.</p><p>Walk, ride vehicles, take the virtual metro and meet people. Start as a visitor, or create a verified account for a saved character and multiplayer social features. AI residents and twins are labelled automated characters.</p><p>The game requires JavaScript, WebGL 2 and an internet connection. These information pages work without JavaScript:</p><nav aria-label="BRO information"><ul><li><a href="/about">About the Gandhinagar game</a></li><li><a href="/how-to-play">How to play BRO</a></li><li><a href="/advertise">Business advertising and AI characters</a></li><li><a href="/privacy.html">Privacy policy</a></li><li><a href="/terms.html">Terms of use</a></li></ul></nav><p>Help: <a href="mailto:support@beyond-reality.online">support@beyond-reality.online</a></p></main></div>
+    </noscript>
     <script type="module" src="/src/startup.js"></script>
   </body>
 </html>

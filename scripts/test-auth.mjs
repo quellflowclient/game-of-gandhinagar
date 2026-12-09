@@ -54,7 +54,10 @@ failLogin=false;form().emit('submit');form().emit('submit');await settle();asser
 openForgotPassword(app,'new@example.com');form().emit('submit');form().emit('submit');await settle();assert.equal(resets,1);assert(all().some(n=>n.textContent.includes('If an account exists')));
 closePanel();assert.equal(intervals.size,0);
 openResetPassword(app,{email:'new@example.com'});field('New password').value='new password';field('Confirm new password').value='different password';form().emit('submit');await settle();assert.equal(updates,0);
-field('Confirm new password').value='new password';form().emit('submit');form().emit('submit');await settle();assert.equal(updates,1);assert(button('Continue to sign in'));closePanel();
+assert(!field('6-digit code'),'Password recovery has no OTP step');
+field('Confirm new password').value='new password';form().emit('submit');form().emit('submit');await settle();assert.equal(updates,1);assert.equal(ready,3,'Password reset enters the signed-in flow automatically');assert.equal(form(),undefined);assert(!button('Continue to sign in'));
+let requestedFresh=0;
+openResetPassword(app,{error:true,onDone:()=>requestedFresh++});assert(!field('New password'));button('Request a new reset link').emit('click');assert.equal(requestedFresh,1);assert.equal(updates,1);closePanel();
 openSignIn({backend:{signInWithPassword:()=>new Promise(resolve=>finishPending=resolve)},onSignedIn(){throw Error('A closed panel cannot finish auth');}});
 field('Email address').value='new@example.com';field('Password').value='my password';form().emit('submit');closePanel();finishPending();await settle();assert.equal(form(),undefined);
 openSignUp(app);field('Email address').value='other@example.com';button('Sign in').emit('click');assert.equal(field('Email address').value,'other@example.com');closePanel();

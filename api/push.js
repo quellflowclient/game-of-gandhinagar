@@ -12,11 +12,25 @@ export function validSubscription(subscription){
 export function createPushHandler(env=process.env,{fetcher=fetch,send=(subscription,payload,options)=>webpush.sendNotification(subscription,payload,options)}={}){
  const auth=createAuth(env,fetcher),url=env.SUPABASE_URL||PUBLIC_SUPABASE_PROJECT.url;
  const serviceKey=env.SUPABASE_SERVICE_ROLE_KEY,publicKey=env.VAPID_PUBLIC_KEY,privateKey=env.VAPID_PRIVATE_KEY;
- const subject=env.VAPID_SUBJECT,configured=!!(serviceKey&&publicKey&&privateKey&&/^mailto:|^https:\/\//.test(subject||''));
+ const subject=env.VAPID_SUBJECT,configured=!!(serviceKey&&publicKey&&privateKey&&/^(?:mailto:|https:\/\/)/.test(subject||''));
  async function database(path,options={},token=serviceKey){
   const response=await fetcher(`${url}/rest/v1/${path}`,{...options,headers:{apikey:token===serviceKey?serviceKey:(env.SUPABASE_PUBLISHABLE_KEY||PUBLIC_SUPABASE_PROJECT.publishableKey),Authorization:`Bearer ${token}`,'Content-Type':'application/json',...options.headers},signal:AbortSignal.timeout(7000)});
   if(!response.ok)throw Object.assign(Error('Notification storage is unavailable. Check the push database migration.'),{status:503});
   const text=await response.text();return text?JSON.parse(text):null;
+ }
+ async function directDeliver(recipient,payload,eventKey,{ttl=3600,urgency='normal'}={}){
+  const claim=await fetcher(`${url}/rest/v1/push_deliveries`,{method:'POST',headers:{apikey:serviceKey,Authorization:`Bearer ${serviceKey}`,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({event_key:eventKey}),signal:AbortSignal.timeout(7000)});
+  if(claim.status===409)return 0;
+  if(!claim.ok)throw Object.assign(Error('Notification storage is unavailable.'),{status:503});
+  const subscriptions=await database(`push_subscriptions?user_id=eq.${encodeURIComponent(recipient)}&select=endpoint,p256dh,auth&limit=500`);
+  let sent=0;
+  await Promise.allSettled((subscriptions||[]).map(async sub=>{
+   const subscription={endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth}};
+   if(!validSubscription(subscription))return;
+   try{await send(subscription,JSON.stringify(payload),{vapidDetails:{subject,publicKey,privateKey},TTL:ttl,timeout:5000,urgency});sent++;}
+   catch(error){if([404,410].includes(error.statusCode))await database(`push_subscriptions?endpoint=eq.${encodeURIComponent(sub.endpoint)}`,{method:'DELETE',headers:{Prefer:'return=minimal'}});}
+  }));
+  return sent;
  }
  return async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
@@ -53,6 +67,24 @@ export function createPushHandler(env=process.env,{fetcher=fetch,send=(subscript
    else if(kind==='call'){if(event.status!=='ringing')return res.status(200).json({ok:true,sent:0});recipient=event.callee;message='You have an incoming call in BRO.';}
    else{message='There is a new message in city chat.';tab='world';}
    const key=`${kind}:${event.id}`;
+   // Message/call delivery is durable and server-triggered. Browser retries only
+   // wake the same queue; they cannot bypass its leases or create duplicate mail.
+   if(kind==='message'||kind==='call'){
+    try {
+     const configured=await database('rpc/notification_dispatch_configured',{method:'POST',body:'{}'});
+     await database('rpc/wake_notification_dispatch',{method:'POST',body:'{}'});
+     if(configured===true)return res.status(200).json({ok:true,queued:true,sent:0});
+     throw Error('notification_dispatch_not_configured');
+    } catch (wakeError) {
+     // Older deployments may not have pg_net/Vault wired yet. Deliver the
+     // immediate phone alert directly so a message/call is not silently lost.
+     console.warn('Notification queue wake failed; using direct delivery:',wakeError.message);
+     const senderName=kind==='call'?'Someone':'Someone';
+     const payload={title:kind==='call'?'📞 BRO · Incoming call':'💬 BRO · New message',body:kind==='call'?'Someone is calling you. Tap to answer.':`${senderName} sent you a message. Tap to open the chat.`,kind,stage:'immediate',tag:`bro-${key}`,url:kind==='call'?'/?app=1&incoming-call=1':'/?app=1&inbox=chats'};
+     const sent=await directDeliver(recipient,payload,key,{ttl:kind==='call'?45:3600,urgency:kind==='call'?'high':'normal'});
+     return res.status(200).json({ok:true,queued:false,sent});
+   }
+   }
    // Database uniqueness makes retries/replays across serverless instances safe.
    const claim=await fetcher(`${url}/rest/v1/push_deliveries`,{method:'POST',headers:{apikey:serviceKey,Authorization:`Bearer ${serviceKey}`,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({event_key:key}),signal:AbortSignal.timeout(7000)});
    if(claim.status===409)return res.status(200).json({ok:true,sent:0});

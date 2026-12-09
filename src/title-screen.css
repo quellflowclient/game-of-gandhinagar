@@ -99,7 +99,7 @@
 #landing .bro-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px max(var(--pad),env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left));color:var(--muted);font:500 12px/1.4 Inter,system-ui}
 #landing .bro-footer a{display:inline-flex;align-items:center;min-height:32px;color:var(--muted);text-decoration:none}
 #landing .bro-footer a:hover{color:var(--cream);text-decoration:underline}
-#landing .bro-footer nav{display:flex;align-items:center;gap:22px}
+#landing .bro-footer nav{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 22px}
 
 #landing button:focus-visible,#landing a:focus-visible{outline:3px solid var(--gold-hi);outline-offset:3px}
 

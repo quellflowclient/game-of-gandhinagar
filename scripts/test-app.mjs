@@ -35,6 +35,7 @@ const fetcher=async(url,options={})=>{
  if(url.endsWith('/auth/v1/user'))return Response.json({id:sender});
  if(url.includes('/messages?')){assert.equal(options.headers.Authorization,'Bearer user-token');return Response.json([{id:1,sender:eventSender,thread:'thread1',created_at:new Date().toISOString()}]);}
  if(url.includes('/waves?'))return Response.json([{id:2,sender:eventSender,target:other,created_at:new Date().toISOString()}]);
+ if(url.endsWith('/rpc/notification_dispatch_configured'))return Response.json(true);
  if(url.endsWith('/rpc/wake_notification_dispatch')){writes.push('wake');return Response.json(null);}
  if(url.includes('/threads?'))return Response.json([{a:sender,b:other}]);
  if(url.endsWith('/push_deliveries'))return new Response(null,{status:duplicate?409:201});

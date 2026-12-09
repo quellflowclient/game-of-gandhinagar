@@ -5,7 +5,7 @@ export const PLACES = [
   { id: "infocity", name: "Infocity", gu: "ઇન્ફોસિટી", kind: "business", hub: true,
     lat: 23.1933118, lon: 72.6348905, color: 0x4fa3d1,
     blurb: "IT parks, chai lari and long lunch breaks" },
-  { id: "daiict", name: "DAIICT", gu: "ડીએ-આઈઆઈસીટી", kind: "college", hub: true,
+  { id: "daiict", name: "DA-IICT · Dhirubhai Ambani University", gu: "ડીએ-આઈઆઈસીટી", kind: "college", hub: true,
     lat: 23.188408, lon: 72.6279691, color: 0x6a8dd8,
     blurb: "Coders, hostels and late-night labs" },
   { id: "nift", name: "NIFT", gu: "નિફ્ટ", kind: "college", hub: false,
@@ -17,10 +17,10 @@ export const PLACES = [
   { id: "gift", name: "GIFT City", gu: "ગિફ્ટ સિટી", kind: "business", hub: true,
     lat: 23.16465, lon: 72.68045, color: 0x2fb7a0,
     blurb: "Full mapped GIFT City boundary, buildings and streets" },
-  { id: "pdeu", name: "PDEU", gu: "પીડીઈયુ", kind: "college", hub: true,
+  { id: "pdeu", name: "PDEU · Pandit Deendayal Energy University", gu: "પીડીઈયુ", kind: "college", hub: true,
     lat: 23.1563544, lon: 72.6652774, color: 0xe08a3c,
     blurb: "Energy university on the knowledge corridor" },
-  { id: "pdpu-bridge", name: "PDPU Bridge", gu: "પીડીપીયુ બ્રિજ", kind: "bridge", hub: false,
+  { id: "pdpu-bridge", name: "PDEU Bridge (PDPU)", gu: "પીડીપીયુ બ્રિજ", kind: "bridge", hub: false,
     lat: 23.15136, lon: 72.67657, color: 0xf2b84b,
     blurb: "Cross the Sabarmati between PDEU and GIFT City" },
   { id: "akshardham", name: "Akshardham", gu: "અક્ષરધામ", kind: "temple", hub: true,
@@ -29,9 +29,9 @@ export const PLACES = [
   { id: "sarita", name: "Sarita Udyan", gu: "સરિતા ઉદ્યાન", kind: "park", hub: true,
     lat: 23.2026285, lon: 72.6598164, color: 0x5fae5a,
     blurb: "Riverside garden, green and quiet" },
-  { id: "indroda", name: "Indroda Park", gu: "ઇન્દ્રોડા પાર્ક", kind: "park", hub: true,
+  { id: "indroda", name: "Indroda Nature Park", gu: "ઇન્દ્રોડા નેચર પાર્ક", kind: "park", hub: true,
     lat: 23.192299, lon: 72.646802, color: 0x4d9a4a,
-    blurb: "Nature park with the dinosaur fossil park" },
+    blurb: "Nature park and dinosaur & fossil park" },
   { id: "punitvan", name: "Punit Van", gu: "પુનિત વન", kind: "park", hub: false,
     lat: 23.2169187, lon: 72.6676339, color: 0x67b863,
     blurb: "Botanical garden walks" },
@@ -65,7 +65,9 @@ export const hubs = () => placedPlaces().filter((p) => p.hub);
 export const placeById = (id) => PLACES.find((p) => p.id === id);
 
 // Home districts offered in the profile form.
-export const HOME_DISTRICTS = hubs().map((p) => p.name);
+// Profile home-area choices include named Gandhinagar landmarks even when a
+// location is not currently one of the five fully playable multiplayer hubs.
+export const HOME_DISTRICTS = PLACES.filter((p) => p.hub).map((p) => p.name);
 
 // Local metre coordinates (x east, z south), same projection as scripts/build-map.mjs.
 const ORIGIN = { lat: 23.195, lon: 72.645 };

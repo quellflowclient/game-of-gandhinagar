@@ -174,7 +174,7 @@ export function createTitleScreen({places,signedIn,onPlay,onSignIn,onSignUp,onCh
    h('section',{class:'bro-hero'},
     h('h1',{class:'bro-logo-wrap'},h('img',{class:'bro-logo',src:BRAND.logo,alt:BRAND.name,width:BRAND.logoWidth,height:BRAND.logoHeight,fetchpriority:'high'})),
     h('p',{class:'bro-tagline',lang:'gu'},'આપણું શહેર. આપણી રમત.'),
-    h('p',{class:'bro-lede'},'A living 3D Gandhinagar. Walk the streets, ride across the city, take the metro and meet real people.'),
+    h('p',{class:'bro-lede'},'A free 3D multiplayer browser game set in Gandhinagar, Gujarat. Walk the streets, ride, take the metro and meet real people.'),
     h('ul',{class:'bro-features','aria-label':'What you can do'},FEATURES.map(([key,label])=>h('li',{},icon(key),label)))),
    h('aside',{class:'bro-now','aria-label':'Starting area','aria-live':'polite'},
     h('span',{class:'bro-eyebrow'},icon('pin'),'Starting area'),
@@ -194,9 +194,11 @@ export function createTitleScreen({places,signedIn,onPlay,onSignIn,onSignUp,onCh
   h('footer',{class:'bro-footer'},
    h('a',{href:'https://www.openstreetmap.org/copyright',target:'_blank',rel:'noopener noreferrer'},'© OpenStreetMap contributors'),
    h('nav',{'aria-label':'Legal and support'},
+    h('a',{href:'/about',target:'_blank',rel:'noopener noreferrer'},'About BRO'),
     h('a',{href:'/privacy.html',target:'_blank',rel:'noopener noreferrer'},'Privacy'),
     h('a',{href:'/terms.html',target:'_blank',rel:'noopener noreferrer'},'Terms'),
-    h('a',{href:'mailto:support@gamail.com'},'Contact'))));
+    h('a',{href:`mailto:${BRAND.emails.support}`},'Support'),
+    h('a',{href:'/advertise',target:'_blank',rel:'noopener noreferrer'},'Advertise'))));
  document.body.append(root);
  if(!tourMode)preview=createTitleWorld({scene,renderer,follow,world,cityObj,metro,lowEnd,root,pauseButton:pause});
  select(selected);

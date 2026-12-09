@@ -1,5 +1,6 @@
 import defaults from '../data/game-defaults.json' with {type:'json'};
 import {BRAND} from '../brand.js';
+import {plainText} from '../ui/dom.js';
 export const CONTENT=structuredClone(defaults);
 export const defaultContent=()=>structuredClone(defaults);
 // Saved admin configurations may still contain the previous default position.
@@ -14,7 +15,7 @@ export function migrateSceneContent(config){
 const forbidden=new Set(['__proto__','prototype','constructor']);
 export function mutate(target,source){for(const key of Object.keys(target))if(!(key in source))delete target[key];for(const [key,value]of Object.entries(source)){if(forbidden.has(key))throw Error('Reserved property name.');if(Array.isArray(value)){if(!Array.isArray(target[key]))target[key]=[];target[key].splice(0,target[key].length,...structuredClone(value));}else if(value&&typeof value==='object'){if(!target[key]||typeof target[key]!=='object'||Array.isArray(target[key]))target[key]={};mutate(target[key],value);}else target[key]=value;}return target;}
 export const message=(template,values={})=>String(template??'').replace(/\{(\w+)\}/g,(all,key)=>values[key]??all);
-export const textLabel=value=>typeof value==='string'?(CONTENT.textOverrides[value]??value):value;
+export const textLabel=value=>typeof value==='string'?plainText(CONTENT.textOverrides[value]??value):value;
 export function validateContent(c){
  const errors=[],check=(ok,text)=>{if(!ok)errors.push(text);},number=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
  check(c?.version===1,'Unsupported content version.');
@@ -67,6 +68,6 @@ export async function loadGameContent(backend){
  try{const row=await backend.getGameContent();if(!row?.config)return;const config=migrateSceneContent(structuredClone(row.config)),errors=validateContent(config);if(errors.length)throw Error(errors[0]);mutate(CONTENT,config);}catch(e){console.warn('Game content defaults retained:',e.message);}
 }
 export function installTextOverrides(){
- const originals=new WeakMap(),apply=node=>{if(node.nodeType===Node.TEXT_NODE){const parent=node.parentElement;if(!parent||parent.closest('script,style,textarea,input,[contenteditable],#admin'))return;const original=originals.get(node)??node.nodeValue;originals.set(node,original);const key=original.trim(),label=CONTENT.textOverrides[key];if(label!=null){const next=original.replace(key,label);if(node.nodeValue!==next)node.nodeValue=next;}}else if(node.nodeType===Node.ELEMENT_NODE){for(const child of node.childNodes)apply(child);}};
+ const originals=new WeakMap(),apply=node=>{if(node.nodeType===Node.TEXT_NODE){const parent=node.parentElement;if(!parent||parent.closest('script,style,textarea,input,[contenteditable],#admin'))return;const original=originals.get(node)??node.nodeValue;originals.set(node,original);const key=original.trim(),label=CONTENT.textOverrides[key];if(label!=null){const next=original.replace(key,plainText(label));if(node.nodeValue!==next)node.nodeValue=next;}}else if(node.nodeType===Node.ELEMENT_NODE){for(const child of node.childNodes)apply(child);}};
  apply(document.body);new MutationObserver(records=>{for(const r of records){if(r.type==='characterData'){const original=originals.get(r.target),mapped=original&&CONTENT.textOverrides[original.trim()];if(mapped!=null&&r.target.nodeValue===original.replace(original.trim(),mapped))continue;originals.delete(r.target);apply(r.target);}else for(const node of r.addedNodes)apply(node);}}).observe(document.body,{subtree:true,childList:true,characterData:true});
 }

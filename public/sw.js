@@ -1,4 +1,4 @@
-const CACHE='bro-shell-v2',ASSETS='bro-runtime-v2';
+const CACHE='bro-shell-v3',ASSETS='bro-runtime-v3';
 // The shell makes the installed app open without a network. The rest of the
 // city is filled into ASSETS as it is used, including the map, models and
 // audio, so a phone does not need to download the whole 50 MB+ city up front.

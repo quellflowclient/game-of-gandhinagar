@@ -15,6 +15,7 @@ export function createVoice(app,{Peer=globalThis.RTCPeerConnection,media=navigat
  const audio=h('audio',{autoplay:true,playsinline:true}),bar=h('div',{class:'voice-call',hidden:true,'aria-label':'Voice call'});audio.volume=1;document.body.append(bar,audio);
  const me=()=>app.session?.userId;
  function render(message){
+  app.alerts?.call(starting?null:call,me());
   focus.hold(!!call||starting);focus.output(value=>{audio.muted=value;});
   bar.hidden=!call;document.body.classList.toggle('voice-ui-open',!!call||!!app.voiceRoom?.room);if(!call)return;
   const incoming=call.status==='ringing'&&call.callee===me();

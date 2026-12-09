@@ -161,12 +161,46 @@ export function openQuickJoin(app){
 // ---------- Optional detailed profile ----------
 export async function openProfile(app, startStep = 0) {
   if (!app.requireSignIn("set up your profile")) return;
-  const p = { ...(await app.backend.getMyProfile()) };
+  const serverProfile = { ...(await app.backend.getMyProfile()) };
+  const draftKey = `bro-profile-draft:${app.session.userId}`;
+  let savedDraft = null;
+  try { savedDraft = JSON.parse(localStorage.getItem(draftKey) || "null"); } catch {}
+  const p = { ...serverProfile, ...(savedDraft?.profile || {}) };
   p.links ||= {}; p.interests ||= []; p.reasons ||= []; p.hours ||= [];
   const twin = await app.backend.getTwin().catch(() => null);
   let step = startStep;
   const STEPS = 8;
   let appearanceEditor=null;
+  let dirty = !!savedDraft?.profile, saveTimer = 0, saveChain = Promise.resolve(), closed = false;
+
+  const profilePatch = () => {
+    const { id, residentNo, ...patch } = p;
+    return patch;
+  };
+  const keepDraft = () => {
+    try { localStorage.setItem(draftKey, JSON.stringify({ at: Date.now(), profile: profilePatch() })); } catch {}
+  };
+  const markDirty = () => {
+    dirty = true; keepDraft();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { void persist(true); }, 650);
+  };
+  async function persist(silent = false) {
+    if (!dirty) return saveChain;
+    const patch = profilePatch();
+    saveChain = saveChain.then(async () => {
+      try {
+        await app.backend.saveProfile(patch);
+        dirty = false;
+        try { localStorage.removeItem(draftKey); } catch {}
+        if (!silent && !closed) toast("Profile saved ✓", "good");
+      } catch (e) {
+        keepDraft();
+        if (!silent && !closed) toast(e.message, "bad");
+      }
+    });
+    return saveChain;
+  }
 
   const voiceBtn = (target, lang = "en-IN") => h("button", { type: "button", class: "btn voice", onclick: async () => {
     try { const said = await listen(lang); if (said) { target.value = said; target.dispatchEvent(new Event("input")); } } catch (e) { toast(e.message, "bad"); }
@@ -175,55 +209,51 @@ export async function openProfile(app, startStep = 0) {
   function stepNode() {
     switch (step) {
       case 0: {
-        const name = h("input", { type: "text", maxlength: 40, placeholder: "Your name", value: p.name || "", oninput: (e) => { p.name = e.target.value; } });
-        const role = h("input", { type: "text", maxlength: 80, placeholder: "What you do (Designer · Your company)", value: p.role || "", oninput: (e) => { p.role = e.target.value; } });
+        const name = h("input", { type: "text", maxlength: 40, placeholder: "Your name", value: p.name || "", oninput: (e) => { p.name = e.target.value; markDirty(); } });
+        const role = h("input", { type: "text", maxlength: 80, placeholder: "What you do (Designer · Your company)", value: p.role || "", oninput: (e) => { p.role = e.target.value; markDirty(); } });
         return h("div", {}, h("p", { class: "muted small" }, "Answer out loud, in English or Gujarati. We fill the form."),
           h("h3", {}, "TAMARU NAAM?"), name, voiceBtn(name), role, voiceBtn(role));
       }
       case 1: {
-        const line = h("input", { type: "text", maxlength: 120, placeholder: "e.g. Building a SaaS for schools, looking for a designer", value: p.oneLiner || "", oninput: (e) => { p.oneLiner = e.target.value; } });
+        const line = h("input", { type: "text", maxlength: 120, placeholder: "e.g. Building a SaaS for schools, looking for a designer", value: p.oneLiner || "", oninput: (e) => { p.oneLiner = e.target.value; markDirty(); } });
         return h("div", {}, h("h3", {}, "YOUR ONE-LINER"), h("p", { class: "muted small" }, "Shown in a bubble above your head. Say what you are building, selling or looking for."),
-          line, voiceBtn(line), h("h3", {}, "OPEN TO"), chips(OPEN_TO, [p.openTo || "walk"], { onChange: ([v]) => { p.openTo = v; } }));
+          line, voiceBtn(line), h("h3", {}, "OPEN TO"), chips(OPEN_TO, [p.openTo || "walk"], { onChange: ([v]) => { p.openTo = v; markDirty(); } }));
       }
       case 2:
         return h("div", {}, h("h3", {}, "TAMNE SHU GAME CHHE?"),
           h("p", { class: "muted small" }, `What are you into? Pick up to ${LIMITS.maxInterests}. The city uses this to find your kind of people.`),
-          chips(INTERESTS, p.interests, { max: LIMITS.maxInterests, onChange: (v) => { p.interests = v; } }));
+          chips(INTERESTS, p.interests, { max: LIMITS.maxInterests, onChange: (v) => { p.interests = v; markDirty(); } }));
       case 3:
         return h("div", {}, h("h3", {}, "AHIN KEM AAVYA?"), h("p", { class: "muted small" }, `What are you here for? Pick up to ${LIMITS.maxReasons}.`),
-          chips(REASONS, p.reasons, { max: LIMITS.maxReasons, onChange: (v) => { p.reasons = v; } }));
+          chips(REASONS, p.reasons, { max: LIMITS.maxReasons, onChange: (v) => { p.reasons = v; markDirty(); } }));
       case 4: {
-        const li = h("input", { type: "text", maxlength: 100, placeholder: "LinkedIn profile URL or name", value: p.links.linkedin || "", oninput: (e) => { p.links.linkedin = e.target.value.trim(); } });
-        const ig = h("input", { type: "text", maxlength: 60, placeholder: "Instagram handle", value: p.links.instagram || "", oninput: (e) => { p.links.instagram = e.target.value.trim(); } });
+        const li = h("input", { type: "text", maxlength: 100, placeholder: "LinkedIn profile URL or name", value: p.links.linkedin || "", oninput: (e) => { p.links.linkedin = e.target.value.trim(); markDirty(); } });
+        const ig = h("input", { type: "text", maxlength: 60, placeholder: "Instagram handle", value: p.links.instagram || "", oninput: (e) => { p.links.instagram = e.target.value.trim(); markDirty(); } });
         return h("div", {}, h("h3", {}, "HOW CAN PEOPLE REACH YOU?"), h("p", { class: "muted small" }, "Shown to signed-in people who open your profile. Never to people you block."), li, ig);
       }
       case 5: {
-        appearanceEditor=createCharacterEditor(app,p);
+        appearanceEditor=createCharacterEditor(app,p,()=>markDirty());
         return appearanceEditor.node;
       }
       case 6:
         return h("div", {}, h("h3", {}, "WHERE AND WHEN?"), h("h3", { class: "sub" }, "HOME DISTRICT"),
-          chips(HOME_DISTRICTS, [p.home || HOME_DISTRICTS[0]], { onChange: ([v]) => { p.home = v; } }),
-          h("h3", { class: "sub" }, "USUALLY HERE"), chips(TIMES, p.hours, { max: 4, onChange: (v) => { p.hours = v; } }));
+          chips(HOME_DISTRICTS, [p.home || HOME_DISTRICTS[0]], { onChange: ([v]) => { p.home = v; markDirty(); } }),
+          h("h3", { class: "sub" }, "USUALLY HERE"), chips(TIMES, p.hours, { max: 4, onChange: (v) => { p.hours = v; markDirty(); } }));
       case 7: {
-        const vis = h("input", { type: "checkbox", checked: p.visible !== false, onchange: (e) => { p.visible = e.target.checked; } });
-        const mail = h("input", { type: "checkbox", checked: p.emailAlerts !== false, onchange: (e) => { p.emailAlerts = e.target.checked; } });
+        const vis = h("input", { type: "checkbox", checked: p.visible !== false, onchange: (e) => { p.visible = e.target.checked; markDirty(); } });
+        const mail = h("input", { type: "checkbox", checked: p.emailAlerts !== false, onchange: (e) => { p.emailAlerts = e.target.checked; markDirty(); } });
         return h("div", {}, h("h3", {}, "WHO CAN SEE YOU?"),
           h("label", { class: "check" }, vis, " Show me to other people"),
-          h("label", { class: "check" }, mail, " Email me when someone waves or wants to connect"));
+          h("label", { class: "check" }, mail, " Email me if a private message stays unread for 5 hours"));
       }
     }
   }
 
   async function save(next) {
     if (!p.name?.trim()) { step = 0; render(); return toast("Add your name first."); }
-    try {
-      const { id, residentNo, ...patch } = p;
-      await app.backend.saveProfile(patch);
-      await app.refreshMe();
-      toast("Saved ✓", "good");
-      if (next) { step = Math.min(STEPS - 1, step + 1); render(); }
-    } catch (e) { toast(e.message, "bad"); }
+    await persist(false);
+    await app.refreshMe();
+    if (next) { step = Math.min(STEPS - 1, step + 1); render(); }
   }
 
   function render() {
@@ -236,13 +266,13 @@ export async function openProfile(app, startStep = 0) {
       h("button", { type: "button", class: "twin-line", onclick: () => openTwin(app) }, "🪞 ",
         twin?.enabled ? "Your AI twin is on" : "Your AI twin is off", h("span", { class: "muted small" }, " · An AI that answers members for you while you are away. Teach it →")),
       h("div", { class: "row" },
-        step > 0 ? h("button", { type: "button", class: "btn", onclick: () => { step--; render(); } }, "◀ BACK") : null,
+        step > 0 ? h("button", { type: "button", class: "btn", onclick: async () => { await persist(true); step--; render(); } }, "◀ BACK") : null,
         h("button", { type: "button", class: "btn primary", onclick: () => save(false) }, "SAVE"),
-        step < STEPS - 1 ? h("button", { type: "button", class: "btn", onclick: () => { step++; render(); } }, "NEXT ▸") : null),
-      h("button", { type: "button", class: "link", onclick: async () => { await app.backend.signOut(); closePanel(); app.onSignedOut(); } }, "Sign out")));
+        step < STEPS - 1 ? h("button", { type: "button", class: "btn", onclick: () => save(true) }, "NEXT ▸") : null),
+      h("button", { type: "button", class: "link", onclick: async () => { await persist(true); await app.backend.signOut(); closePanel(); app.onSignedOut(); } }, "Sign out")));
     appearanceEditor?.mount();
   }
-  openPanel("👤 YOUR PROFILE", h("div", {}),{onClose:()=>appearanceEditor?.dispose()});
+  openPanel("👤 YOUR PROFILE", h("div", {}),{onClose:()=>{closed=true;clearTimeout(saveTimer);void persist(true);appearanceEditor?.dispose();}});
   render();
 }
 
@@ -341,6 +371,7 @@ export async function openAccount(app) {
       row("🪞", "AI twin", "What your twin says when you are away", () => openTwin(app)),
       row("🧑", "Character", "Look, clothes and skin tone", () => openProfile(app, 5)),
       row("👁", "Visibility", "Who can see you, email alerts", () => openProfile(app, 7)),
+      row('✉','Help & support','Questions, account help and advertising',()=>app.open('support')),
       row("🔒", "Privacy & rules", "How your data is used", () => window.open("/privacy.html", "_blank"))),
     h("button", { type: "button", class: "btn wide acct-out", onclick: async () => { try { await app.backend.signOut(); closePanel(); app.onSignedOut?.(); toast("Signed out."); } catch (e) { toast(e.message, "bad"); } } }, "Sign out")));
 }

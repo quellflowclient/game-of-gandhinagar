@@ -45,7 +45,7 @@ export async function openCard(app, target) {
     actions.append(h("button", { type: "button", class: "btn primary", onclick: () => openThread(app, full) }, "💬 Connect"));
     if (twin?.enabled) actions.append(h("button", { type: "button", class: "btn", onclick: () => openTwinChat(app, full, twin) }, "🪞 Talk to their AI twin"));
     if (online && app.voice) actions.append(h('button',{type:'button',class:'btn',onclick:()=>app.voice.start(full)},'🎙 Voice call'));
-    if (target.x != null) actions.append(h("button", { type: "button", class: "btn", onclick: () => { closePanel(); app.goNear(target.x, target.z); } }, "Go nearby"));
+    if (target.x != null || target.place) actions.append(h("button", { type: "button", class: "btn", onclick: () => app.goToPlayer(target) }, "📍 Go to them"));
   }
 
   const about = full.about || {};
@@ -54,7 +54,7 @@ export async function openCard(app, target) {
     h("div", { class: "card-head" }, avatarDot(full.name, ai),
       h("div", {}, h("div", { class: "nm" }, ai ? h("i", { class: "ai-badge" }, "AI") : null, full.name),
         h("div", { class: "muted" }, full.role || "Gandhinagari"),full.campaignId?campaignBadge(full.plan):null,
-        online ? h("div", { class: "here" }, "● HERE NOW") : !ai ? h("div", { class: "muted small" }, "Away") : null)),
+        online ? h("div", { class: "here" }, `● HERE NOW${target.placeName || target.place ? ` · ${target.placeName || target.place}` : ""}`) : !ai ? h("div", { class: "muted small" }, "Away") : null)),
     chipOf(full.openTo) ? h("div", { class: "chip" }, chipOf(full.openTo)) : null,
     full.oneLiner ? h("p", { class: "says" }, "“", full.oneLiner, "”") : null,
     ai ? h("p", { class: "muted small" }, full.campaignId ? `Sponsored AI representative · ${full.company}. Talks only about this campaign.` : "AI resident. Keeps the streets lively; replies are written by AI.") : null,
@@ -236,7 +236,7 @@ export async function openFind(app) {
       h("h3", {}, `NEAREST FIRST · ${onlineRows.length + nearbyAi.length + everyone.length}`),
       h("h3", { class: "sec" }, "ONLINE NOW · GO AND TALK"),
       onlineRows.length ? onlineRows.map(({ m, dir }) => h("div", { class: "row-wrap" }, row(m, `${m.placeName || ""} · ${dir.text}`),
-        h("button", { type: "button", class: "btn sm", onclick: () => { closePanel(); app.goNear(m.x, m.z); } }, "🎙 GO AND TALK ▸")))
+        h("button", { type: "button", class: "btn sm", onclick: () => app.goToPlayer(m) }, "📍 GO TO THEM ▸")))
         : h("p", { class: "muted small" }, "Nobody else is online right now. Open the app in a second tab to test (demo mode)."),
       forYou.length ? [h("h3", { class: "sec" }, "✨ FOR YOU · TAMARA JEVA LOKO"),
         forYou.map((p) => row(p, (p.interests || []).some((i) => me.interests?.includes(i)) ? "✨ You share interests" : "✨ Open to what you are looking for"))] : null,
@@ -255,22 +255,27 @@ export async function openFind(app) {
 
 // ---------- Online now ----------
 export function openOnline(app) {
-  const body=h('div',{});let signature='',off=()=>{},timer=0;
+  const body=h('div',{});let signature='',off=()=>{},timer=0,list=[];
+  async function load(){
+    try { list = await app.backend.listOnline?.() || app.presenceMembers(); }
+    catch { list = app.presenceMembers(); }
+    signature='';render();
+  }
   function render(){
-    const list=app.presenceMembers(),summary=app.onlineSummary();
+    const summary=app.onlineSummary();
     const key=JSON.stringify([summary.total,!!app.session,list.map(p=>[p.userId,p.name,p.role,p.place])]);
     if(key===signature)return;signature=key;
     const status=summary.total==null?(app.session?'Online data is temporarily unavailable. Try Refresh.':'Sign in to see live players.'):
       `${summary.total} player${summary.total===1?'':'s'} online across the city`;
     body.replaceChildren(h('p',{role:'status',class:'online-total'},status),
       summary.total!=null?h('p',{class:'muted small'},'Signed-in players with a visible profile, including you. AI characters and uncounted visitors are separate.'):null,
-      ...list.map(m=>h('div',{class:'person-row static'},avatarDot(m.name),h('div',{class:'grow'},h('div',{class:'nm'},m.name),h('div',{class:'muted small'},[m.role,m.placeName].filter(Boolean).join(' · '))),h('button',{type:'button',class:'btn sm',onclick:()=>{closePanel();app.goNear(m.x,m.z);}},'Go and talk ▸'))),
+      ...list.map(m=>h('div',{class:'person-row static',role:'button',tabindex:'0',onclick:()=>openCard(app,m)},avatarDot(m.name),h('div',{class:'grow'},h('div',{class:'nm'},m.name),h('div',{class:'muted small'},[m.role,m.placeName||m.place].filter(Boolean).join(' · '))),h('button',{type:'button',class:'btn sm',onclick:e=>{e.stopPropagation();app.goToPlayer(m);}},'📍 Go to them'))),
       !list.length&&summary.total!=null?h('p',{class:'muted'},summary.total>1?'Other players are outside your nearby list. Travel to meet them.':'No other visible players are nearby yet.'):null,
-      app.session?h('button',{type:'button',class:'btn',onclick:async event=>{event.target.disabled=true;try{await app.backend.refreshNearby();signature='';render();}finally{event.target.disabled=false;}}},'Refresh'):h('button',{type:'button',class:'btn primary',onclick:()=>app.requireSignIn('see live players')},'Sign in'));
+      app.session?h('button',{type:'button',class:'btn',onclick:async event=>{event.target.disabled=true;try{await app.backend.refreshNearby();await load();}finally{event.target.disabled=false;}}},'Refresh'):h('button',{type:'button',class:'btn primary',onclick:()=>app.requireSignIn('see live players')},'Sign in'));
   }
   openPanel('Online now',body,{onClose:()=>{off();clearInterval(timer);}});
   off=app.backend.onPresence(render)||off;render();
-  if(app.session){void app.backend.refreshNearby().then(render).catch(()=>{});timer=setInterval(()=>{void app.backend.refreshNearby().then(render).catch(()=>{});},5000);}
+  if(app.session){void app.backend.refreshNearby().then(load).catch(load);timer=setInterval(()=>{void app.backend.refreshNearby().then(load).catch(load);},5000);}
 }
 
 // ---------- Connections and chats ----------
@@ -282,11 +287,14 @@ export async function openChats(app, tab = "chats") {
     console.warn("listConnections failed:", e);
     return { chats: [], requests: [], sent: [] };
   });
-  const body = h("div", {});
+  const body = h("div", {}); let query = "";
   const render = () => {
-    const rows = data[tab];
+    const needle = query.trim().toLowerCase();
+    const rows = data[tab].filter(r => !needle || [r.other.name, r.other.role, r.other.oneLiner, r.last?.text].some(v => String(v || "").toLowerCase().includes(needle)));
     body.replaceChildren(
-      h('div',{class:'chat-channels'},h('button',{type:'button',onclick:()=>openAiDirectory(app)},'AI assistants'),h('button',{type:'button',onclick:()=>openWorld(app)},'City chat'),h('button',{type:'button',class:'on','aria-current':'page'},'Private chats')),
+      h('div',{class:'chat-channels'},h('button',{type:'button',onclick:()=>openAiDirectory(app)},'AI assistants'),h('button',{type:'button',onclick:()=>openWorld(app)},'City chat'),h('button',{type:'button',class:'on','aria-current':'page'},'Private chats'),h('button',{type:'button',onclick:()=>openFind(app)},'Find people')),
+      h('input',{type:'search',class:'chat-search',placeholder:'Search chats by name…',value:query,oninput:e=>{query=e.target.value;render();}}),
+      h('p',{class:'muted small'},'Use Find people to see everyone using BRO and send a connection request.'),
       h("div", { class: "tabs" }, ["chats", "requests", "sent"].map((t) => h("button", { type: "button", class: t === tab ? "on" : "", onclick: () => { tab = t; render(); } },
         `${t.toUpperCase()}${data[t].length ? " " + data[t].length : ""}`))),
       rows.length ? rows.map((r) => h("div", { class: "person-row static" }, avatarDot(r.other.name),
@@ -308,10 +316,13 @@ export async function openThread(app, other) {
   const log = h("div", { class: "chat-log" });
   const input = h("input", { type: "text", placeholder: "👋 Hi! Saw you in the city. Kem cho?", maxlength: 500 });
   async function load() {
-    const msgs = await app.backend.getMessagesWith(other.id).catch(() => []);
+    let msgs;try{msgs=await app.backend.getMessagesWith(other.id);}catch{return;}
+    if(app.openThreadKey!==key)return;
     log.replaceChildren(...msgs.map((m) => h("div", { class: `msg ${m.from === app.session.userId ? "me" : "them"}` }, m.text, h("i", {}, ago(m.at)))));
     if (!msgs.length) log.append(h("p", { class: "muted small" }, "Your first message is a connect request. You can send up to 3 before they reply. No phone numbers, emails or links."));
     log.scrollTop = log.scrollHeight;
+    const received=msgs.filter(m=>m.from===other.id).at(-1);
+    if(received&&!document.hidden)void app.backend.markMessagesRead?.(other.id,received.id).catch(e=>console.warn('Message read receipt:',e.message));
   }
   async function send() {
     const text = input.value.trim() || "👋 Hi! Saw you in the city. Kem cho?";
@@ -330,9 +341,11 @@ export async function openThread(app, other) {
     h("div", { class: "row small-links" },
       h("button", { type: "button", class: "link", onclick: () => openCard(app, other) }, "View profile"),
       h("button", { type: "button", class: "link", onclick: () => reportFlow(app, other) }, "Report"))),
-    { onClose: () => { app.openThreadKey = null; } });
+    { onClose: () => { app.openThreadKey = null;document.removeEventListener('visibilitychange',visible); } });
   app.openThreadKey = key;
   app.reloadThread = load;
+  function visible(){if(!document.hidden&&app.openThreadKey===key)void load();}
+  document.addEventListener('visibilitychange',visible);
   load();
 }
 

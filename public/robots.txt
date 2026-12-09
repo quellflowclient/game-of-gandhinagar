@@ -1,0 +1,7 @@
+# Public game information is available to search engines and search agents.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+Sitemap: https://www.beyond-reality.online/sitemap.xml

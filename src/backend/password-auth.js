@@ -39,8 +39,10 @@ export function createPasswordAuth(client,{loc=globalThis.location,storage=globa
   async updatePassword(password){
    if(!(await this.recoveryState()).active)throw Error('Open a fresh password reset link from your email.');
    unwrap(await client.auth.updateUser({password:accountPassword(password)}));mark(false);
-   const result=await client.auth.signOut({scope:'global'});
-   return {signedOut:!result.error};
+   // The recovery link has already authenticated this browser. Keep that
+   // session so saving the password can take the player straight into BRO.
+   const result=await client.auth.signOut({scope:'others'});
+   return {otherSessionsSignedOut:!result.error};
   },
   async cancelRecovery(){mark(false);await client.auth.signOut({scope:'local'});}
  };

@@ -1,0 +1,19 @@
+# BRO — Beyond Reality Online
+
+> A free 3D multiplayer browser game inspired by Gandhinagar, Gujarat, India.
+
+Canonical website: https://www.beyond-reality.online/
+
+## Public pages
+- [Play BRO](https://www.beyond-reality.online/): Open the browser game. JavaScript, WebGL 2 and internet are required to play.
+- [About BRO](https://www.beyond-reality.online/about): Virtual destinations, player features, AI characters and contact details.
+- [How to play](https://www.beyond-reality.online/how-to-play): Visitor access, accounts, controls, vehicles, chat and notifications.
+- [Advertising](https://www.beyond-reality.online/advertise): Virtual business placements, sponsored AI representatives and partnership enquiries.
+- [Privacy](https://www.beyond-reality.online/privacy.html)
+- [Terms](https://www.beyond-reality.online/terms.html)
+
+## Context
+Starting areas: LDRP-ITR, GIFT City, Mahatma Mandir, Swarnim Park and Swagat Mall. These are virtual interpretations; BRO is independent of the real institutions and is not a navigation or travel guide. AI characters are labelled automated and may be inaccurate.
+
+Support: support@beyond-reality.online
+Advertising and partnerships: marketing@beyond-reality.online

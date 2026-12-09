@@ -64,7 +64,7 @@ function startMovement(epoch){
 }
 const presenceFns = [];
 const messageFns = [], worldFns = [], waveFns = [], planFns = [];
-const callFns=[],signalFns=[];
+const callFns=[],signalFns=[],groupCallFns=[];
 const sessionValue = s => s?.user?.email_confirmed_at ? { userId:s.user.id, contact:s.user.email } : null;
 const emitPresence = () => presenceFns.forEach(fn => fn(online));
 const missingFn = e => /PGRST202|Could not find the function|does not exist/i.test(`${e?.code||''} ${e?.message||''}`);
@@ -148,6 +148,7 @@ function openInbox(userId) {
   inbox.on('broadcast',{event:'wave'},({payload:w})=>waveFns.forEach(fn=>fn(w)));
   inbox.on('broadcast',{event:'call'},({payload:c})=>callFns.forEach(fn=>fn(c)));
   inbox.on('broadcast',{event:'signal'},({payload:s})=>signalFns.forEach(fn=>fn(s)));
+  inbox.on('broadcast',{event:'group-call'},({payload:g})=>groupCallFns.forEach(fn=>fn(g)));
   inbox.subscribe(status=>{inboxLive=status==='SUBSCRIBED'; if(!inboxLive)pollInbox();});
 }
 let visibilityBound=false, legacyEvents=null;
@@ -259,6 +260,10 @@ export const supabase = {
   onPresence(fn) { presenceFns.push(fn);return()=>{const i=presenceFns.indexOf(fn);if(i>=0)presenceFns.splice(i,1);}; },
   onlineSummary(){return onlineSummary({members:online,counts,updatedAt:rosterAt});},
   presenceList() { return online; },
+  async listOnline() {
+    const result = ok(await sb.rpc('online_players_near', { pp: null, px: null, pz: null }));
+    return (result?.players || []).filter(p => p.userId !== state?.userId);
+  },
   placeCounts() { return counts; },
   // Consented GPS location; only admins can read it (admin_locations).
   async updateLocation(lat,lng,accuracy){ok(await sb.rpc("update_my_location",{plat:lat,plng:lng,pacc:accuracy??null}));},
@@ -273,6 +278,10 @@ export const supabase = {
     return {send:payload=>ch.send({type:'broadcast',event:'signal',payload}),leave:()=>{ch.untrack().catch(()=>{});sb.removeChannel(ch);}};
   },
   onCall(fn){callFns.push(fn);},onVoiceSignal(fn){signalFns.push(fn);},
+  async sendGroupCallEvent(target,payload){
+    return ok(await sb.rpc('send_group_call_event',{target,event_type:payload.type,payload:{...payload,to:target,from:state?.userId}}));
+  },
+  onGroupCall(fn){groupCallFns.push(fn);return()=>{const i=groupCallFns.indexOf(fn);if(i>=0)groupCallFns.splice(i,1);};},
   async incomingCall(){const id=await me();if(!id)return null;return ok(await sb.from('voice_calls').select('*').eq('callee',id).eq('status','ringing').gte('created_at',new Date(Date.now()-45000).toISOString()).order('created_at',{ascending:false}).limit(1).maybeSingle());},
   async startCall(target){const row=ok(await sb.rpc('start_voice_call',{target}));void pushEvent('call',row);return row;},
   async setCall(id,status){return ok(await sb.rpc('set_voice_call',{cid:id,next_status:status}));},
@@ -319,6 +328,7 @@ export const supabase = {
     const t = ok(await sb.from("threads").select("id").eq("a", a).eq("b", b).maybeSingle());
     return t ? this.getMessages(t.id) : [];
   },
+  async markMessagesRead(otherId,throughId){ok(await sb.rpc('mark_messages_read',{other_user:otherId,through_message:throughId}));},
   onMessage(fn) {
     messageFns.push(fn);
   },

@@ -13,7 +13,7 @@ export async function startAccount(){
  const recovering=mode==='reset'||mode==null;
  if(recovering){
   let state;try{state=await backend.recoveryState();}catch{state={active:false};}
-  openResetPassword(app,{email:state.email,error:!state.active,onDone:()=>navigate(state.active?'signin':'forgot'),onCancel:()=>{void backend.cancelRecovery?.().finally(()=>location.replace('/'));}});
+  openResetPassword(app,{email:state.email,error:!state.active,onDone:()=>navigate('forgot'),onCancel:()=>{void backend.cancelRecovery?.().finally(()=>location.replace('/'));}});
  }else{
   if(mode==='forgot')openForgotPassword(app);
   else if(mode==='signup')openSignUp(app);

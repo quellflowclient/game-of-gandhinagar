@@ -84,14 +84,17 @@ function openAuth(app,{mode='signin',reason,email=''}={}){
 export function openResetPassword(app,{email='',error:invalid=false,onDone=()=>{},onCancel=()=>{}}={}){
  let busy=false,active=true,finished=false;
  const password=passwordField('New password','reset-password','new-password'),confirm=passwordField('Confirm new password','reset-password-confirm','new-password');
- const error=h('p',{class:'auth-error',role:'alert'}),submit=h('button',{type:'submit',class:'btn primary wide'},'Save new password');
+ const error=h('p',{class:'auth-error',role:'alert'}),submit=h('button',{type:'submit',class:'btn primary wide'},'Save password and sign in');
  const body=h('form',{class:'auth',id:'account-reset',method:'post',onsubmit:async event=>{
   event.preventDefault();if(busy||!active)return;error.textContent='';
   try{accountPassword(password.input.value);if(password.input.value!==confirm.input.value)throw Error('Passwords do not match.');}catch(e){error.textContent=e.message;return;}
   busy=true;submit.disabled=true;submit.textContent='Saving…';
-  try{const result=await app.backend.updatePassword(password.input.value);password.input.value=confirm.input.value='';if(active){finished=true;setPanelBody(h('div',{class:'auth'},h('h3',{},'Password updated'),h('p',{role:'status'},result?.signedOut===false?'Your password was saved. Other sessions could not be signed out. Check your connection and sign out from Profile.':'Sign in with your new password. Your saved character is still there.'),h('button',{type:'button',class:'btn primary',onclick:onDone},'Continue to sign in')));}}
-  catch(e){if(active){error.textContent=authMessage(e);submit.disabled=false;submit.textContent='Save new password';}}finally{busy=false;}
- }},h('div',{class:'auth-hero'},h('h3',{},invalid?'This reset link has expired':'Choose a new password'),h('p',{class:'muted'},invalid?'Request a new link and open the latest email.':'Use 8–128 characters. Your browser can offer to update your saved password.')),
+  try{
+   const result=await app.backend.updatePassword(password.input.value);password.input.value=confirm.input.value='';
+   if(active){finished=true;closePanel();toast(result?.otherSessionsSignedOut===false?'Password saved. Other devices could not be signed out.':'Password updated. You are signed in.',result?.otherSessionsSignedOut===false?'bad':'good');try{await app.onSignedIn();}catch(e){toast(e?.message||'You are signed in. Open the game to continue.','bad');}}
+  }
+  catch(e){if(active){error.textContent=authMessage(e);submit.disabled=false;submit.textContent='Save password and sign in';}}finally{busy=false;}
+ }},h('div',{class:'auth-hero'},h('h3',{},invalid?'This reset link has expired':'Choose a new password'),h('p',{class:'muted'},invalid?'Request a new link and open the latest email.':'Use 8–128 characters. Saving your password signs you in automatically.')),
  ...(!invalid?[h('label',{class:'auth-label'},'Email address',h('input',{name:'email',type:'email',autocomplete:'username',value:email,readonly:true,'aria-label':'Email address'})),password.node,confirm.node,submit,error]:[h('button',{type:'button',class:'btn primary',onclick:onDone},'Request a new reset link')]));
  openPanel('Reset password',body,{onClose:()=>{active=false;password.input.value=confirm.input.value='';if(!finished)onCancel();}});
 }

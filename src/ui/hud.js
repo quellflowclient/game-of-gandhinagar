@@ -72,6 +72,7 @@ export function createHud({ open, act }) {
     ["People", [["💬","AI chat","ai"],["🌍","City chat","world"],["🤝","Private chats","chats"],["🔍","Find people","find"],["👥","Online now","online"]]],
     ["Explore", [["🗺","City map","map"],["♫","Concerts & club","events"],["🚗","Choose ride","vehicles"]]],
     ["Settings", [["✥","Controls","controls"],["◉","Camera","camera"],["🔊","Sound","sound"],["↓","App & notifications","install"],["🕒","Time & weather","time"],["⛶","Fullscreen","fullscreen"]]],
+    ['Contact', [['✉','Help & support','support'],['📣','Advertise with BRO','ads']]],
   ];
   const moreBadges = {},menuButtons={};
   const more = h("div", { class: "more glass city-menu", hidden: true, id:"game-hub", role: "dialog", 'aria-modal':'true', "aria-label": "Game menu" },

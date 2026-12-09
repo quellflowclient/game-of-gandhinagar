@@ -11,7 +11,7 @@ import {onlineSummary} from './online-summary.js';
 const DB_KEY = "gnr-db-v1";
 const SESSION_KEY = "gnr-session";
 const bc = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("gnr-realtime") : null;
-const handlers = { presence: [], message: [], world: [], wave: [], plans: [], auth: [] };
+const handlers = { presence: [], message: [], world: [], wave: [], groupCall: [], plans: [], auth: [] };
 
 const now = () => Date.now();
 const DAY = 86400000;
@@ -168,6 +168,11 @@ export const local = {
     this._prune();
     return [...this._presence.values()];
   },
+  listOnline() {
+    this._prune();
+    const me = session()?.userId;
+    return this.presenceList().filter(p => p.userId && p.userId !== me && p.name);
+  },
 
   // ---------- waves ----------
   async wave(toId) {
@@ -185,6 +190,11 @@ export const local = {
     return w;
   },
   onWave(fn) { handlers.wave.push(fn); },
+  async sendGroupCallEvent(target,payload) { emit("groupCall",{...payload,to:target,from:session()?.userId}); },
+  onGroupCall(fn) {
+    const handler=p=>{if(p?.to===session()?.userId)fn(p);};handlers.groupCall.push(handler);
+    return()=>{const i=handlers.groupCall.indexOf(handler);if(i>=0)handlers.groupCall.splice(i,1);};
+  },
 
   // ---------- connections and chat ----------
   async sendRequest(toId, text) {

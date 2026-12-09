@@ -10,6 +10,7 @@ export function createRenderVoice(app,{media=globalThis.navigator?.mediaDevices,
   const bar=h('div',{class:'voice-call',hidden:true,'aria-label':'Voice call'});document.body.append(bar);
   const me=()=>app.session?.userId;
   function render(message){
+    app.alerts?.call(starting?null:call,me());
     focus.hold(!!call||starting);focus.output(value=>audio?.setOutputMuted?.(value));
     bar.hidden=!call;document.body.classList.toggle('voice-ui-open',!!call||!!app.voiceRoom?.room);if(!call)return;
     const incoming=call.status==='ringing'&&call.callee===me();
@@ -109,7 +110,7 @@ export function createRenderVoiceRoom(app,{media=globalThis.navigator?.mediaDevi
   const backend=app.backend;if(!backend.voiceRoom)return null;
   const focus=createVoiceFocus(app);
   const bar=mount?h('div',{class:'voice-call voice-room',hidden:true,'aria-label':'Table voice'}):null;if(bar)document.body.append(bar);
-  let room=null,label='',joining=false,stream=null,audio=null,link=null,muted=false,members=[],epoch=0,retry=null,state={},queue=Promise.resolve();
+  let room=null,label='',ownerId=null,joining=false,stream=null,audio=null,link=null,muted=false,members=[],epoch=0,retry=null,state={},queue=Promise.resolve();
   const peers=new Map(),speaking=new Set(),me=()=>app.session?.userId;
   function render(){
     focus.hold(!!room||joining);focus.output(value=>audio?.setOutputMuted?.(value));
@@ -139,9 +140,9 @@ export function createRenderVoiceRoom(app,{media=globalThis.navigator?.mediaDevi
   async function leave(silent=false){
     epoch++;joining=false;clearInterval(retry);link?.leave();link=null;
     const old=audio;audio=null;void old?.close();stream?.getTracks().forEach(t=>t.stop());stream=null;
-    room=null;muted=false;members=[];peers.clear();state={};queue=Promise.resolve();render();if(!silent)toast('Table voice band.');
+    room=null;ownerId=null;muted=false;members=[];peers.clear();state={};queue=Promise.resolve();render();if(!silent)toast('Table voice band.');
   }
-  async function join(id,name='Table voice'){
+  async function join(id,name='Table voice',{ownerId:requestedOwner}={}){
     if(!app.requireSignIn?.('table voice'))return false;if(room===id)return true;if(joining)return false;
     if(app.voice?.active){toast('Pehle current call khatam karo.');return false;}
     await leave(true);const ticket=epoch,owner=me();joining=true;render();let acquired;
@@ -151,7 +152,7 @@ export function createRenderVoiceRoom(app,{media=globalThis.navigator?.mediaDevi
       if(ticket!==epoch){acquired.getTracks().forEach(t=>t.stop());return false;}stream=acquired;
       const session=await Audio({backend,userId:owner,kind:'table',id,stream,onState:next=>{if(ticket===epoch){state=next;render();}}});
       if(ticket!==epoch){void session.close();return false;}
-      audio=session;room=id;label=name;members=[owner];joining=false;
+      audio=session;room=id;ownerId=requestedOwner||owner;label=name;members=[owner];joining=false;
       link=backend.voiceRoom(id,{userId:owner,name:app.me?.name||'Player'},{onPeers,onSignal});
       retry=setInterval(()=>{if(me()!==owner){void leave(true);return;}announce();},6000);
       render();toast('Table voice on.');return true;
@@ -162,5 +163,7 @@ export function createRenderVoiceRoom(app,{media=globalThis.navigator?.mediaDevi
   }
   function toggleMute(){muted=!muted;stream?.getAudioTracks().forEach(t=>t.enabled=!muted);audio?.mute(muted);render();}
   globalThis.addEventListener?.('pagehide',()=>void leave(true));
-  return {join,leave,toggleMute,get room(){return room;},get members(){return members;},get muted(){return muted;},get peers(){return peers;},speaking};
+  async function invite(targetIds,tableLabel=label){if(!room||ownerId!==me())return false;const ids=[...new Set((Array.isArray(targetIds)?targetIds:[targetIds]).filter(id=>id&&id!==me()))];await Promise.all(ids.map(id=>backend.sendGroupCallEvent?.(id,{type:'invite',roomId:room,label:tableLabel,ownerId,ownerName:app.me?.name||'Player',expiresAt:Date.now()+45000})));return ids.length>0;}
+  async function requestJoin(target,tableLabel=label){if(!target||!backend.sendGroupCallEvent)return false;await backend.sendGroupCallEvent(target,{type:'request',roomId:room,label:tableLabel,requesterId:me(),requesterName:app.me?.name||'Player',expiresAt:Date.now()+45000});return true;}
+  return {join,leave,toggleMute,invite,requestJoin,get room(){return room;},get ownerId(){return ownerId;},get isOwner(){return !!room&&ownerId===me();},get members(){return members;},get muted(){return muted;},get peers(){return peers;},speaking};
 }

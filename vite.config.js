@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from "vite";
+import {seoPlugin} from './site/seo.mjs';
 
 // The same API handlers run locally and in Vercel. Secrets stay in the server.
 function devApi(env) {
@@ -10,7 +11,7 @@ function devApi(env) {
         const shim={setHeader:(...a)=>res.setHeader(...a),status(code){res.statusCode=code;return shim;},json(data){res.setHeader("Content-Type","application/json");res.end(JSON.stringify(data));}};
         await createTurnHandler(env)(req,shim);
       });
-      for (const endpoint of ['ai', 'characters', 'leads', 'push']) {
+      for (const endpoint of ['ai', 'characters', 'leads', 'push', 'notifications']) {
       let handler;
       server.middlewares.use(`/api/${endpoint}`, async (req, res) => {
         const shim = {
@@ -25,7 +26,7 @@ function devApi(env) {
           req.query = Object.fromEntries(new URL(req.url, 'http://localhost').searchParams);
           if (!handler) {
             const module = await server.ssrLoadModule(`/api/${endpoint}.js`);
-            handler = module[{ai:'createAIHandler',characters:'createCharactersHandler',leads:'createLeadsHandler',push:'createPushHandler'}[endpoint]](env);
+            handler = module[{ai:'createAIHandler',characters:'createCharactersHandler',leads:'createLeadsHandler',push:'createPushHandler',notifications:'createNotificationsHandler'}[endpoint]](env);
           }
           await handler(req, shim);
         } catch { shim.status(400).json({ error: 'Invalid API request.' }); }
@@ -52,7 +53,7 @@ function adminRoutes() {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
-    plugins: [devApi(env), adminRoutes()],
+    plugins: [seoPlugin(), devApi(env), adminRoutes()],
     build: {
       target: ["chrome98", "edge98", "firefox94", "safari15.4"], // explicit mobile baseline, including top-level await
       chunkSizeWarningLimit: 1200,

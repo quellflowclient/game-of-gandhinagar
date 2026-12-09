@@ -16,12 +16,28 @@ export function h(tag, attrs = {}, ...children) {
   }
   for (const c of children.flat(Infinity)) {
     if (c == null || c === false) continue;
-    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    el.append(c instanceof Node ? c : document.createTextNode(plainText(c)));
   }
   return el;
 }
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export function plainText(value) {
+  let text = String(value ?? "");
+  for (let i = 0; i < 2; i++) {
+    const before = text;
+    text = text.replace(/<br\s*\/?\s*>/gi, "\n").replace(/<\/?[a-z][^>]*>/gi, "");
+    if (typeof document !== "undefined") {
+      const probe = document.createElement("textarea");
+      if ("value" in probe) {
+        probe.innerHTML = text;
+        text = probe.value;
+      }
+    }
+    if (text === before) break;
+  }
+  return text;
+}
 export const initials = (name = "") => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
 export const ago = (t) => {
   const s = Math.max(1, Math.round((Date.now() - t) / 1000));

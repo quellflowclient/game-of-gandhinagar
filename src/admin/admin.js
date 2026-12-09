@@ -84,10 +84,10 @@ function notAdmin(email, why) {
 // ---------------- console ----------------
 function app(email) {
   // Clean URLs: /admin, /admin/live, /admin/users, /admin/connections
-  const ROUTES = { overview: "/admin", live: "/admin/live", locations: "/admin/locations", users: "/admin/users", connections: "/admin/connections", content:'/admin/content',events:'/admin/events',characters:'/admin/characters', settings:"/admin/settings" };
+  const ROUTES = { overview: "/admin", live: "/admin/live", locations: "/admin/locations", users: "/admin/users", connections: "/admin/connections", content:'/admin/content',events:'/admin/events',characters:'/admin/characters', notifications:'/admin/notifications', settings:"/admin/settings" };
   const viewFromPath = () => { const seg = location.pathname.replace(/\/+$/, "").split("/")[2] || "overview"; return ROUTES[seg] ? seg : "overview"; };
-  const state = { view: viewFromPath(), overview: null, users: [], connections: [], live: [], locations: [], updated: 0, error: "", map: null, area: 0, query: "" };
-  const views = [["overview", "📊", "Overview"], ["live", "🛰", "Live map"], ["locations", "📍", "Real location"], ["users", "👤", "Users"], ["connections", "🔗", "Connections"], ['content','✏️','Game content'], ['events','♫','Club & concerts'], ['characters','✦','AI characters'], ["settings", "⚙", "Settings"]];
+  const state = { view: viewFromPath(), overview: null, users: [], connections: [], live: [], locations: [], notificationSettings: null, updated: 0, error: "", map: null, area: 0, query: "" };
+  const views = [["overview", "📊", "Overview"], ["live", "🛰", "Live map"], ["locations", "📍", "Real location"], ["users", "👤", "Users"], ["connections", "🔗", "Connections"], ['content','✏️','Game content'], ['events','♫','Club & concerts'], ['characters','✦','AI characters'], ['notifications','🔔','Notifications'], ["settings", "⚙", "Settings"]];
   let contentEditor=null;
   const editContent=()=>[contentEditor||(contentEditor=createContentEditor(sb,{mock:MOCK}))];
   let eventEditor=null;const editEvents=()=>[eventEditor||(eventEditor=createEventEditor(sb,{mock:MOCK}))];
@@ -106,6 +106,7 @@ function app(email) {
     try {
       const jobs = [rpc("admin_live").then((d) => (state.live = d || []))];
       if (full || state.view === "locations") jobs.push(rpc("admin_locations").then((d) => (state.locations = d || [])).catch((e) => { state.locationError = /admin_locations/.test(e.message) ? "Run supabase/scale-500.sql to enable real locations." : e.message; }));
+      if (full || state.view === "notifications") jobs.push(rpc("admin_notification_settings").then((d) => (state.notificationSettings = d || null)));
       if (full) jobs.push(rpc("admin_overview").then((d) => (state.overview = d)), rpc("admin_users").then((d) => (state.users = d || [])), rpc("admin_connections").then((d) => (state.connections = d || [])));
       await Promise.all(jobs);
       state.updated = Date.now(); state.error = "";
@@ -123,7 +124,7 @@ function app(email) {
   function render() {
     for (const [id, el] of Object.entries(navs)) el.classList.toggle("on", id === state.view);
     stamp();
-    const v = { overview, live, locations, users, connections, content:editContent,events:editEvents,characters:editCharacters, settings }[state.view];
+    const v = { overview, live, locations, users, connections, content:editContent,events:editEvents,characters:editCharacters, notifications, settings }[state.view];
     document.title=`${state.view[0].toUpperCase()+state.view.slice(1)} · BRO Admin`;
     for(const [id,el] of Object.entries(navs))el.setAttribute("aria-current",id===state.view?"page":"false");
     content.replaceChildren(...v());
@@ -132,6 +133,27 @@ function app(email) {
   function settings(){return [header("Console settings"),h("div",{class:"grid2"},
     h("section",{class:"box"},h("h3",{},"Access & security"),h("div",{class:"settings-body"},h("p",{},"Email-only sign-in. Admin privileges are verified by server-side permissions."),h("p",{class:"muted"},email),h("a",{class:"btn",href:"/",target:"_blank",rel:"noopener"},"Open game ↗"))),
     h("section",{class:"box"},h("h3",{},"Live data"),h("div",{class:"settings-body"},h("p",{},"Live positions refresh every 3 seconds. Player and connection summaries refresh every 15 seconds."),h("button",{class:"btn primary",onclick:()=>refresh(true)},"Refresh console"),h("p",{class:"muted"},"Player records are read-only. Open Game content to edit the game. Account roles and email delivery are managed in Supabase."))))];}
+
+  function notifications(){
+    const s={push_enabled:true,call_enabled:true,message_reminder_minutes:120,email_enabled:true,email_delay_minutes:300,...(state.notificationSettings||{})};
+    const push=h('input',{type:'checkbox',checked:s.push_enabled}),calls=h('input',{type:'checkbox',checked:s.call_enabled}),email=h('input',{type:'checkbox',checked:s.email_enabled});
+    const reminder=h('input',{class:'in',type:'number',min:0,max:10080,value:s.message_reminder_minutes}),delay=h('input',{class:'in',type:'number',min:0,max:10080,value:s.email_delay_minutes});
+    const saveStatus=h('p',{class:'muted',role:'status'});
+    const save=h('button',{class:'btn primary',type:'button',onclick:async()=>{save.disabled=true;saveStatus.textContent='Saving…';try{state.notificationSettings=await rpc('admin_save_notification_settings',{ppush_enabled:push.checked,pcall_enabled:calls.checked,pmessage_reminder_minutes:Number(reminder.value||0),pemail_enabled:email.checked,pemail_delay_minutes:Number(delay.value||0)});saveStatus.textContent='Notification settings saved.';}catch(e){saveStatus.textContent=e.message;}finally{save.disabled=false;}}},'Save notification settings');
+    const title=h('input',{class:'in',maxlength:80,placeholder:'e.g. 🎉 New event in the city'}),body=h('textarea',{class:'in',maxlength:180,rows:4,placeholder:'Write an interesting notification for subscribed phones…'}),url=h('input',{class:'in',value:'/?app=1',placeholder:'Internal URL, e.g. /?app=1&inbox=chats'}),broadcastStatus=h('p',{class:'muted',role:'status'});
+    const broadcast=h('button',{class:'btn primary',type:'button',onclick:async()=>{if(!title.value.trim()||!body.value.trim())return broadcastStatus.textContent='Title and message are required.';broadcast.disabled=true;broadcastStatus.textContent='Sending…';try{const session=(await sb.auth.getSession()).data.session;if(!session)throw Error('Admin session expired.');const response=await fetch('/api/notifications',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({action:'broadcast',title:title.value,body:body.value,url:url.value||'/?app=1'})});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not send notification.');broadcastStatus.textContent=`Sent to ${result.sent||0} subscribed device(s).`;title.value=body.value='';}catch(e){broadcastStatus.textContent=e.message;}finally{broadcast.disabled=false;}}},'Send to subscribed phones');
+    return [header('Notifications'),h('div',{class:'grid2'},
+      h('section',{class:'box'},h('h3',{},'Automatic notifications'),h('div',{class:'settings-body'},
+        h('label',{class:'check'},push,' Enable message push notifications'),
+        h('label',{class:'check'},calls,' Enable incoming call push/ring notifications'),
+        h('label',{},'Unread message reminder after (minutes)',reminder),
+        h('label',{class:'check'},email,' Enable unread-message emails globally'),
+        h('label',{},'Unread email after (minutes)',delay),save,saveStatus,
+        h('p',{class:'muted'},'A user can still turn off their own email alerts in Profile. Set a delay to 0 to disable that stage.'))),
+      h('section',{class:'box'},h('h3',{},'Send a custom notification'),h('div',{class:'settings-body'},
+        h('label',{},'Title',title),h('label',{},'Message',body),h('label',{},'Open this internal page',url),broadcast,broadcastStatus,
+        h('p',{class:'muted'},'Only users who enabled BRO phone notifications will receive this broadcast.'))))];
+  }
 
   function overview() {
     const o = state.overview || {};

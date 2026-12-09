@@ -18,7 +18,12 @@ export function createTitleWorld({scene,renderer,follow,world,cityObj,metro,lowE
  function pose(id){
   if(id==='dandi')return{position:vector(dandi,[18,4,-138],true),target:vector(dandi,[-4,15,0],true),focus:vector(dandi,[0,.2,-100],true)};
   if(id==='ldrp'){const o=placePos(placeById(id));return{position:new THREE.Vector3(o.x+70,18,o.z-110),target:new THREE.Vector3(o.x-15,5,o.z-5),focus:new THREE.Vector3(o.x,0,o.z)};}
-  const f=districtFrame(id),poses={gift:[[-520,230,780],[300,55,120]],swagat:[[-72,30,-100],[0,9,3]],swarnim:[[-220,75,-1340],[0,1,-1140]]};
+  const f=districtFrame(id),poses={
+   gift:[[-520,230,780],[300,55,120]],
+   swagat:[[-72,30,-100],[0,9,3]],
+   // Frame the mapped Central Vista paths and park canopy, not the distant plots.
+   swarnim:[[-165,30,145],[0,4,340]],
+  };
   const [from,to]=poses[id]||poses.gift;return{position:vector(f,from),target:vector(f,to),focus:vector(f,to)};
  }
  function sync(){(pauseButton.querySelector('.label')||pauseButton).textContent=paused?'Resume':'Pause';pauseButton.setAttribute('aria-pressed',String(paused));root.dataset.motion=paused?'paused':'playing';dirty=true;}

@@ -1,4 +1,4 @@
-import {h,openPanel,closePanel} from './dom.js';
+import {h,openPanel,closePanel,toast} from './dom.js';
 import {mapDestinations} from '../systems/map-destinations.js';
 import {explorationCorners} from '../world/exploration-areas.js';
 import './map.css';
@@ -23,7 +23,7 @@ export function openCityMap(app,focus){
   cancelAnimationFrame(anim);const fx=cx,fz=cz,fzoom=zoom,tz=clampZ(targetZoom??zoom),start=performance.now();
   const step=now=>{const t=Math.min(1,(now-start)/320),e=1-Math.pow(1-t,3);cx=fx+(x-fx)*e;cz=fz+(z-fz)*e;zoom=fzoom*Math.pow(tz/fzoom,e);draw();if(t<1)anim=requestAnimationFrame(step);};anim=requestAnimationFrame(step);
  }
- const go=p=>{closePanel();app.travelTo(p.id);};
+ const go=p=>{if(p.comingSoon)return toast(`${p.name} · Coming soon`);closePanel();app.travelTo(p.id);};
  const visible=p=>p.category==='place'||filters.has(p.category);
  function fit(){const points=destinations.filter(visible),xs=points.map(p=>p.x),zs=points.map(p=>p.z);if(!points.length)return;const minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);cx=(minX+maxX)/2;cz=(minZ+maxZ)/2;zoom=Math.max(.015,Math.min(.8,(canvas.clientWidth-65)/Math.max(100,maxX-minX),(canvas.clientHeight-65)/Math.max(100,maxZ-minZ)));}
  function draw(){
@@ -40,14 +40,27 @@ export function openCityMap(app,focus){
   markers=[];const labels=[];
   for(const p of destinations.filter(visible)){
    const x=X(p.x),y=Y(p.z);if(x<0||x>w||y<0||y>hh)continue;markers.push({x,y,p});c.fillStyle='#'+p.color.toString(16).padStart(6,'0');c.beginPath();c.arc(x,y,p.category==='place'||p.category==='events'?6:4,0,Math.PI*2);c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke();
-   c.font='600 10px Inter, sans-serif';c.textAlign='left';const width=Math.min(w-16,c.measureText(p.name).width),lx=Math.max(8,Math.min(w-width-8,x+9)),ly=y-11,rect={x:lx,y:ly-11,w:width,h:15};
-   if(ly>14&&ly<hh-28&&!labels.some(b=>rect.x<b.x+b.w+6&&rect.x+rect.w+6>b.x&&rect.y<b.y+b.h+4&&rect.y+rect.h+4>b.y)){c.fillStyle='#f9fbf2e8';c.fillRect(lx-3,ly-11,width+6,16);c.fillStyle='#284e3c';c.fillText(p.name,lx,ly);labels.push(rect);}
+   c.font='600 10px Inter, sans-serif';c.textAlign='left';const label=p.comingSoon?`${p.name} · Coming soon`:p.name,width=Math.min(w-16,c.measureText(label).width),lx=Math.max(8,Math.min(w-width-8,x+9)),ly=y-11,rect={x:lx,y:ly-11,w:width,h:15};
+   if(ly>14&&ly<hh-28&&!labels.some(b=>rect.x<b.x+b.w+6&&rect.x+rect.w+6>b.x&&rect.y<b.y+b.h+4&&rect.y+rect.h+4>b.y)){c.fillStyle='#f9fbf2e8';c.fillRect(lx-3,ly-11,width+6,16);c.fillStyle=p.comingSoon?'#7b6b4b':'#284e3c';c.fillText(label,lx,ly);labels.push(rect);}
   }
   if(filters.has('people')){c.fillStyle='#8676ac';for(const p of app.presenceMembers())if(Number.isFinite(p.x)&&Number.isFinite(p.z)){c.beginPath();c.arc(X(p.x),Y(p.z),3,0,Math.PI*2);c.fill();}}
   const me=app.player.position;c.save();c.translate(X(me.x),Y(me.z));c.rotate(-app.player.heading+Math.PI);c.fillStyle='#b85036';c.beginPath();c.moveTo(0,-8);c.lineTo(6,6);c.lineTo(-6,6);c.closePath();c.fill();c.restore();
   const meters=zoom>.5?100:zoom>.12?500:2000;c.fillStyle='#284e3c';c.fillRect(12,hh-18,meters*zoom,3);c.font='10px Inter,sans-serif';c.fillText(meters>=1000?`${meters/1000} km`:`${meters} m`,16+meters*zoom,hh-14);
  }
- function drawList(){const query=search.value.trim().toLowerCase(),matches=destinations.filter(p=>visible(p)&&`${p.name} ${p.detail||''}`.toLowerCase().includes(query));list.replaceChildren(...matches.map(p=>h('button',{type:'button',class:'map-destination','aria-label':`Go to ${p.name}`,onclick:()=>go(p)},h('span',{class:'map-destination-dot',style:{background:'#'+p.color.toString(16).padStart(6,'0')}}),h('span',{},h('b',{},p.name),h('small',{},p.detail||'')),h('span',{class:'map-destination-action'},app.player.areaId===p.area?'Go →':'Metro →'))));if(!matches.length)list.append(h('p',{class:'muted small'},'No matching destination.'));}
+ function drawList(){
+  const query=search.value.trim().toLowerCase();
+  const matches=destinations.filter(p=>visible(p)&&`${p.name} ${p.detail||''}`.toLowerCase().includes(query));
+  list.replaceChildren(...matches.map(p=>h('button',{
+   type:'button',class:`map-destination${p.comingSoon?' coming-soon':''}`,
+   'aria-label':p.comingSoon?`${p.name}, coming soon`:`Go to ${p.name}`,
+   onclick:()=>go(p)
+  },
+   h('span',{class:'map-destination-dot',style:{background:'#'+p.color.toString(16).padStart(6,'0')}}),
+   h('span',{},h('b',{},p.name),h('small',{},p.detail||'')),
+   h('span',{class:'map-destination-action'},p.comingSoon?'Coming soon':app.player.areaId===p.area?'Go →':'Metro →')
+  )));
+  if(!matches.length)list.append(h('p',{class:'muted small'},'No matching destination.'));
+ }
  // One finger pans, two fingers pinch-zoom around their midpoint, double-tap zooms in.
  const pointers=new Map();let pinch=null,lastTap=0;
  const local=e=>{const b=canvas.getBoundingClientRect();return {x:e.clientX-b.left,y:e.clientY-b.top};};

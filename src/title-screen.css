@@ -7,7 +7,7 @@
  --cream:#f5f1e3;--muted:#a9bfb5;--soft:#cfdcd4;--gold:#e9c98a;--gold-hi:#f8e2ad;--gold-lo:#cfa45a;--gold-ink:#1b3226;--live:#7fe0b0;
  --pad:clamp(20px,4vw,56px);--radius:16px;--blur:blur(16px) saturate(1.25);
  position:fixed;inset:0;z-index:50;display:grid;gap:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;width:auto;max-width:none;height:100vh;height:100dvh;min-height:0;margin:0;padding:0;transform:none;overflow:hidden;
- background:transparent;color:var(--cream);text-align:left;isolation:isolate;font:400 14px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;
+ background:radial-gradient(ellipse at 50% 38%,rgba(56,103,117,.22),transparent 48%),#06141d;color:var(--cream);text-align:left;isolation:isolate;font:400 14px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;
 }
 #landing.game-title-screen *,#landing.game-title-screen *::before,#landing.game-title-screen *::after{box-sizing:border-box}
 #landing.game-title-screen button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -43,6 +43,10 @@
 #landing .bro-logo-wrap .bro-logo{width:100%;height:auto;max-height:28dvh;object-fit:contain;object-position:left center;filter:drop-shadow(0 14px 28px rgba(2,10,16,.55))}
 #landing .bro-tagline{margin:-4px 0 0;color:var(--gold);font:600 22px/1.3 'Baloo Bhai 2',system-ui;letter-spacing:.01em;text-shadow:0 2px 12px rgba(4,14,21,.6)}
 #landing .bro-lede{margin:0;max-width:42ch;color:var(--soft);font:400 15px/1.6 Inter,system-ui;text-shadow:0 1px 10px rgba(4,14,21,.7)}
+#landing .bro-hero-meta{display:flex;align-items:center;gap:8px;color:var(--muted);font:700 10px/1 Inter,system-ui;letter-spacing:.16em;text-transform:uppercase}
+#landing .bro-signal{width:7px;height:7px;border-radius:50%;background:var(--live);box-shadow:0 0 0 4px rgba(127,224,176,.12),0 0 18px rgba(127,224,176,.55);animation:bro-pulse 2.4s ease-in-out infinite}
+#landing .bro-place-meta{color:var(--gold);font:600 10px/1 Inter,system-ui;letter-spacing:.08em;white-space:nowrap}
+#landing .bro-hero-meta-divider{color:rgba(214,232,222,.34)}
 #landing .bro-features{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 0;padding:0;list-style:none}
 #landing .bro-features li{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:6px 12px 6px 9px;border:1px solid var(--line);border-radius:999px;background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:var(--cream);font:600 12px/1 Inter,system-ui;letter-spacing:.02em}
 #landing .bro-ico{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;color:var(--gold)}
@@ -190,8 +194,14 @@
  #landing .bro-play-mode{display:none}
  #landing .bro-play-area::before{content:'Start at '}
  #landing .bro-hero{overflow:hidden}
+ #landing .bro-hero{justify-content:flex-start;padding-top:clamp(8px,2vh,18px)}
+ #landing .bro-lede,#landing .bro-features{display:none}
+ #landing .bro-logo-wrap{flex:0 0 auto;width:min(340px,80vw);height:auto;max-width:80vw}
+ #landing .bro-logo-wrap .bro-logo{width:100%;height:auto;max-width:none;max-height:21dvh}
  #landing .bro-footer{gap:0 14px}
 }
+@media(max-width:700px) and (max-height:680px){#landing .bro-logo-wrap .bro-logo{max-height:17dvh}}
+@media(max-width:700px) and (max-height:600px){#landing .bro-logo-wrap .bro-logo{max-height:14dvh}}
 /* Phone heights / widths where the feature chips would wrap under the sheet. */
 @media(max-width:700px) and (max-height:740px){#landing .bro-features{display:none}}
 @media(max-width:374px){
@@ -235,6 +245,7 @@
  background-size:240px 220px;-webkit-mask-image:linear-gradient(180deg,#000 40%,transparent);mask-image:linear-gradient(180deg,#000 40%,transparent);animation:bro-twinkle 4.5s ease-in-out infinite}
 #landing .bro-stars.s2{background-size:330px 290px;background-position:70px 40px;opacity:.6;animation-duration:6.5s;animation-delay:-2s}
 #landing .bro-skyline{display:none}
+#landing .bro-bg::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:.12;background-image:linear-gradient(rgba(255,255,255,.5) 1px,transparent 1px);background-size:100% 5px;mix-blend-mode:soft-light}
 @keyframes bro-drift-a{from{transform:translate(0,0) scale(1)}to{transform:translate(-8vmax,6vmax) scale(1.15)}}
 @keyframes bro-drift-b{from{transform:translate(0,0) scale(1.1)}to{transform:translate(10vmax,-6vmax) scale(.95)}}
 @keyframes bro-twinkle{0%,100%{opacity:.9}50%{opacity:.35}}
@@ -243,23 +254,29 @@
 @media(max-width:700px){
  /* Lighter top so the sky, glow and stars read; the skyline crowns the sheet. */
  #landing .bro-shade{background:linear-gradient(180deg,rgba(4,14,21,.55) 0%,rgba(4,14,21,.2) 30%,rgba(4,14,21,.05) 55%,rgba(4,14,21,.4) 80%,rgba(4,14,21,.85) 100%)}
- #landing .bro-dock{position:relative}
- #landing.game-title-screen{--sky-h:clamp(84px,27vw,130px)}
- #landing .bro-hero{padding-bottom:calc(var(--sky-h) + 6px)}
- #landing .bro-skyline{display:block;position:absolute;left:0;right:0;bottom:calc(100% - 1px);height:var(--sky-h);pointer-events:none;border-radius:0}
+ #landing .bro-dock{position:relative;background:linear-gradient(180deg,rgba(8,23,33,.78),rgba(8,23,33,.94))}
+ #landing.game-title-screen{--sky-h:clamp(112px,22vw,145px)}
+ #landing .bro-hero{padding-bottom:calc(var(--sky-h) + 10px)}
+ #landing .bro-skyline{display:block;position:absolute;left:10px;right:10px;bottom:calc(100% - 1px);height:var(--sky-h);pointer-events:none;overflow:hidden;border:1px solid rgba(233,201,138,.28);border-bottom:0;border-radius:20px 20px 0 0;background:radial-gradient(ellipse at 50% 82%,rgba(91,205,190,.24),transparent 48%),linear-gradient(180deg,rgba(11,35,48,.92),rgba(5,18,28,.98));box-shadow:0 -22px 55px rgba(30,143,145,.16),inset 0 1px rgba(255,255,255,.12)}
+ #landing .bro-skyline>.bro-scene-wrap{overflow:hidden}
+ #landing .bro-skyline>.bro-scene-wrap::before{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 88%,rgba(246,218,149,.22),transparent 28%),linear-gradient(180deg,rgba(4,14,21,.18),transparent 28%,transparent 64%,rgba(2,9,15,.5));mix-blend-mode:screen}
+ #landing .bro-skyline>.bro-scene-wrap::after{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;opacity:.25;background:linear-gradient(90deg,rgba(4,14,21,.75),transparent 14%,transparent 86%,rgba(4,14,21,.75)),repeating-linear-gradient(180deg,transparent 0 7px,rgba(214,232,222,.12) 8px,transparent 9px);mix-blend-mode:soft-light}
  #landing .bro-skyline svg{display:block;width:100%;height:100%}
  #landing .bro-skyline .bro-train{animation:bro-metro 15s infinite;will-change:transform}
  #landing .bro-skyline .bro-win rect:nth-child(3n){animation:bro-window 3.2s ease-in-out infinite}
  #landing .bro-skyline .bro-win rect:nth-child(4n+1){animation:bro-window 4.6s 1s ease-in-out infinite}
- #landing .bro-dock{border-top-color:rgba(233,201,138,.35)}
+ #landing .bro-dock{border-top-color:rgba(233,201,138,.42)}
+ #landing .bro-hero-meta{gap:6px;font-size:9px;letter-spacing:.12em}
+ #landing .bro-place-meta{font-size:9px;letter-spacing:.04em}
+ #landing .bro-skyline{filter:saturate(.88) contrast(1.16) drop-shadow(0 -18px 34px rgba(85,180,178,.2))}
 }
-@media(max-width:700px) and (max-height:600px){#landing.game-title-screen{--sky-h:64px}}
+@media(max-width:700px) and (max-height:600px){#landing.game-title-screen{--sky-h:clamp(96px,22vw,130px)}}
 @media(prefers-reduced-motion:reduce){#landing .bro-glow,#landing .bro-stars,#landing .bro-skyline .bro-train,#landing .bro-skyline .bro-win rect{animation:none}}
 /* Phone hero fills exactly the space above the sheet; only the logo shrinks to fit. */
 @media(max-width:700px){
- #landing .bro-hero{flex:1 1 0;min-height:0;justify-content:center}
- #landing .bro-logo-wrap{flex:0 1 21dvh;min-height:44px;width:auto;max-width:80vw;display:flex;justify-content:center}
- #landing .bro-logo-wrap .bro-logo{width:auto;height:100%;max-height:none;max-width:min(340px,80vw)}
+ #landing .bro-hero{flex:1 1 0;min-height:0;justify-content:flex-start;gap:6px;padding-top:clamp(8px,2vh,18px)}
+ #landing .bro-logo-wrap{flex:0 0 auto;min-height:0;width:min(340px,80vw);height:auto;max-width:80vw;display:flex;justify-content:center}
+ #landing .bro-logo-wrap .bro-logo{width:100%;height:auto;max-height:21dvh;max-width:none}
  #landing .bro-dock{margin-top:0}
 }
 @media(orientation:landscape) and (max-height:500px){#landing .bro-logo-wrap{flex:none;height:auto}#landing .bro-logo-wrap .bro-logo{width:100%;height:auto}}
@@ -280,8 +297,95 @@
 }
 @keyframes bro-cars{from{transform:translateX(-30px);opacity:0}15%{opacity:1}85%{opacity:1}to{transform:translateX(50px);opacity:0}}
 @media(prefers-reduced-motion:reduce){#landing .bro-skyline .bro-train{animation:none;transform:translateX(174px)}#landing .bro-skyline .bro-scene{transition:none}#landing .bro-skyline .bro-lamp,#landing .bro-skyline .bro-cars,#landing .bro-skyline .bro-shimmer{animation:none}}
+@media(max-width:700px) and (max-height:680px){#landing .bro-logo-wrap .bro-logo{max-height:17dvh}}
+@media(max-width:700px) and (max-height:600px){#landing .bro-logo-wrap .bro-logo{max-height:14dvh}}
+@media(max-width:700px) and (min-height:681px){#landing .bro-logo-wrap .bro-logo{max-height:16dvh}}
 /* Solid night backing so the live 3D city never shows through the illustration. */
 @media(max-width:700px){
  #landing .bro-skyline::before{content:'';position:absolute;left:0;right:0;bottom:0;top:-40px;background:linear-gradient(180deg,#0c2131 0%,#0b2030 30%,#0a1f2d 65%,#08202c 100%);-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 40px);mask-image:linear-gradient(180deg,transparent 0,#000 40px)}
  #landing .bro-skyline>.bro-scene-wrap,#landing .bro-skyline .bro-rail{z-index:1}
+}
+
+/* Premium mode: reveal the actual 3D Gandhinagar canvas behind the title UI. */
+#landing.game-title-screen{background:linear-gradient(180deg,rgba(4,14,21,.28) 0%,rgba(4,14,21,.08) 40%,rgba(4,14,21,.82) 100%)}
+#landing.game-title-screen .bro-shade{background:radial-gradient(ellipse at 52% 42%,rgba(4,14,21,.08) 0%,rgba(4,14,21,.18) 42%,rgba(4,14,21,.58) 100%),linear-gradient(180deg,rgba(4,14,21,.72) 0%,rgba(4,14,21,.08) 26%,rgba(4,14,21,.02) 52%,rgba(4,14,21,.78) 100%)}
+#landing .bro-skyline{display:none}
+/* Keep the live location readable as its own layer; never let action buttons cover it. */
+#landing .bro-hero-meta{position:relative;z-index:8;flex:0 0 auto;white-space:nowrap}
+body.on-landing #app canvas{transform:scale(1.06);transform-origin:50% 48%;animation:bro-city-camera 24s ease-in-out infinite alternate;filter:saturate(1.08) contrast(1.04)}
+@keyframes bro-city-camera{0%{transform:scale(1.06) translate3d(-1.2%,.4%,0)}45%{transform:scale(1.085) translate3d(.8%,-.5%,0)}100%{transform:scale(1.11) translate3d(1.6%,.2%,0)}}
+@media(max-width:700px){
+ #landing .bro-hero{padding-bottom:clamp(10px,3vh,26px);overflow:visible}
+ #landing .bro-hero-meta{min-height:24px;padding:5px 10px;margin:2px 0 4px;border:1px solid rgba(127,224,176,.24);border-radius:999px;background:rgba(5,16,24,.72);box-shadow:0 8px 22px rgba(2,10,16,.24);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+ #landing .bro-areas-head,#landing .bro-picker,#landing .bro-actions{flex:0 0 auto}
+ #landing .bro-dock{background:linear-gradient(180deg,rgba(8,23,33,.7),rgba(8,23,33,.94));box-shadow:0 -24px 54px rgba(2,10,16,.5)}
+}
+@media(prefers-reduced-motion:reduce){body.on-landing #app canvas{animation:none;transform:scale(1.06)}}
+
+/* Compact phone controls: keep the complete start panel visible without crowding. */
+@media(max-width:700px){
+ #landing .bro-dock{gap:7px;padding:10px 10px 2px}
+ #landing .bro-areas-head{font-size:11px}
+ #landing .bro-count{font-size:10px}
+ #landing .bro-picker{gap:6px}
+ #landing .bro-pick-row{grid-template-columns:38px minmax(0,1fr) 38px;gap:6px}
+ #landing .bro-pick-arrow{min-height:50px;border-radius:11px;font-size:24px}
+ #landing .bro-pick-card{min-height:50px;padding:7px 10px;border-radius:11px}
+ #landing .bro-pick-body{gap:8px}
+ #landing .bro-pick-index{width:30px;height:30px;border-radius:8px;font-size:11px}
+ #landing .bro-pick-text{gap:2px}
+ #landing .bro-pick-text b{font-size:13px}
+ #landing .bro-pick-text small{font-size:10px}
+ #landing .bro-dots{gap:3px}
+ #landing .bro-dot{width:20px;height:17px}
+ #landing .bro-dot::before{width:6px;height:6px}
+ #landing .bro-dot[aria-pressed=true]::before{width:16px}
+ #landing .bro-actions{gap:7px}
+ #landing .bro-play{min-height:52px;gap:10px;padding:8px 10px 8px 8px;border-radius:12px}
+ #landing .bro-play-icon{width:36px;height:36px;border-radius:10px}
+ #landing .bro-play-text{gap:2px}
+ #landing .bro-play-text b{font-size:18px}
+ #landing .bro-play-text small{font-size:10px}
+ #landing .bro-play-arrow{font-size:18px}
+ #landing .bro-auth{gap:7px}
+ #landing .bro-btn{min-height:40px;padding:8px 10px;border-radius:10px;font-size:13px}
+ #landing .bro-character{min-height:34px;padding:6px 10px;font-size:12px}
+ #landing .bro-character .bro-ico{width:15px;height:15px}
+ #landing .bro-footer{font-size:10px}
+ #landing .bro-footer a{min-height:30px}
+ #landing .bro-footer nav{gap:12px}
+}
+
+/* Short landscape phones still use one compact bottom sheet, never a split desktop grid. */
+@media(max-width:700px) and (orientation:landscape) and (max-height:500px){
+ #landing .bro-main{display:flex;flex-direction:column;padding:0}
+ #landing .bro-now{display:none}
+ #landing .bro-hero{flex:0 0 auto;align-self:stretch;align-items:center;gap:3px;padding:0 14px 4px;text-align:center}
+ #landing .bro-logo-wrap{width:min(190px,34vw)}
+ #landing .bro-logo-wrap .bro-logo{max-height:13dvh}
+ #landing .bro-hero-meta{min-height:20px;padding:3px 8px;margin:0;font-size:8px;letter-spacing:.08em}
+ #landing .bro-dock{display:flex;flex-direction:column;gap:5px;margin-top:auto;padding:8px 10px 1px;border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0}
+ #landing .bro-areas-head{margin:0;padding:0 2px;font-size:10px}
+ #landing .bro-areas{display:none}
+ #landing .bro-picker{display:grid;gap:5px}
+ #landing .bro-pick-row{grid-template-columns:34px minmax(0,1fr) 34px;gap:5px}
+ #landing .bro-pick-arrow{min-height:42px;border-radius:9px;font-size:21px}
+ #landing .bro-pick-card{min-height:42px;padding:5px 8px;border-radius:9px}
+ #landing .bro-pick-index{width:26px;height:26px;border-radius:7px;font-size:10px}
+ #landing .bro-pick-text b{font-size:12px}
+ #landing .bro-pick-text small{font-size:9px}
+ #landing .bro-dots{height:12px}
+ #landing .bro-dot{width:16px;height:12px}
+ #landing .bro-dot::before{width:5px;height:5px}
+ #landing .bro-dot[aria-pressed=true]::before{width:13px}
+ #landing .bro-actions{gap:5px}
+ #landing .bro-play{min-height:44px;padding:6px 9px 6px 7px;gap:8px;border-radius:10px}
+ #landing .bro-play-icon{width:31px;height:31px;border-radius:8px}
+ #landing .bro-play-text b{font-size:16px}
+ #landing .bro-play-text small{font-size:9px}
+ #landing .bro-btn{min-height:34px;padding:6px 8px;font-size:12px;border-radius:8px}
+ #landing .bro-character{min-height:28px;padding:4px 8px;font-size:11px}
+ #landing .bro-footer{font-size:9px;padding-top:1px;padding-bottom:calc(3px + env(safe-area-inset-bottom))}
+ #landing .bro-footer a{min-height:24px}
+ #landing .bro-footer nav{gap:8px}
 }

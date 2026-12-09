@@ -120,6 +120,7 @@ export function createTitleScreen({places,signedIn,onPlay,onSignIn,onSignUp,onCh
 
  // Starting-area card (desktop / tablet).
  const nowIndex=h('span',{class:'bro-now-index'}),nowName=h('b',{class:'bro-now-name'}),nowTag=h('span',{class:'bro-now-tag'}),nowAbout=h('p',{class:'bro-now-about'});
+ const placeMeta=h('span',{class:'bro-place-meta'});
  const playMode=h('span',{class:'bro-play-mode'},signedIn?'Continue with your character':'Explore as a visitor'),playArea=h('span',{class:'bro-play-area'}),playWhere=h('small',{},playMode,playArea);
  const play=h('button',{type:'button',class:'bro-play',onclick:()=>onPlay(selected)},
   h('span',{class:'bro-play-icon'},icon('play')),
@@ -145,8 +146,9 @@ export function createTitleScreen({places,signedIn,onPlay,onSignIn,onSignUp,onCh
    h('button',{type:'button',class:'bro-pick-arrow','aria-label':'Next area',onclick:()=>step(1)},'›')),
   h('div',{class:'bro-dots'},dots));
  function select(id,dir=0){
-  selected=id;const a=area(id),index=places.findIndex(p=>p.id===id);
+  selected=id;const a=area(id),place=places.find(p=>p.id===id),index=places.findIndex(p=>p.id===id);
   nowIndex.textContent=String(index+1).padStart(2,'0');nowName.textContent=a.name;nowTag.textContent=a.tag;nowAbout.textContent=a.about;
+  placeMeta.textContent=place?.lat!=null?`${place.lat.toFixed(4)}° N · ${place.lon.toFixed(4)}° E`:'LIVE CITY PREVIEW';
   playArea.textContent=a.name;
   pickIndex.textContent=String(index+1).padStart(2,'0');pickName.textContent=a.name;pickTag.textContent=a.tag;
   dots.forEach((d,i)=>d.setAttribute('aria-pressed',String(i===index)));
@@ -168,12 +170,13 @@ export function createTitleScreen({places,signedIn,onPlay,onSignIn,onSignUp,onCh
   h('div',{class:'bro-bg','aria-hidden':'true'},h('i',{class:'bro-glow g1'}),h('i',{class:'bro-glow g2'}),h('i',{class:'bro-stars'}),h('i',{class:'bro-stars s2'})),
   h('div',{class:'bro-shade','aria-hidden':'true'}),
   h('header',{class:'bro-header'},
-   h('div',{class:'bro-mode'},h('span',{class:'bro-mode-mark','aria-hidden':'true'},'◈'),h('span',{},'Free roam'),h('span',{class:'bro-live'},h('i',{'aria-hidden':'true'}),'Live 3D Gandhinagar')),
+   h('div',{class:'bro-mode'},h('span',{class:'bro-mode-mark','aria-hidden':'true'},'◈'),h('span',{class:'bro-live'},h('i',{'aria-hidden':'true'}),'Live 3D Gandhinagar')),
    h('div',{class:'bro-tools'},h('button',{type:'button',class:'bro-tool',onclick:openAppInstall},'Install app'),music,pause)),
   h('main',{class:'bro-main'},
    h('section',{class:'bro-hero'},
     h('h1',{class:'bro-logo-wrap'},h('img',{class:'bro-logo',src:BRAND.logo,alt:BRAND.name,width:BRAND.logoWidth,height:BRAND.logoHeight,fetchpriority:'high'})),
     h('p',{class:'bro-tagline',lang:'gu'},'આપણું શહેર. આપણી રમત.'),
+    h('div',{class:'bro-hero-meta'},h('i',{class:'bro-signal','aria-hidden':'true'}),h('span',{},'LIVE CITY PREVIEW'),h('span',{class:'bro-hero-meta-divider','aria-hidden':'true'},'·'),placeMeta),
     h('p',{class:'bro-lede'},'A free 3D multiplayer browser game set in Gandhinagar, Gujarat. Walk the streets, ride, take the metro and meet real people.'),
     h('ul',{class:'bro-features','aria-label':'What you can do'},FEATURES.map(([key,label])=>h('li',{},icon(key),label)))),
    h('aside',{class:'bro-now','aria-label':'Starting area','aria-live':'polite'},
@@ -193,6 +196,7 @@ export function createTitleScreen({places,signedIn,onPlay,onSignIn,onSignUp,onCh
      h('button',{type:'button',class:'bro-character',onclick:onCharacter},icon('user'),'Customize character')))),
   h('footer',{class:'bro-footer'},
    h('a',{href:'https://www.openstreetmap.org/copyright',target:'_blank',rel:'noopener noreferrer'},'© OpenStreetMap contributors'),
+   h('span',{},'© Beyond Reality Online'),
    h('nav',{'aria-label':'Legal and support'},
     h('a',{href:'/about',target:'_blank',rel:'noopener noreferrer'},'About BRO'),
     h('a',{href:'/privacy.html',target:'_blank',rel:'noopener noreferrer'},'Privacy'),

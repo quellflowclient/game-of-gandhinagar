@@ -118,7 +118,7 @@ function app(email) {
     liveChip.firstChild.className = "dot" + (ok ? "" : " off");
     liveChip.lastChild.textContent = state.error ? `Error: ${state.error}` : `Live · updated ${fmt.ago(new Date(state.updated).toISOString())}`;
   }
-  const header = (title, ...extra) => h("div", { class: "top" }, h("h2", {}, title), h("div", { style: { display: "flex", gap: "10px", alignItems: "center" } }, ...extra, liveChip));
+  const header = (title, ...extra) => h("div", { class: "top" }, h("h2", {}, title), h("div", { class: "top-tools" }, ...extra, h("button", { class: "btn refresh-btn", type: "button", onclick: () => refresh(true), title: "Reload admin data" }, "↻ Refresh"), liveChip));
 
   function render() {
     for (const [id, el] of Object.entries(navs)) el.classList.toggle("on", id === state.view);

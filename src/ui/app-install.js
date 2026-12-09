@@ -48,13 +48,13 @@ export async function showAppNotification(title,body,{tag='bro-update',tab='chat
 }
 export function openAppInstall(){
  const status=h('p',{class:'app-status',role:'status','aria-live':'polite'});
- const install=h('button',{type:'button',class:'btn primary',onclick:async()=>{
+ const install=h('button',{type:'button',class:'btn primary install-cta',onclick:async()=>{
   if(!installPrompt){status.textContent=ios()?'Open the Share menu, choose “Add to Home Screen”, then open BRO from the new icon.':'Open your browser menu and choose “Install app” or “Add to Home screen”.';return;}
   const prompt=installPrompt;installPrompt=null;await prompt.prompt();const choice=await prompt.userChoice;status.textContent=choice.outcome==='accepted'?'Installation requested. Follow your browser’s instructions.':'You can install BRO later from this menu.';draw();
  }},'Install BRO');
  const enable=h('button',{type:'button',class:'btn primary',onclick:()=>{
   if(busy)return;
-  if(!backend?.accessToken){status.textContent='Enter the city and sign in first, then enable notifications from Menu → App & notifications.';return;}
+  if(!backend?.accessToken){status.textContent='Enter the city and sign in first, then enable notifications from Menu → Install app.';return;}
   if(ios()&&!installed()){status.textContent='First add BRO to your Home Screen and open that icon. On iOS 16.4 or later, enable notifications here.';return;}
   if(!globalThis.Notification||!registration?.pushManager){status.textContent='This browser cannot send app notifications. Try an updated browser or the installed BRO app.';return;}
   if(permission()==='denied'){status.textContent='Notifications are blocked. Allow them in your browser or phone notification settings, then return here.';return;}

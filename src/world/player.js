@@ -194,8 +194,11 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
     const cycleKmh=cycling&&navigation?.zones.some(z=>z.id==='ldrp-campus'&&z.contains(pos.x,pos.z))?Math.min(VEHICLES.cycle.maxKmh,CONTENT.gameplay.campusMaxKmh):VEHICLES.cycle.maxKmh;
     const maxSpeed = carrying?1.2:cycling ? cycleKmh/3.6 : run ? 5.2 : 1.8;
     const target = Math.min(len, 1) * maxSpeed;
-    // Walking responds instantly; a bicycle builds up and coasts down over ~2 s.
-    speedNow += (target - speedNow) * Math.min(1, dt * (cycling ? 1.1 : 6));
+    // Keep on-foot movement responsive without snapping: accelerate into a
+    // walk/run and brake a little faster when the thumb is released. A bicycle
+    // still builds up and coasts down over roughly two seconds.
+    const speedResponse = cycling ? 1.1 : target > speedNow ? 8 : 12;
+    speedNow += (target - speedNow) * Math.min(1, dt * speedResponse);
 
     if(vehicleRoot){
       const forward=driveInput.throttle>0||keys.has('KeyW')||keys.has('ArrowUp');

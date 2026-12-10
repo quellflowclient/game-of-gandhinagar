@@ -6,13 +6,18 @@ import {CHARACTERS} from '../data/content.js';
 
 export function createStreetLife(app,market) {
   const player=app.player,guestId=`guest-${crypto.randomUUID?.()||[...crypto.getRandomValues(new Uint32Array(4))].join('-')}`,seats=createSeatState(market.seats);
-  let me=guestId,remoteBusy=false,seatPending=false,remoteLast=0;
+  let me=guestId,remoteBusy=false,seatPending=false,remoteLast=0,voiceSeatId=null;
   const onlineMode=()=>!!(app.session&&app.backend.tableAction);
   async function syncRemote(){
     if(!onlineMode()||remoteBusy)return;remoteBusy=true;const user=app.session.userId;
     try{const rows=await app.backend.listSeats();if(app.session?.userId!==user)return;
       for(const r of rows){const s=seats.get(r.id);if(!s)continue;const active=r.owner&&Date.parse(r.expires)>Date.now();Object.assign(s,{x:r.x,z:r.z,yaw:r.yaw,group:r.group_name,permission:r.permission,occupant:active&&r.mode==='sit'?r.owner:r.native_occupant,carriedBy:active&&r.mode==='carry'?r.owner:null});}
-      if(player.sitting&&seats.get(player.sitting)&&seats.get(player.sitting).occupant!==me)player.stand();
+      if(player.sitting&&seats.get(player.sitting)&&seats.get(player.sitting).occupant!==me){
+        // A table-call member stays seated while a realtime seat refresh catches
+        // up. The voice room renews the same seat every few seconds.
+        if(app.voiceRoom?.room&&voiceSeatId===player.sitting)seats.get(player.sitting).occupant=me;
+        else player.stand();
+      }
       if(carried&&seats.get(carried)?.carriedBy!==me){carried=null;player.setCarrying(false);}
       market.furnitureChanged();
     }catch(e){console.warn('Shared tables:',e.message);}finally{remoteBusy=false;}
@@ -27,7 +32,10 @@ export function createStreetLife(app,market) {
       if(v.expires&&v.expires<Date.now()){v.occupant=null;v.carriedBy=null;v.owner=null;}
       Object.assign(seat,v);
     }
-    if(player.sitting&&seats.get(player.sitting)&&seats.get(player.sitting).occupant!==me){player.stand();toast('Yeh table ab occupied hai. Doosri khaali table choose karo.');}
+    if(player.sitting&&seats.get(player.sitting)&&seats.get(player.sitting).occupant!==me){
+      if(app.voiceRoom?.room&&voiceSeatId===player.sitting)seats.get(player.sitting).occupant=me;
+      else{player.stand();toast('Yeh table ab occupied hai. Doosri khaali table choose karo.');}
+    }
   }
   async function changeSeat(id,action,verb) {
     const current=seats.get(id);
@@ -64,7 +72,8 @@ export function createStreetLife(app,market) {
     const status=business(shop);
     if(!status.open&&(!service.meal||service.meal.shop.id!==shop.id||['paid','approaching','taking-order'].includes(service.meal.phase)))return openPanel(shop.name,h('div',{},h('p',{class:'stall-closed-note'},status.text),h('p',{class:'muted small'},`Hours: ${status.hours} · IST`)));
     if(['car','auto'].includes(player.vehicle))return toast('Pehle gaadi se utro, phir order do.');
-    if((!service.meal||service.meal.phase==='paid')&&!atStallCounter(shop,player.position))return toast('Order ke liye stall ke counter ke paas aao.');
+    const atShopTable=player.sitting&&seats.get(player.sitting)?.shopId===shop.id;
+    if((!service.meal||service.meal.phase==='paid')&&!atStallCounter(shop,player.position)&&!atShopTable)return toast('Order ke liye stall ke counter ya table ke paas aao.');
     const meal=service.meal;
     const content=h('div',{class:'street-menu'},h('p',{class:'muted small'},`${shop.staff}. Game characters and sample prices. Wallet ₹${app.progress.state.coins} play money; pay after eating.`));
     content.prepend(h("p",{class:"stall-hours"},`${status.text} · ${status.hours} · IST`));
@@ -111,7 +120,7 @@ export function createStreetLife(app,market) {
     if(!market.canDrop(x,z)||seats.all().some(s=>s.id!==carried&&!s.carriedBy&&Math.hypot(s.x-x,s.z-z)<.9))return toast('Path, road, doorway ya doosri table ke upar nahi. Baithne ki jagah par rakho.');
     changeSeat(carried,()=>seats.drop(carried,me,x,z,player.heading),'drop').then(r=>{if(r?.ok){player.setCarrying(false);carried=null;}});
   }
-  function stand(){const id=player.sitting;if(!id)return;changeSeat(id,()=>({ok:seats.stand(id,me)}),'stand').then(r=>{if(r?.ok)player.stand();});}
+  function stand(){const id=player.sitting;if(!id)return;if(app.voiceRoom?.room&&voiceSeatId===id)return toast('Pehle table voice se leave karo, phir utho.','info');changeSeat(id,()=>({ok:seats.stand(id,me)}),'stand').then(r=>{if(r?.ok){voiceSeatId=null;player.stand();}});}
   async function releaseCarried(){if(!carried)return true;const id=carried,r=await changeSeat(id,()=>{const s=seats.get(id);s.carriedBy=null;return{ok:true};},'release');if(r?.ok){carried=null;player.setCarrying(false);return true;}return false;}
   function update(dt) {
     elapsed+=dt;service.tick(market.staffDistance());
@@ -124,18 +133,20 @@ export function createStreetLife(app,market) {
     market.renderSeats(seats,player,me,app.backend.presenceList());
     const p=player.position;closest=market.shops.map(s=>({s,d:Math.hypot(s.x-p.x,s.z-p.z)})).sort((a,b)=>a.d-b.d)[0];
     const seat=seats.all().filter(s=>!s.carriedBy&&Math.hypot(s.x-p.x,s.z-p.z)<1.9).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];
-    const meal=service.meal,active=meal&&meal.phase!=='paid'&&Math.hypot(meal.shop.x-p.x,meal.shop.z-p.z)<15;
-    const nearby=['car','auto'].includes(player.vehicle)?null:active?meal.shop:closest&&atStallCounter(closest.s,p)?closest.s:null;
     const streetSitting=player.sitting&&!!seats.get(player.sitting);
     const sitSeat=streetSitting?seats.get(player.sitting):null,room=app.voiceRoom?.room;
-    if(room&&(!sitSeat||room!==`table-${sitSeat.circle}`))app.voiceRoom.leave();
+    const seatedShop=sitSeat?market.shops.find(s=>s.id===sitSeat.shopId):null;
+    const meal=service.meal,active=meal&&meal.phase!=='paid'&&Math.hypot(meal.shop.x-p.x,meal.shop.z-p.z)<15;
+    const nearby=['car','auto'].includes(player.vehicle)?null:active?meal.shop:streetSitting?seatedShop:closest&&atStallCounter(closest.s,p)?closest.s:null;
+    if(room&&(!sitSeat||room!==`table-${sitSeat.circle}`)){voiceSeatId=null;app.voiceRoom.leave();}
+    if(!room&&!app.voiceRoom?.room&&voiceSeatId&&voiceSeatId!==player.sitting)voiceSeatId=null;
     const key=[nearby?.id,seat?.id,seat?.occupant,seat?.permission,carried,player.sitting,meal?.phase,nearby&&business(nearby).open,app.voiceRoom?.room,app.voiceRoom?.ownerId].join('|');
     strip.hidden=!nearby&&!seat&&!streetSitting&&!carried;
     if(key!==lastKey){lastKey=key;strip.replaceChildren();const btn=(text,fn)=>strip.append(h('button',{type:'button',onclick:fn},text));
       if(streetSitting){
-        btn('Utho',stand);
+        btn(app.voiceRoom?.room?'🔒 Leave call to get up':'Utho',stand);
         if(app.voiceRoom&&sitSeat?.circle&&!app.voiceRoom.room){
-          btn('🎙 Start group call',()=>app.voiceRoom.join(`table-${sitSeat.circle}`,`${market.shops.find(s=>s.id===sitSeat.shopId)?.name||'Tapri'} table`,{ownerId:me}));
+          btn('🎙 Start group call',async()=>{const id=sitSeat.id,ok=await app.voiceRoom.join(`table-${sitSeat.circle}`,`${market.shops.find(s=>s.id===sitSeat.shopId)?.name||'Tapri'} table`,{ownerId:me});if(ok&&player.sitting===id)voiceSeatId=id;});
           if(groupCallPeople(sitSeat).length)btn('🙋 Request to join',()=>openGroupCallPanel(sitSeat));
         } else if(app.voiceRoom?.room){
           btn(app.voiceRoom.isOwner?'👥 Invite nearby':'🙋 Ask host to add me',()=>openGroupCallPanel(sitSeat));

@@ -235,20 +235,23 @@ export async function openFind(app) {
     listEl.replaceChildren(
       h("h3", {}, `NEAREST FIRST · ${onlineRows.length + nearbyAi.length + everyone.length}`),
       h("h3", { class: "sec" }, "ONLINE NOW · GO AND TALK"),
-      onlineRows.length ? onlineRows.map(({ m, dir }) => h("div", { class: "row-wrap" }, row(m, `${m.placeName || ""} · ${dir.text}`),
+      ...(onlineRows.length ? onlineRows.map(({ m, dir }) => h("div", { class: "row-wrap" }, row(m, `${m.placeName || ""} · ${dir.text}`),
         h("button", { type: "button", class: "btn sm", onclick: () => app.goToPlayer(m) }, "📍 GO TO THEM ▸")))
-        : h("p", { class: "muted small" }, "Nobody else is online right now. Open the app in a second tab to test (demo mode)."),
-      forYou.length ? [h("h3", { class: "sec" }, "✨ FOR YOU · TAMARA JEVA LOKO"),
-        forYou.map((p) => row(p, (p.interests || []).some((i) => me.interests?.includes(i)) ? "✨ You share interests" : "✨ Open to what you are looking for"))] : null,
+        : [h("p", { class: "muted small" }, "Nobody else is online right now. Open the app in a second tab to test (demo mode).")]),
+      ...(forYou.length ? [h("h3", { class: "sec" }, "✨ FOR YOU · TAMARA JEVA LOKO"),
+        ...forYou.map((p) => row(p, (p.interests || []).some((i) => me.interests?.includes(i)) ? "✨ You share interests" : "✨ Open to what you are looking for"))] : []),
       h("h3", { class: "sec" }, "AI RESIDENTS NEAR YOU"),
-      nearbyAi.length ? nearbyAi.map(({ p, dir }) => row(p.data, dir.text)) : h("p", { class: "muted small" }, "Walk to a place to meet its residents."),
-      campaigns.length?[h('h3',{class:'sec'},'Sponsored AI campaigns at this location'),...campaigns.map(c=>row(c,`${c.company} · AI representative`))]:null,
+      ...(nearbyAi.length ? nearbyAi.map(({ p, dir }) => row(p.data, dir.text)) : [h("p", { class: "muted small" }, "Walk to a place to meet its residents.")]),
+      ...(campaigns.length ? [h('h3',{class:'sec'},'Sponsored AI campaigns at this location'),...campaigns.map(c=>row(c,`${c.company} · AI representative`))] : []),
       h("h3", { class: "sec" }, "EVERYONE"),
-      everyone.length ? everyone.map((p) => row(p)) : h("p", { class: "muted small" }, "No members match yet."));
+      ...(everyone.length ? everyone.map((p) => row(p)) : [h("p", { class: "muted small" }, "No members match yet.")])
+    );
   }
 
   const search = h("input", { type: "search", placeholder: "Koi ne shodho · search names, work, interests", oninput: (e) => { query = e.target.value.toLowerCase().trim(); render(); } });
-  openPanel("🔍 FIND SOMEONE IN THE CITY", h("div", {}, search,
+  openPanel("🔍 FIND SOMEONE IN THE CITY", h("div", {},
+    h('button',{type:'button',class:'link chat-back',onclick:()=>openChats(app)},'← Back to connections'),
+    search,
     chips(FILTERS, ["all"], { onChange: ([v]) => { filter = v; render(); } }), listEl), { wide: true });
   render();
 }
@@ -297,13 +300,13 @@ export async function openChats(app, tab = "chats") {
       h('p',{class:'muted small'},'Use Find people to see everyone using BRO and send a connection request.'),
       h("div", { class: "tabs" }, ["chats", "requests", "sent"].map((t) => h("button", { type: "button", class: t === tab ? "on" : "", onclick: () => { tab = t; render(); } },
         `${t.toUpperCase()}${data[t].length ? " " + data[t].length : ""}`))),
-      rows.length ? rows.map((r) => h("div", { class: "person-row static" }, avatarDot(r.other.name),
+      ...(rows.length ? rows.map((r) => h("div", { class: "person-row static" }, avatarDot(r.other.name),
         h("div", { class: "grow" }, h("div", { class: "nm" }, r.other.name), h("div", { class: "muted small" }, r.last ? `${r.last.from === app.session.userId ? "You: " : ""}${r.last.text}` : ""),
           tab === "sent" ? h("div", { class: "small" }, `Sent. When ${r.other.name.split(" ")[0]} replies, you two are connected.`) : null,
           h("div", { class: "muted small" }, r.last ? ago(r.last.at) : "")),
         h("button", { type: "button", class: "btn sm", onclick: () => openThread(app, r.other) },
           tab === "requests" ? "REPLY" : tab === "sent" ? "💬 ADD A MESSAGE" : "OPEN CHAT")))
-        : h("p", { class: "muted" }, loadError || (tab === "chats" ? "No chats yet. Wave at someone and say hi." : tab === "requests" ? "No requests waiting." : "Nothing sent yet.")));
+        : [h("p", { class: "muted" }, loadError || (tab === "chats" ? "No chats yet. Wave at someone and say hi." : tab === "requests" ? "No requests waiting." : "Nothing sent yet."))]));
   };
   render();
   openPanel("CONNECTIONS", body);

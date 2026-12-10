@@ -6,8 +6,12 @@ let optedIn=false;try{optedIn=localStorage.getItem('bro.notifications')==='on';}
 const setOptedIn=value=>{optedIn=value;try{localStorage.setItem('bro.notifications',value?'on':'off');}catch{}};
 const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const ios=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
+const waitForWorkerReady=value=>Promise.race([
+ navigator.serviceWorker.ready,
+ new Promise(resolve=>setTimeout(()=>resolve(value),3500)),
+]);
 export const appWorker= ('serviceWorker' in navigator&&isSecureContext)
- ? navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(async value=>{registration=value;await navigator.serviceWorker.ready;return value;}).catch(error=>{console.warn('App worker unavailable:',error.message);return null;})
+ ? navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(async value=>{registration=value;await waitForWorkerReady(value);return value;}).catch(error=>{console.warn('App worker unavailable:',error.message);return null;})
  : Promise.resolve(null);
 addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;settings?.();});
 addEventListener('appinstalled',()=>{installPrompt=null;settings?.();toast('BRO added to your home screen','good');});

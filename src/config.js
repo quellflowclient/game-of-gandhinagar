@@ -27,6 +27,7 @@ export const LIMITS = {
   requestsPerDay: 20,
   messagesBeforeReply: 3,
   requestExpiryDays: 7,
+  messageRetentionDays: 7,
   planLifetimeDays: 3,
   twinChatRetentionDays: 14,
   maxInterests: 6,

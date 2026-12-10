@@ -166,7 +166,8 @@ begin
     if t.started_by <> auth.uid() then
       update threads set accepted = true where id = t.id;
     else
-      select count(*) into sent from messages where thread = t.id and sender = auth.uid();
+      select count(*) into sent from messages where thread = t.id and sender = auth.uid()
+        and created_at > now() - interval '7 days';
       if sent >= 3 then raise exception 'Wait for them to reply before sending more.'; end if;
     end if;
   end if;
@@ -295,8 +296,11 @@ create or replace function top_scores(g text) returns table (name text, score in
 $$;
 
 -- ---------- retention (needs the pg_cron extension, enable it in Database > Extensions) ----------
+-- Private message bodies are retained for seven days. The cleanup job removes
+-- the body rows while keeping accepted threads available in the Connections UI.
 -- select cron.schedule('twin-chat-retention', '0 3 * * *', $$delete from twin_chats where created_at < now() - interval '14 days'$$);
 -- select cron.schedule('expire-requests', '0 3 * * *', $$delete from threads where not accepted and created_at < now() - interval '7 days'$$);
+-- select cron.schedule('private-message-retention', '15 3 * * *', $$delete from messages where created_at < now() - interval '7 days'$$);
 
 -- Realtime: add messages, world_messages and plans to the supabase_realtime publication.
 -- The authenticated game presence schema follows below.

@@ -20,7 +20,9 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 function load() {
   try {
-    return JSON.parse(localStorage.getItem(DB_KEY)) || empty();
+    const db = JSON.parse(localStorage.getItem(DB_KEY)) || empty();
+    if (pruneChatRetention(db)) save(db);
+    return db;
   } catch { return empty(); }
 }
 function empty() {
@@ -30,6 +32,12 @@ function empty() {
 }
 function save(db) { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
 function tx(fn) { const db = load(); const out = fn(db); save(db); return out; }
+function pruneChatRetention(db) {
+  const cutoff = now() - LIMITS.messageRetentionDays * DAY;
+  const before = db.messages.length;
+  db.messages = db.messages.filter((m) => Number(m.at) >= cutoff);
+  return db.messages.length !== before;
+}
 function emit(type, payload) {
   bc?.postMessage({ type, payload });
   for (const h of handlers[type] || []) h(payload);

@@ -303,13 +303,14 @@ export const supabase = {
   async listConnections() {
     const id = await me();
     const threads = ok(await sb.from("threads").select("*, messages(*)").or(`a.eq.${id},b.eq.${id}`)) || [];
+    const cutoff = Date.now() - LIMITS.messageRetentionDays * DAY;
     const others = [...new Set(threads.map((t) => (t.a === id ? t.b : t.a)))];
     const profs = others.length ? ok(await sb.from("public_profiles").select("*").in("id", others)) : [];
     const pmap = Object.fromEntries(profs.map((p) => [p.id, toApp(p)]));
     const out = { chats: [], requests: [], sent: [] };
     for (const t of threads) {
       const other = t.a === id ? t.b : t.a;
-      const msgs = (t.messages || []).sort((x, y) => new Date(x.created_at) - new Date(y.created_at))
+      const msgs = (t.messages || []).filter(m => +new Date(m.created_at) >= cutoff).sort((x, y) => new Date(x.created_at) - new Date(y.created_at))
         .map((m) => ({ id: m.id, from: m.sender, text: m.body, at: +new Date(m.created_at) }));
       const expired = !t.accepted && Date.now() - +new Date(t.created_at) > LIMITS.requestExpiryDays * DAY;
       if (expired) continue;
@@ -319,7 +320,8 @@ export const supabase = {
     return out;
   },
   async getMessages(threadId) {
-    return (ok(await sb.from("messages").select("*").eq("thread", threadId).order("created_at")) || [])
+    const since = new Date(Date.now() - LIMITS.messageRetentionDays * DAY).toISOString();
+    return (ok(await sb.from("messages").select("*").eq("thread", threadId).gte("created_at", since).order("created_at")) || [])
       .map((m) => ({ id: m.id, from: m.sender, text: m.body, at: +new Date(m.created_at) }));
   },
   async getMessagesWith(otherId) {

@@ -1,9 +1,9 @@
 import {h,openPanel,closePanel,toast} from './dom.js';
 import {VEHICLE_DESIGNS} from '../world/vehicle-designs.js';
 export function chooseRide(app,hud,id,design){
- if(app.player.speedKmh>1&&app.player.vehicle!=='walk')return toast('Pehle brake laga kar gaadi roko, phir ride badlo.');
- if(app.street?.service.meal?.item&&app.street.service.meal.phase!=='paid')return toast('Pehle apna order aur bill finish karo.');
- const result=app.setVehicle(id,design);if(result.error)return toast(result.error);
+ if(app.player.speedKmh>1&&app.player.vehicle!=='walk'){closePanel();return toast('Pehle brake laga kar gaadi roko, phir ride badlo.','info',4500);}
+ if(app.street?.service.meal?.item&&app.street.service.meal.phase!=='paid'){closePanel();return toast('Pehle apna order aur bill finish karo.','info',4500);}
+ const result=app.setVehicle(id,design);if(result.error){closePanel();return toast(result.error,'bad',4500);}
  const name=VEHICLE_DESIGNS[id]?.find(d=>d.id===design)?.name||({car:'Car',auto:'Rickshaw',bike:'Bike',scooter:'Activa-style scooter',cycle:'Cycle'})[id];
  hud.setVehicle(id);closePanel();toast(id==='walk'?'Gaadi se utar gaye.':`${name} ready · ${['car','auto','bike','scooter'].includes(id)?'Race: aage · Brake hold: ruko, phir reverse':'Ride ready'}`);
 }

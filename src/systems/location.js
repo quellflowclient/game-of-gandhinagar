@@ -103,6 +103,7 @@ function injectStyle() {
 .loc-actions{display:flex;gap:10px;justify-content:flex-end}.loc-btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid rgba(243,239,226,.35);background:transparent;color:#f3efe2;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
 .loc-btn.primary{background:#d6b45c;border-color:#d6b45c;color:#13231d}.loc-btn:focus-visible{outline:2px solid #f6d98a;outline-offset:2px}
 @keyframes loc-in{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+@media (orientation:landscape) and (max-height:600px){.loc-ask{inset:0;align-items:flex-end;padding:8px 12px;box-sizing:border-box}.loc-card{width:min(480px,calc(100vw - 24px));padding:10px 14px;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:center;border-radius:13px;font-size:12px;line-height:1.3}.loc-icon{grid-row:1 / span 3;font-size:20px}.loc-card h2{margin:0;font-size:15px}.loc-card p{margin:2px 0 5px;font-size:11px;line-height:1.3}.loc-privacy{margin:0 0 5px;font-size:10px}.loc-actions{grid-column:2;gap:7px;justify-content:flex-end}.loc-btn{min-height:32px;padding:0 12px;font-size:11px;border-radius:8px}}
 @media (prefers-reduced-motion:reduce){.loc-card{animation:none}}`;
   document.head.append(s);
 }

@@ -415,7 +415,7 @@ export function buildChristmasParty(scene, { frame, point, navigation, renderer,
       // have a full clear footprint so its runners and reindeer never clip a
       // building, metro support, hedge or narrow sidewalk.
       const clearance = 1.35;
-      const h = navigation.surface(x, z, target.y || 0, clearance, Infinity);
+      const h = navigation.surface(x, z, target.y || 0, clearance, Infinity, 'sleigh');
       if (h !== undefined && !navigation.obstacleAt?.(x, z, clearance)) return { x, y: h + .35, z, heading };
     }
     return null;
@@ -481,7 +481,7 @@ export function buildChristmasParty(scene, { frame, point, navigation, renderer,
       const x = state.x + Math.sin(yaw) * flight.speed * dt;
       const z = state.z + Math.cos(yaw) * flight.speed * dt;
       const ground = navigation?.surface(x, z, state.y, .85, Infinity);
-      const clearAir = navigation ? (navigation.flyable?.(x, z, .5) ?? (navigation.surface(x, z, 0, .5, Infinity) !== undefined && !navigation.obstacleAt?.(x, z, .5))) : true;
+      const clearAir = navigation ? (navigation.flyable?.(x, z, .85, state.y) ?? (navigation.surface(x, z, 0, .85, Infinity, 'sleigh') !== undefined && !navigation.obstacleAt?.(x, z, .85))) : true;
       const moving = flight.mode !== 'ground';
       const canMove = moving ? clearAir : ground !== undefined;
       if (!canMove && Math.abs(flight.speed) > .1) flight.speed *= .18;

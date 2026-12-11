@@ -549,6 +549,7 @@ function checkPlace() {
     const r = pl.kind === "bridge" ? 70 : pl.hub ? 170 : 120;
     if (d < r && d < bd) { bd = d; best = pl; }
   }
+  hud.setCampusAvailable(player.areaId === 'ldrp' || best?.id === 'ldrp');
   if (best?.id !== app.currentPlace?.id) {
     app.currentPlace = best;
     hud.setPlace(best);
@@ -976,10 +977,13 @@ renderer.render=()=>{};
 frame();
 await paintLoading();
 if(!lowEnd)try{
-  // compileAsync skips hidden objects (night lights, idle people…), so show them
-  // just while compiling. Lights stay as they are: they change shader variants.
+  // Compile the complete visible scene once while the loading screen is still
+  // up. Three's compileAsync assumes every material already has a current
+  // program; lazily-created campaign/vehicle materials do not, which caused
+  // the boot-time "reading 'isReady'" error in software-rendered browsers.
+  // Lights stay as they are: they change shader variants.
   const hidden=[];scene.traverse(o=>{if(!o.visible&&!o.isLight){hidden.push(o);o.visible=true;}});
-  try{await Promise.race([renderer.compileAsync(scene,camera),new Promise(resolve=>setTimeout(resolve,8000))]);}
+  try{renderer.compile(scene,camera);}
   finally{for(const o of hidden)o.visible=false;}
   const textures=new Set();
   scene.traverse(o=>{for(const m of [].concat(o.material||[]))for(const value of Object.values(m))if(value?.isTexture)textures.add(value);});

@@ -18,13 +18,13 @@ export function createNavigation(zones = [],{roads,parks=[],playArea,buildings=[
   function cycleRoad(x,z,r) {
     return (grid.get(`${Math.floor(x/cell)},${Math.floor(z/cell)}`)||[]).some(({a,b,width})=>{const dx=b[0]-a[0],dz=b[1]-a[1],len=dx*dx+dz*dz,t=len?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/len)):0;return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)<width/2+1.2-r;});
   }
-  function heights(x, z, radius, currentY=0) {
+  function heights(x, z, radius, currentY=0, mode='normal') {
     if(playArea&&!playArea(x,z,radius))return[];
     if(buildingAt(x,z).some(b=>buildingBlocks(x,z,b,radius)))return[];
     if(obstacleAt(x,z,radius))return[];
     if(zones.some(zone=>zone.blocksMovement?.(x,z,radius,currentY)))return[];
     const zone = zones.find(zon => zon.contains(x, z));
-    if(zone)return zone.heights(x,z,radius,currentY);
+    if(zone)return zone.heights(x,z,radius,currentY,mode);
     if(roads&&radius>=0.5&&!cycleRoad(x,z,radius)&&!(walkGrid.get(`${Math.floor(x/cell)},${Math.floor(z/cell)}`)||[]).some(({a,b})=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)<=1.3;}))return[];
     if(!roads)return[0];
     // Same elevations as city.js road ribbons and raised public footpaths.
@@ -36,9 +36,9 @@ export function createNavigation(zones = [],{roads,parks=[],playArea,buildings=[
     if(currentY>-.2)for(const {a,b,height} of walkGrid.get(`${Math.floor(x/cell)},${Math.floor(z/cell)}`)||[]){const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l)):0;if(Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)<=1.3)top=Math.max(top,height);}
     return[top+0.008];
   }
-  function surface(x, z, y, radius = 0.38, step = 0.65) {
+  function surface(x, z, y, radius = 0.38, step = 0.65, mode='normal') {
     if(radius>=.5&&step!==Infinity)step=Math.min(step,.18);
-    return heights(x, z, radius, y).filter(h => Math.abs(h - y) <= step)
+    return heights(x, z, radius, y, mode).filter(h => Math.abs(h - y) <= step)
       .sort(step === Infinity ? (a,b) => Math.abs(a-y)-Math.abs(b-y) : (a,b) => b-a)[0];
   }
   function move(pos, dx, dz, radius = 0.38) {
@@ -79,11 +79,20 @@ export function createNavigation(zones = [],{roads,parks=[],playArea,buildings=[
   // Air vehicles do not need a road, sidewalk or park surface below them.
   // They only need to stay inside the playable boundary and out of solid
   // building/metro footprints.
-  function flyable(x, z, radius = .5) {
+  function airObstacleTop(x,z,radius=.5) {
+    let top=0;
+    for(const building of buildingAt(x,z))if(buildingBlocks(x,z,building,radius))top=Math.max(top,Number(building.height??building.h)||3.4);
+    for(const zone of zones)top=Math.max(top,zone.airTopAt?.(x,z,radius)||0);
+    // Small map obstacles (trees, metro piers and props) stay physical at low
+    // altitude, but a sleigh can clear them once it is visibly above the city.
+    if(obstacleAt(x,z,radius))top=Math.max(top,4.5);
+    return top;
+  }
+  function flyable(x, z, radius = .5, currentY = 0) {
     if (playArea && !playArea(x, z, radius)) return false;
-    if (buildingAt(x, z).some(b => buildingBlocks(x, z, b, radius))) return false;
-    if (obstacleAt(x, z, radius)) return false;
-    return !zones.some(zone => zone.blocksMovement?.(x, z, radius, 0));
+    // Building footprints and compound walls are blockers at their height;
+    // once the complete sleigh is above the roofline it may pass over them.
+    return currentY > airObstacleTop(x,z,radius) + .65;
   }
   return { move, safePoint, surface, canTravel, flyable, zones,obstacleAt,addObstacles(list){for(const p of list)for(let x=Math.floor((p.x-p.r-2)/20);x<=Math.floor((p.x+p.r+2)/20);x++)for(let z=Math.floor((p.z-p.r-2)/20);z<=Math.floor((p.z+p.r+2)/20);z++){const key=`${x},${z}`;if(!obstacleGrid.has(key))obstacleGrid.set(key,[]);obstacleGrid.get(key).push(p);}} };
 }

@@ -193,4 +193,23 @@ body:is([data-ride=car],[data-ride=auto],[data-ride=bike],[data-ride=scooter]) .
 }
 @media(max-width:700px) and (orientation:portrait){#hud .play-area-label,#hud .quick-rides{background:#122631f7;backdrop-filter:none}}
 
+/* Landscape phones: keep the information, ride picker, map and action stack in
+   separate lanes. The older landscape rules above were written for desktop
+   widths and let the map cover the right-side controls on 844x390 screens. */
+@media(orientation:landscape) and (max-height:600px) and (max-width:900px){
+ #hud .hud-tl{top:calc(8px + env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));width:190px;max-width:190px;gap:3px}
+ #hud .place-card{width:190px;max-width:190px;min-height:48px;padding:7px 9px;grid-template-columns:7px minmax(0,1fr);gap:2px 7px;border-radius:13px!important}
+ #hud .pc-name{font-size:12px}.pc-time{font-size:9px;line-height:1.2}
+ #hud .online-chip{width:max-content;min-height:23px;padding:3px 8px;border-radius:9px;font-size:9px;justify-self:start}
+ #hud .minimap{top:calc(8px + env(safe-area-inset-top));right:calc(68px + env(safe-area-inset-right));left:auto;width:78px;height:78px}
+ #hud .quick-rides{top:calc(88px + env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:auto;width:auto;max-width:calc(100vw - 300px);min-height:0;padding:3px;gap:3px;border-radius:12px;overflow:visible}
+ #hud .quick-rides .ride-shortcut{min-width:48px;min-height:34px;padding:4px 6px;border-radius:9px;font-size:10px;gap:3px}
+ #hud .quick-rides .ride-shortcut .i{font-size:16px!important}
+ #hud .play-area-label{top:calc(132px + env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:auto;max-width:calc(100vw - 300px);padding:5px 8px;font-size:9px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+ #hud .city-quick-actions{top:calc(100px + env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));grid-template-columns:1fr;gap:5px}
+ #hud .city-action{width:48px;min-height:42px;padding:5px 3px;border-radius:11px;gap:2px}
+ #hud .city-action-icon,#hud .city-action-icon svg{width:19px;height:19px}#hud .city-action-label{font-size:8px}
+ body:not(.on-landing) #music-mute{top:calc(8px + env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));width:45px;min-height:32px;padding:0 4px;border-radius:9px;font-size:9px}
+}
+
 .ride-garage{display:grid;gap:22px;min-width:0}.ride-garage .ride-instructions{font-size:14px;line-height:1.6;margin:0}.ride-category{display:grid;gap:10px;min-width:0}.ride-category h3,.ride-category>p{margin:0}.ride-category>p{font-size:14px;line-height:1.5}.ride-category .ride-grid{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}.ride-choice{position:relative;align-content:start;min-height:100px}.ride-choice .ride-paint{display:block;width:32px;height:7px;border-radius:4px;background:var(--ride-paint);border:1px solid #0002}.ride-choice span{font-size:14px}.ride-choice:focus-visible{outline:3px solid #2f9363;outline-offset:3px}@media(max-width:420px){.ride-category .ride-grid{grid-template-columns:1fr}.ride-choice{min-height:84px}}

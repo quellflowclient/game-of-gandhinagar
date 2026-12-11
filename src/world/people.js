@@ -65,6 +65,11 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
     if(motor){const model=createVehicleModel(type==='car'?'sedan':type,{occupied:false,detail:'traffic'});p.ride=createVehicleRig(model,type==='car'?0x9aa5a8:0x00894e);p.rideModel=model;p.rideMotion=createVehicleMotion();p.ridePrevious=null;p.avatar.setMotorcycle(true,model.rider);p.avatar.update(0,0);scene.add(p.ride);}
   }
 
+  const displayText = value => {
+    const text = plainText(value).trim();
+    return /^(?:null|undefined)$/i.test(text) ? "" : text;
+  };
+
   function renderTag(p) {
     const tagKey=JSON.stringify([p.bubble,p.data.name,p.data.role,p.data.openTo,p.data.plan,p.data.company,p.data.campaignId]);
     if(p.tagKey===tagKey)return;p.tagKey=tagKey;
@@ -74,7 +79,7 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
     const span = (className, value) => {
       const node = document.createElement("span");
       node.className = className;
-      node.textContent = plainText(value);
+      node.textContent = displayText(value);
       return node;
     };
     const name = span("nm", "");
@@ -84,18 +89,20 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
       badge.textContent = "AI";
       name.append(badge);
     }
-    name.append(document.createTextNode(plainText(p.data.name)));
+    name.append(document.createTextNode(displayText(p.data.name)));
     p.el.replaceChildren(
-      p.bubble ? span("bubble", p.bubble) : null,
+      displayText(p.bubble) ? span("bubble", p.bubble) : null,
       chip ? span("chip", chip) : null,
       name,
       style ? span("campaign-tier", "COMPANY AI") : null,
-      span("role", p.data.role || "")
+      displayText(p.data.role) ? span("role", p.data.role) : null
     );
   }
 
   function say(p, text, seconds = 4) {
-    p.bubble = text; p.bubbleT = seconds; renderTag(p);
+    const message = plainText(text).trim();
+    if (!message || /^(?:null|undefined)$/i.test(message)) return;
+    p.bubble = message; p.bubbleT = seconds; renderTag(p);
   }
 
   // Spawn residents for places near the player, despawn far ones.
@@ -104,7 +111,7 @@ export function createPeople({ scene, camera, labelsEl, onTap, spawns = {}, navi
     const now=Date.now();
     if(now>=nextCampaignGreeting&&canGreet()){
       const p=[...active.values()].filter(p=>p.data.campaignId&&!p.chatting&&now-(greetedCampaigns.get(p.data.campaignId)||0)>300000&&Math.hypot(p.x-playerPos.x,p.z-playerPos.z)<11).sort((a,b)=>Math.hypot(a.x-playerPos.x,a.z-playerPos.z)-Math.hypot(b.x-playerPos.x,b.z-playerPos.z))[0];
-      if(p){say(p,campaignGreeting(p.data.company,languageOf('',globalThis.navigator?.language||'en')),6);greetedCampaigns.set(p.data.campaignId,now);nextCampaignGreeting=now+20000;}
+      if(p){say(p,campaignGreeting(displayText(p.data.company)||'BRO',languageOf('',globalThis.navigator?.language||'en')),6);greetedCampaigns.set(p.data.campaignId,now);nextCampaignGreeting=now+20000;}
     }
     for (const place of placedPlaces()) {
       const { x, z } = spawns[place.id]||placePos(place);

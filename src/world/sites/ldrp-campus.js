@@ -69,15 +69,15 @@ export function buildReferenceCampus(scene,map,origin){
 
  // Curved academic frontage with four outward wings and visible open courts.
  const arc=(rx,ry,n=64)=>Array.from({length:n+1},(_,i)=>P(211+rx*Math.cos(i*Math.PI/n),50+ry*Math.sin(i*Math.PI/n)));
- const frontRing=[...arc(112,101),...arc(88,78).reverse()];K.building(g,frontRing,13.6,facade,{roof:0xd2cebd,parapet:.65});solids.push({poly:frontRing});
+ const frontRing=[...arc(112,101),...arc(88,78).reverse()];K.building(g,frontRing,13.6,facade,{roof:0xd2cebd,parapet:.65});solids.push({poly:frontRing,height:13.6});
  for(const a of ACADEMIC_WING_ANGLES){
   const base=[211+109*Math.cos(a),50+98*Math.sin(a)],side=[-Math.sin(a),Math.cos(a)],dir=[Math.cos(a),Math.sin(a)];
   const wing=(x0,x1,z0,z1)=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1]].map(([x,z])=>P(base[0]+side[0]*x+dir[0]*z,base[1]+side[1]*x+dir[1]*z));
   const strips=[[-24,24,0,11],[-24,-12,11,46],[12,24,11,46],[-12,12,35,46]];
   for(const r of strips)K.building(g,wing(...r),13.6,facade,{roof:0xd2cebd,parapet:.65});
-  K.slab(g,wing(-12,12,11,35),.08,floor);solids.push({poly:wing(-24,24,0,46)});
+  K.slab(g,wing(-12,12,11,35),.08,floor);solids.push({poly:wing(-24,24,0,46),height:13.6});
  }
- for(const poly of ACADEMIC_LINKS){K.building(g,poly,13.6,facade,{roof:0xd2cebd,parapet:.65});solids.push({poly});}
+ for(const poly of ACADEMIC_LINKS){K.building(g,poly,13.6,facade,{roof:0xd2cebd,parapet:.65});solids.push({poly,height:13.6});}
  const [pu,pv]=P(211,124);K.box(g,16,.52,5,0xa2aba8,pu,6.8,pv-1);
  for(const x of [-6.5,6.5]){K.box(g,.65,6.8,.65,0x72817c,pu+x,0,pv-3.1);solids.push({circle:[pu+x,pv-3.1,.45]});}
  K.textPlane(g,['LDRP INSTITUTE OF TECHNOLOGY & RESEARCH'],{bg:'#b9bfb7',fg:'#31453e'},15,.65,pu,7.1,pv-3.55,Math.PI);
@@ -91,7 +91,7 @@ export function buildReferenceCampus(scene,map,origin){
    const roofMat=K.mat(0x856750,{roughness:.9}),slope=.32;
    for(const side of [-1,1]){const roof=new THREE.Mesh(new THREE.BoxGeometry(w/2+.45,.12,d+.55),roofMat);roof.position.set(cu+side*w/4,block.h+.18+w/4*Math.sin(slope),cv);roof.rotation.z=-side*slope;g.add(roof);}
    K.box(g,.95,1.9,.05,0x665448,cu,0,cv-d/2-.03);K.box(g,1.0,.85,.05,0x5a747b,cu+w*.3,1,cv-d/2-.03);
-   solids.push({poly:ring});continue;
+   solids.push({poly:ring,height:block.h});continue;
   }
   if(block.premium){
    const [cu,cv]=K.centroid(ring),w=(x1-x0)*.55,d=(y1-y0)*.55;
@@ -106,7 +106,7 @@ export function buildReferenceCampus(scene,map,origin){
   }
   else if(block.court){const w=11;for(const r of [[x0,y0,x1,y0+w],[x0,y1-w,x1,y1],[x0,y0+w,x0+w,y1-w],[x1-w,y0+w,x1,y1-w]])K.building(g,photoRect(r),block.h,mat,{roof:0xcac5b5,parapet:.6});K.slab(g,photoRect([x0+11,y0+11,x1-11,y1-11]),.08,floor);}
   else K.building(g,ring,block.h,mat,{roof:0xcac5b5,parapet:.6});
-  solids.push({poly:ring});const [u,v]=P((x0+x1)/2,y0);K.textPlane(g,[block.label],{bg:'#d6d5c7',fg:'#344b4b',h:180},Math.min(24,(x1-x0)*.5),1.0,u,3.2,v-.05,Math.PI);
+  solids.push({poly:ring,height:block.h});const [u,v]=P((x0+x1)/2,y0);K.textPlane(g,[block.label],{bg:'#d6d5c7',fg:'#344b4b',h:180},Math.min(24,(x1-x0)*.5),1.0,u,3.2,v-.05,Math.PI);
   const [cu,cv]=K.centroid(ring);for(let j=0;j<2;j++)K.cyl(g,.65,.7,1.1,0x313c39,cu+j*1.8,block.h+.3,cv,12);
  }
  for(const p of [P(125,160),P(325,200),P(425,133),P(571,131),P(85,240),P(250,17)]){K.streetLight(g,...p,0,{h:6});solids.push({circle:[...p,.2]});}
@@ -320,7 +320,7 @@ export function buildReferenceCampus(scene,map,origin){
  K.box(g,22,.025,.075,0x6f7774,-11.5,.15,.55);
  const slidingSolid={rect:[-6,.55,10.4,.25]};solids.push(slidingSolid);
  let gateLastTime=null;
- const zone=K.createSiteZone({id:'ldrp-campus',f,area:CAMPUS_BOUNDARY,solids,walls,groundY:referenceHeight,replaceRoads:true});
+ const zone=K.createSiteZone({id:'ldrp-campus',f,area:CAMPUS_BOUNDARY,solids,walls,wallHeight:1.85,groundY:referenceHeight,replaceRoads:true});
  const baseHeights=zone.heights;
  // Gate rules: LEFT opening (+u) = pedestrian entry only; RIGHT opening (-u) =
  // buses in/out, everyone exits there, two-wheelers may only come out.
@@ -328,8 +328,11 @@ export function buildReferenceCampus(scene,map,origin){
  const leftOpening=(u,v)=>u>.6&&u<11.4&&v>-1&&v<2.2,rightOpening=(u,v)=>u<-.6&&u>-11.4&&v>-1&&v<2.2;
  entry.side='outside';
  const inLane=u=>u>lane[0]+.1&&u<lane[1]-.1,cycleRadius=r=>(r??.38)>.45,inGarden=(u,v)=>FOUR_GARDENS.some(p=>pointIn(u,v,p));
- gateRule=(u,v,r)=>leftOpening(u,v)&&(entry.side==='inside'||cycleRadius(r)||!inLane(u));
- zone.heights=(x,z,r)=>{if(!entry.allowed)return [];const p=f.toLocal(x,z);if(gateRule(p.u,p.v,r))return [];if(cycleRadius(r)&&inGarden(p.u,p.v))return [];return baseHeights(x,z,r);};
+ gateRule=(u,v,r,mode='normal')=>mode!=='sleigh'&&leftOpening(u,v)&&(entry.side==='inside'||cycleRadius(r)||!inLane(u));
+ // Walking access is open through the pedestrian gate. Campus ID remains
+ // available for the guard/parking flow, but it must not trap visitors
+ // outside the playable campus. Building solids still block interiors.
+ zone.heights=(x,z,r,_,mode='normal')=>{if(!entry.allowed&&r>.42&&mode!=='sleigh')return [];const p=f.toLocal(x,z);if(gateRule(p.u,p.v,r,mode))return [];if(cycleRadius(r)&&inGarden(p.u,p.v))return [];return baseHeights(x,z,r);};
  zone.forbidsVehicles=(x,z,margin=0,type)=>{const p=f.toLocal(x,z);if(!K.nearPolygon(p.u,p.v,CAMPUS_BOUNDARY,margin))return false;if(leftOpening(p.u,p.v)||inGarden(p.u,p.v))return true;return !['bike','scooter'].includes(type)||!entry.allowed||zone.blocked(p.u,p.v,margin);};
  zone.roadHeight=(x,z)=>{const p=f.toLocal(x,z);if(!zone.contains(x,z))return null;return pointIn(p.u,p.v,INSIDE_PARKING)||pointIn(p.u,p.v,parkingApron)?referenceHeight(p.u,p.v):null;};
  const outsideContains=(x,z)=>{const p=f.toLocal(x,z);return (pointIn(p.u,p.v,OUTSIDE_APRON)||drivewayAt(p.u,p.v)||rampAt(p.u,p.v)||offRoad(x,z,.12)&&(outside.some(poly=>pointIn(p.u,p.v,poly))||pointIn(p.u,p.v,ENTRY_APRON)))&&!zone.contains(x,z);};

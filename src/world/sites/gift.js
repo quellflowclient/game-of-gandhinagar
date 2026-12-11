@@ -27,7 +27,7 @@ export function buildGift(scene,map,origin){
     const ring=fp.ring,[u,v]=K.centroid(ring),h=t.height||fp.h;
     inventory.push({id:t.id,pts:fp.pts,holes:t.holes||[],height:h,heightSource:t.height?'published-height':t.heightSource});
     const apron=ring.map(([a,b])=>{const l=Math.hypot(a-u,b-v)||1;return [a+(a-u)*6/l,b+(b-v)*6/l];});
-    footprints.push(ring);solids.push({poly:ring,holes:fp.holes});
+    footprints.push(ring);solids.push({poly:ring,holes:fp.holes,height:h});
     // Mapped low-rise/service buildings and courtyards retain their whole shape.
     if(!TOWERS.some(k=>k.id===t.id)){
       const facade=t.colour?K.residentialFacade(t.colour,'#536777'):styles[t.style];
@@ -65,7 +65,7 @@ export function buildGift(scene,map,origin){
   // Retained map buildings must also block walking.
   for(const b of map.buildings)if(!ids.has(b.id)){
     const ring=b.pts.map(p=>{const l=f.toLocal(...p);return [l.u,l.v];});
-    if(ring.some(p=>K.pointInPolygon(...p,area)))solids.push({poly:ring});
+    if(ring.some(p=>K.pointInPolygon(...p,area)))solids.push({poly:ring,height:Number(b.h)||3.4});
   }
   const free=(u,v,r=2)=>K.pointInPolygon(u,v,area)&&roadY(u,v)<.2&&!solids.some(s=>s.poly&&K.nearPolygon(u,v,s.poly,r));
   for(let v=-110;v<360;v+=32)for(const u of [-220,275])if(free(u,v,5)){

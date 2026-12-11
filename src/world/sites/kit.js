@@ -454,21 +454,29 @@ export function mergeStatic(g) {
 // ---------- navigation zone ----------
 // area: local polygon the site owns. solids: [{poly}|{circle:[u,v,r]}|{rect:[u,v,w,d,yaw]}]
 // walls: [[a,b]] segments. vehicleFree: polygons where cars may never be.
-export function createSiteZone({ id, f, area, solids = [], walls = [], vehicleFree = [], groundY = 0, replaceRoads = false, walkable = null }) {
+export function createSiteZone({ id, f, area, solids = [], walls = [], wallHeight = 2, vehicleFree = [], groundY = 0, replaceRoads = false, walkable = null }) {
+  const solidHit = (s,u,v,r) => {
+    if (s.poly && nearPolygon(u, v, s.poly, r)&&!(s.holes||[]).some(hole=>pointInPolygon(u,v,hole)&&!hole.some((p,i)=>segDist(u,v,p,hole[(i+1)%hole.length])<r))) return true;
+    if (s.circle && Math.hypot(u - s.circle[0], v - s.circle[1]) < s.circle[2] + r) return true;
+    if (s.rect) {
+      const [cu, cv, w, d, yaw = 0] = s.rect, c = Math.cos(yaw), sn = Math.sin(yaw);
+      const du = u - cu, dv = v - cv;
+      if (Math.abs(du * c - dv * sn) < w / 2 + r && Math.abs(du * sn + dv * c) < d / 2 + r) return true;
+    }
+    return false;
+  };
   const blocked = (u, v, r) => {
     // Optional: inside the site only these corridors/clearings are walkable (forest parks).
     if (walkable && !walkable(u, v, r)) return true;
-    for (const s of solids) {
-      if (s.poly && nearPolygon(u, v, s.poly, r)&&!(s.holes||[]).some(hole=>pointInPolygon(u,v,hole)&&!hole.some((p,i)=>segDist(u,v,p,hole[(i+1)%hole.length])<r))) return true;
-      if (s.circle && Math.hypot(u - s.circle[0], v - s.circle[1]) < s.circle[2] + r) return true;
-      if (s.rect) {
-        const [cu, cv, w, d, yaw = 0] = s.rect, c = Math.cos(yaw), sn = Math.sin(yaw);
-        const du = u - cu, dv = v - cv;
-        if (Math.abs(du * c - dv * sn) < w / 2 + r && Math.abs(du * sn + dv * c) < d / 2 + r) return true;
-      }
-    }
+    for (const s of solids) if (solidHit(s,u,v,r)) return true;
     for (const [a, b] of walls) if (segDist(u, v, a, b) < 0.25 + r) return true;
     return false;
+  };
+  const airTopAt = (x,z,r=.5) => {
+    const {u,v}=f.toLocal(x,z); let top=0;
+    for(const s of solids)if(solidHit(s,u,v,r))top=Math.max(top,Number(s.height)||0);
+    if(walls.some(([a,b])=>segDist(u,v,a,b)<.25+r))top=Math.max(top,wallHeight);
+    return top;
   };
   const worldArea = area.map(([u, v]) => f.toWorld(u, v));
   const bounds = { minX: Math.min(...worldArea.map((p) => p.x)), maxX: Math.max(...worldArea.map((p) => p.x)), minZ: Math.min(...worldArea.map((p) => p.z)), maxZ: Math.max(...worldArea.map((p) => p.z)) };
@@ -479,6 +487,7 @@ export function createSiteZone({ id, f, area, solids = [], walls = [], vehicleFr
     // surface only after the capsule centre enters the site misses thin walls.
     blocksMovement(x,z,r=.38) { const {u,v}=f.toLocal(x,z); return nearPolygon(u,v,area,r+.3)&&blocked(u,v,r); },
     heights(x, z, radius = 0.38) { const { u, v } = f.toLocal(x, z); return blocked(u, v, radius) ? [] : [typeof groundY==='function'?groundY(u,v):groundY]; },
+    airTopAt,
     forbidsVehicles(x, z, margin = 0) { const { u, v } = f.toLocal(x, z); return vehicleFree.some((p) => nearPolygon(u, v, p, margin)); },
     roadHeight() { return null; },
     clearing: {

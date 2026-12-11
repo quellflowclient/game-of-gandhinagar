@@ -109,11 +109,16 @@ export function createHud({ open, act }) {
     setBoundary(near){boundaryHint.hidden=!near;},
     get menuOpen(){return !more.hidden;},
     setVehicle(type){if(type===lastRide)return;lastRide=type;jumpBtn.hidden=!['walk','sleigh'].includes(type);if(type==='sleigh'){jumpBtn.querySelector('.l').textContent='Climb +2.5m';jumpBtn.setAttribute('aria-label','Climb the Santa sleigh by 2.5 metres (Space)');}else{jumpBtn.querySelector('.l').textContent='Jump';jumpBtn.setAttribute('aria-label','Jump (Space)');}carQuick.setAttribute('aria-pressed',String(type==='car'));autoQuick.setAttribute('aria-pressed',String(type==='auto'));santaQuick.setAttribute('aria-pressed',String(type==='sleigh'));exitRide.hidden=type==='walk';cycleBtn.setAttribute('aria-label',`Choose ride. Current: ${type}`);},
-    setDrive(type,kmh,locked,direction='STOP',placeName,speedLimit){speed.hidden=!['car','auto','bike','scooter'].includes(type);const text=`${direction} · ${Math.round(kmh)} / ${speedLimit??({auto:35,car:80,bike:45,scooter:35})[type]??0} km/h`;if(speed.textContent!==text)speed.textContent=text;area.hidden=!locked;const label=`${placeName||'LOCAL AREA'} · METRO TO TRAVEL`;if(area.textContent!==label)area.textContent=label;},
+    setDrive(type,kmh,locked,direction='STOP',placeName,speedLimit){speed.hidden=!['car','auto','bike','scooter'].includes(type);const text=`${direction} · ${Math.round(kmh)} / ${speedLimit??({auto:35,car:80,bike:45,scooter:35})[type]??0} km/h`;if(speed.textContent!==text)speed.textContent=text;area.hidden=!locked;const label=`${placeName||'LOCAL AREA'} · METRO · TRAVEL`;if(area.textContent!==label)area.textContent=label;},
     setPlace(p) {
       placeName.textContent = p ? p.name : "Gandhinagar";
       placeGu.textContent = p ? p.gu : "ગાંધીનગર · Green City";
       placeCard.style.setProperty("--pc", p ? "#" + p.color.toString(16).padStart(6, "0") : "#36c48a");
+    },
+    setCampusAvailable(on) {
+      if (!menuButtons.campus) return;
+      menuButtons.campus.hidden = !on;
+      menuButtons.campus.disabled = !on;
     },
     arrive(p) {
       clearTimeout(arrivalTimer);

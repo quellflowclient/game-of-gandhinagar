@@ -128,7 +128,12 @@ async function sendPosition(force=false) {
   if (!force && (!dirty || now-(lastSent?.at||0)<gap || (!moved && now-lastSent.at<HEARTBEAT_MS))) return;
   dirty=false; lastSent={x:p.x,z:p.z,y:p.y||0,heading:p.heading||0,vehicle:p.vehicle,place:p.place,at:now};
   try {
-    sendTask=sb.rpc('update_player_presence', {px:p.x,py:p.y||0,pz:p.z,ph:p.heading||0,pv:['bike','scooter'].includes(p.vehicle)?'cycle':p.vehicle||'walk',pp:p.place});
+    // The deployed presence table predates the Christmas sleigh and only
+    // accepts walk/cycle/car/auto. Keep the richer sleigh pose on the movement
+    // relay, but persist it as a normal avatar so signed-in users do not get
+    // rejected with "Invalid player position".
+    const persistedVehicle=p.vehicle==='sleigh'?'walk':['bike','scooter'].includes(p.vehicle)?'cycle':p.vehicle||'walk';
+    sendTask=sb.rpc('update_player_presence', {px:p.x,py:p.y||0,pz:p.z,ph:p.heading||0,pv:persistedVehicle,pp:p.place});
     const {error} = await sendTask;
     if(error) console.warn('Multiplayer position:',error.message);
   } finally { sendTask=null; }

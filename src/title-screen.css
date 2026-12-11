@@ -128,10 +128,14 @@
 @media(max-width:700px){
  #landing.game-title-screen{--pad:18px}
  #landing .bro-shade{background:linear-gradient(180deg,rgba(4,14,21,.88) 0%,rgba(4,14,21,.55) 28%,rgba(4,14,21,.08) 52%,rgba(4,14,21,.5) 72%,rgba(4,14,21,.9) 100%)}
- #landing .bro-header{padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:6px;gap:10px}
- #landing .bro-mode{gap:9px}#landing .bro-mode>span:nth-child(2){display:none}
- #landing .bro-live{padding:6px 11px}
- #landing #music-mute,#landing .bro-tool{padding:0 12px}
+ #landing .bro-header{min-width:0;width:100%;overflow:hidden;padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:6px;gap:10px}
+ #landing .bro-mode{flex:1 1 auto;min-width:0;gap:9px;overflow:hidden}
+ #landing .bro-mode>span:nth-child(2){display:inline}
+ #landing .bro-live{min-width:0;max-width:clamp(88px,32vw,132px);overflow:hidden;padding:6px 11px;text-overflow:ellipsis}
+ #landing .bro-tools{flex:0 0 auto;min-width:0;gap:6px}
+ #landing #music-mute,#landing .bro-tool{width:42px;min-width:42px;padding:0;font-size:0;gap:0}
+ #landing #music-mute::before{content:'♫';font-size:16px;line-height:1}
+ #landing .bro-install::before{content:'⇩';font-size:18px;line-height:1}
  #landing .bro-pause .label{display:none}
  #landing .bro-main{display:flex;flex-direction:column;padding:0}
  #landing .bro-hero{align-self:stretch;align-items:center;gap:10px;padding:6px 20px 12px;text-align:center}
@@ -255,7 +259,7 @@
  /* Lighter top so the sky, glow and stars read; the skyline crowns the sheet. */
  #landing .bro-shade{background:linear-gradient(180deg,rgba(4,14,21,.55) 0%,rgba(4,14,21,.2) 30%,rgba(4,14,21,.05) 55%,rgba(4,14,21,.4) 80%,rgba(4,14,21,.85) 100%)}
  #landing .bro-dock{position:relative;background:linear-gradient(180deg,rgba(8,23,33,.78),rgba(8,23,33,.94))}
- #landing.game-title-screen{--sky-h:clamp(112px,22vw,145px)}
+ #landing.game-title-screen{--sky-h:clamp(112px,22vw,145px);background:linear-gradient(180deg,rgba(4,14,21,.14) 0%,rgba(4,14,21,.04) 44%,rgba(4,14,21,.64) 100%)}
  #landing .bro-hero{padding-bottom:calc(var(--sky-h) + 10px)}
  #landing .bro-skyline{display:block;position:absolute;left:10px;right:10px;bottom:calc(100% - 1px);height:var(--sky-h);pointer-events:none;overflow:hidden;border:1px solid rgba(233,201,138,.28);border-bottom:0;border-radius:20px 20px 0 0;background:radial-gradient(ellipse at 50% 82%,rgba(91,205,190,.24),transparent 48%),linear-gradient(180deg,rgba(11,35,48,.92),rgba(5,18,28,.98));box-shadow:0 -22px 55px rgba(30,143,145,.16),inset 0 1px rgba(255,255,255,.12)}
  #landing .bro-skyline>.bro-scene-wrap{overflow:hidden}
@@ -314,13 +318,15 @@
 #landing .bro-hero-meta{position:relative;z-index:8;flex:0 0 auto;white-space:nowrap}
 body.on-landing #app canvas{transform:scale(1.06);transform-origin:50% 48%;animation:bro-city-camera 24s ease-in-out infinite alternate;filter:saturate(1.08) contrast(1.04)}
 @keyframes bro-city-camera{0%{transform:scale(1.06) translate3d(-1.2%,.4%,0)}45%{transform:scale(1.085) translate3d(.8%,-.5%,0)}100%{transform:scale(1.11) translate3d(1.6%,.2%,0)}}
+@keyframes bro-city-camera-phone{0%{transform:scale(1.01) translate3d(-.5%,.2%,0)}50%{transform:scale(1.02) translate3d(.4%,-.2%,0)}100%{transform:scale(1.03) translate3d(.7%,.1%,0)}}
 @media(max-width:700px){
  #landing .bro-hero{padding-bottom:clamp(10px,3vh,26px);overflow:visible}
  #landing .bro-hero-meta{min-height:24px;padding:5px 10px;margin:2px 0 4px;border:1px solid rgba(127,224,176,.24);border-radius:999px;background:rgba(5,16,24,.72);box-shadow:0 8px 22px rgba(2,10,16,.24);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
  #landing .bro-areas-head,#landing .bro-picker,#landing .bro-actions{flex:0 0 auto}
- #landing .bro-dock{background:linear-gradient(180deg,rgba(8,23,33,.7),rgba(8,23,33,.94));box-shadow:0 -24px 54px rgba(2,10,16,.5)}
+ #landing .bro-dock{background:linear-gradient(180deg,rgba(8,23,33,.55),rgba(8,23,33,.82));box-shadow:0 -20px 42px rgba(2,10,16,.38)}
+ body.on-landing #app canvas{transform:none;animation:none;filter:saturate(1.08) contrast(1.04)}
 }
-@media(prefers-reduced-motion:reduce){body.on-landing #app canvas{animation:none;transform:scale(1.06)}}
+@media(prefers-reduced-motion:reduce){body.on-landing #app canvas{animation:none;transform:none}}
 
 /* Compact phone controls: keep the complete start panel visible without crowding. */
 @media(max-width:700px){

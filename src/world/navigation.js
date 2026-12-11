@@ -76,5 +76,14 @@ export function createNavigation(zones = [],{roads,parks=[],playArea,buildings=[
     move(p, to.x - from.x, to.z - from.z, radius);
     return Math.hypot(p.x - to.x, p.z - to.z) < 0.3;
   }
-  return { move, safePoint, surface, canTravel, zones,obstacleAt,addObstacles(list){for(const p of list)for(let x=Math.floor((p.x-p.r-2)/20);x<=Math.floor((p.x+p.r+2)/20);x++)for(let z=Math.floor((p.z-p.r-2)/20);z<=Math.floor((p.z+p.r+2)/20);z++){const key=`${x},${z}`;if(!obstacleGrid.has(key))obstacleGrid.set(key,[]);obstacleGrid.get(key).push(p);}} };
+  // Air vehicles do not need a road, sidewalk or park surface below them.
+  // They only need to stay inside the playable boundary and out of solid
+  // building/metro footprints.
+  function flyable(x, z, radius = .5) {
+    if (playArea && !playArea(x, z, radius)) return false;
+    if (buildingAt(x, z).some(b => buildingBlocks(x, z, b, radius))) return false;
+    if (obstacleAt(x, z, radius)) return false;
+    return !zones.some(zone => zone.blocksMovement?.(x, z, radius, 0));
+  }
+  return { move, safePoint, surface, canTravel, flyable, zones,obstacleAt,addObstacles(list){for(const p of list)for(let x=Math.floor((p.x-p.r-2)/20);x<=Math.floor((p.x+p.r+2)/20);x++)for(let z=Math.floor((p.z-p.r-2)/20);z<=Math.floor((p.z+p.r+2)/20);z++){const key=`${x},${z}`;if(!obstacleGrid.has(key))obstacleGrid.set(key,[]);obstacleGrid.get(key).push(p);}} };
 }

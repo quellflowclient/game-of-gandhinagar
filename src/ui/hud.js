@@ -35,9 +35,10 @@ export function createHud({ open, act }) {
   const actions = h("div", { class: "hud-actions" }, runBtn,jumpBtn);
   const carQuick=ibtn('🚗','Car','Choose car',()=>act('ride:car'),'ride-shortcut');
   const autoQuick=ibtn('🛺','Rickshaw','Choose rickshaw',()=>act('ride:auto'),'ride-shortcut');
+  const santaQuick=ibtn('🎅','Santa','Summon Santa sleigh',()=>act('santa'),'ride-shortcut ride-santa');
   const exitRide=ibtn('↗','Exit','Stop and leave vehicle',()=>act('ride:walk'),'ride-shortcut ride-exit');exitRide.hidden=true;
   cycleBtn.className='ride-shortcut ride-more';cycleBtn.replaceChildren(h('span',{class:'i'},'＋'),h('span',{class:'l'},'Rides'));
-  const rideBar=h('nav',{class:'quick-rides','aria-label':'Choose a vehicle'},carQuick,autoQuick,cycleBtn,exitRide);
+  const rideBar=h('nav',{class:'quick-rides','aria-label':'Choose a vehicle or summon Santa'},carQuick,autoQuick,santaQuick,cycleBtn,exitRide);
   let lastRide=null;
   const speed=h('div',{class:'vehicle-speed glass',hidden:true,'aria-live':'off'}),area=h('div',{class:'play-area-label glass',hidden:true},'LDRP · KH-5 · STALLS');
   const boundaryHint=h('div',{class:'area-boundary-hint glass',hidden:true,role:'status'},'Area ends here · Use Metro for other locations');
@@ -59,7 +60,8 @@ export function createHud({ open, act }) {
   const metroQuick=quickButton('metro','Metro','Travel by metro (M)',()=>open('travel'));
   const chatQuick=quickButton('chat','AI chat','Open AI chat (T)',()=>open('ai'));
   const chatsBadge = h("span", { class: "badge quick-chat-badge", hidden: true });chatQuick.append(chatsBadge);
-  const quickActions=h('nav',{class:'city-quick-actions','aria-label':'Wave, metro and chat'},waveQuick,metroQuick,chatQuick);
+  // AI chat is contextual and appears only beside a nearby AI resident.
+  const quickActions=h('nav',{class:'city-quick-actions','aria-label':'Wave and metro'},waveQuick,metroQuick);
   const greeting=h('div',{class:'player-greeting',hidden:true,role:'status','aria-live':'polite'},h('span',{html:gameIcon('wave')}),h('strong',{},'Hi!'));
   let greetingTimer=0;
   const unread={chats:0,world:0};
@@ -106,7 +108,7 @@ export function createHud({ open, act }) {
     positionGreeting(x,y,visible=true){greeting.style.visibility=visible?'visible':'hidden';greeting.style.left=`${Math.max(56,Math.min(window.innerWidth-56,x))}px`;greeting.style.top=`${Math.max(86,Math.min(window.innerHeight-80,y))}px`;},
     setBoundary(near){boundaryHint.hidden=!near;},
     get menuOpen(){return !more.hidden;},
-    setVehicle(type){if(type===lastRide)return;lastRide=type;jumpBtn.hidden=type!=='walk';carQuick.setAttribute('aria-pressed',String(type==='car'));autoQuick.setAttribute('aria-pressed',String(type==='auto'));exitRide.hidden=type==='walk';cycleBtn.setAttribute('aria-label',`Choose ride. Current: ${type}`);},
+    setVehicle(type){if(type===lastRide)return;lastRide=type;jumpBtn.hidden=!['walk','sleigh'].includes(type);if(type==='sleigh'){jumpBtn.querySelector('.l').textContent='Climb +2.5m';jumpBtn.setAttribute('aria-label','Climb the Santa sleigh by 2.5 metres (Space)');}else{jumpBtn.querySelector('.l').textContent='Jump';jumpBtn.setAttribute('aria-label','Jump (Space)');}carQuick.setAttribute('aria-pressed',String(type==='car'));autoQuick.setAttribute('aria-pressed',String(type==='auto'));santaQuick.setAttribute('aria-pressed',String(type==='sleigh'));exitRide.hidden=type==='walk';cycleBtn.setAttribute('aria-label',`Choose ride. Current: ${type}`);},
     setDrive(type,kmh,locked,direction='STOP',placeName,speedLimit){speed.hidden=!['car','auto','bike','scooter'].includes(type);const text=`${direction} · ${Math.round(kmh)} / ${speedLimit??({auto:35,car:80,bike:45,scooter:35})[type]??0} km/h`;if(speed.textContent!==text)speed.textContent=text;area.hidden=!locked;const label=`${placeName||'LOCAL AREA'} · METRO TO TRAVEL`;if(area.textContent!==label)area.textContent=label;},
     setPlace(p) {
       placeName.textContent = p ? p.name : "Gandhinagar";

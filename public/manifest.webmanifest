@@ -1,15 +1,19 @@
 {
-  "id": "/",
+  "id": "/?app=1",
   "name": "BRO — Beyond Reality Online",
   "short_name": "BRO",
-  "description": "Explore Gandhinagar, ride across the city and meet people.",
+  "description": "A free 3D multiplayer browser game set in Gandhinagar, Gujarat.",
+  "lang": "en-IN",
+  "dir": "ltr",
   "start_url": "/?app=1",
   "scope": "/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#06121b",
   "theme_color": "#06121b",
+  "categories": ["games", "social"],
   "icons": [
-    {"src":"/art/bro-icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
-    {"src":"/art/bro-icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}
+    { "src": "/art/bro-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/art/bro-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }

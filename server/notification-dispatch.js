@@ -1,12 +1,10 @@
 import webpush from 'web-push';
-import {createNotificationEmailSender} from './notification-email.js';
 import {validSubscription} from '../api/push.js';
 import {PUBLIC_SUPABASE_PROJECT} from '../src/backend/project.js';
 
 export function createNotificationDispatcher(env=process.env,{fetcher=fetch,transport,sendPush=(sub,payload,options)=>webpush.sendNotification(sub,payload,options)}={}){
  const url=env.SUPABASE_URL||PUBLIC_SUPABASE_PROJECT.url,key=env.SUPABASE_SERVICE_ROLE_KEY;
  const pushConfigured=!!(key&&env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_KEY&&env.VAPID_SUBJECT);
- const mail=createNotificationEmailSender(env,{fetcher,transport}),emailConfigured=!!key&&mail.configured;
  async function database(path,options={}){
   const result=await fetcher(`${url}/rest/v1/${path}`,{...options,headers:{apikey:key,Authorization:`Bearer ${key}`,'Content-Type':'application/json',...options.headers},signal:AbortSignal.timeout(7000)});
   if(!result.ok)throw Error('notification_storage');
@@ -16,10 +14,11 @@ export function createNotificationDispatcher(env=process.env,{fetcher=fetch,tran
  async function push(job){
   if(!pushConfigured)throw Error('push_not_configured');
   const subscriptions=await database(`push_subscriptions?user_id=eq.${job.recipient}&select=endpoint,p256dh,auth&limit=500`);
-  const call=job.kind==='call',reminder=job.stage==='reminder';
+  const call=job.kind==='call',reminder=job.stage==='reminder',secondReminder=job.stage==='reminder_2';
   const name=job.sender_name||'Someone';
-  const title=call?'📞 BRO · Incoming call':reminder?'👀 BRO · Message waiting':'💬 BRO · New message';
-  const payload={title,body:call?`${name} is calling you. Tap to answer.`:reminder?`${name} sent you a message earlier. Tap to reply.`:`${name} sent you a message. Tap to open the chat.`,kind:job.kind,stage:job.stage,tag:call?`bro-call:${job.call_id}`:`bro-message:${job.message_id}`,url:call?'/?app=1&incoming-call=1':'/?app=1&inbox=chats'};
+  const title=call?'📞 BRO · Incoming call':(reminder||secondReminder)?'👀 BRO · Message waiting':'💬 BRO · New message';
+  const body=call?`${name} is calling you. Tap to answer.`:reminder?`${name} sent you a message earlier. Tap to reply.`:secondReminder?`${name} is still waiting for your reply. Tap to open the chat.`:`${name} sent you a message. Tap to open the chat.`;
+  const payload={title,body,kind:job.kind,stage:job.stage,tag:call?`bro-call:${job.call_id}`:`bro-message:${job.message_id}:${job.stage}`,url:call?'/?app=1&incoming-call=1':'/?app=1&inbox=chats'};
   let delivered=0,retryable=0;
   await Promise.allSettled((subscriptions||[]).map(async sub=>{
    const subscription={endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth}};
@@ -30,7 +29,6 @@ export function createNotificationDispatcher(env=process.env,{fetcher=fetch,tran
   if(!delivered&&retryable)throw Error('push_delivery');
   return delivered;
  }
- const email=job=>mail.send(job);
  async function broadcast({title,body,url='/?app=1'}){
   if(!pushConfigured)throw Error('push_not_configured');
   const subscriptions=await database('push_subscriptions?select=endpoint,p256dh,auth&limit=5000');
@@ -44,8 +42,8 @@ export function createNotificationDispatcher(env=process.env,{fetcher=fetch,tran
   return delivered;
  }
  return {
-  configured:!!key,pushConfigured,emailConfigured,
-  verifyEmail:()=>mail.verify(),broadcast,
+  configured:!!key,pushConfigured,emailConfigured:false,
+  verifyEmail:async()=>false,broadcast,
   async run(){
    if(!key)throw Error('notification_storage_not_configured');
    const jobs=await rpc('notification_claim_jobs',{batch_size:40})||[];
@@ -55,7 +53,7 @@ export function createNotificationDispatcher(env=process.env,{fetcher=fetch,tran
     try{
      // Recheck read state, blocks, email preferences and call expiry after claim.
      const payload=await rpc('notification_job_payload',{job_id:job.id,lease:job.lease_token});
-     if(!payload)outcome='cancelled';else if(payload.stage==='email')await email(payload);else await push(payload);
+     if(!payload||payload.stage==='email')outcome='cancelled';else await push(payload);
     }catch(error){outcome='retry';errorCode=/^[a-z0-9_]+$/.test(error.message)?error.message:'delivery_failed';}
     await rpc('notification_finish_job',{job_id:job.id,lease:job.lease_token,outcome,error_code:errorCode});counts[outcome]++;
    }

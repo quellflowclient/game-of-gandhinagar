@@ -24,12 +24,26 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
   let pitch = 0.32;       // camera pitch
   let heading = Math.PI;  // direction the character faces
   let cycling = false;
-  let vehicle='walk',vehicleStyle=null,vehicleRoot=null,vehicleModel=null,driveSpeed=0,areaLocked=false,areaId=null,steeringNow=0,lastLookAt=0,vehiclePitch=0,night=false;
+  let vehicle='walk',vehicleStyle=null,vehicleRoot=null,vehicleModel=null,specialRide=null,driveSpeed=0,areaLocked=false,areaId=null,steeringNow=0,lastLookAt=0,vehiclePitch=0,night=false;
   let vehicleMotion=createVehicleMotion();
   let helmetMesh=null,mountT=2,mountFrom=null,gesture=null,gestureTime=0,sittingGround=false,eventSpot=null;
   const withinArea=(x,z)=>!playArea||!!playArea(x,z)&&(!areaId||playArea(x,z)===areaId);
-  function removeVehicle(){if(vehicleRoot){scene.remove(vehicleRoot);vehicleRoot.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}vehicleRoot=null;vehicleModel=null;driveSpeed=0;vehicleMotion=createVehicleMotion();}
+  function removeVehicle(){if(vehicleRoot){scene.remove(vehicleRoot);if(vehicleRoot.userData.owned!==false)vehicleRoot.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}vehicleRoot=null;vehicleModel=null;specialRide=null;driveSpeed=0;vehicleMotion=createVehicleMotion();}
+  function leaveSpecialRide(){
+    if(!specialRide)return false;
+    const ride=specialRide;scene.remove(vehicleRoot);vehicleRoot=null;vehicleModel=null;specialRide=null;vehicle='walk';vehicleStyle=null;driveSpeed=0;actualSpeed=0;mountT=2;mountFrom=null;
+    ride.onLeave?.();avatar.setMotorcycle(false);avatar.setActivity(null);avatar.root.visible=true;
+    const safe=navigation?.safePoint(pos.x,pos.z,0,.38,4);if(safe)pos.set(safe.x,safe.y,safe.z);avatar.root.position.copy(pos);return true;
+  }
+  function mountSpecialVehicle(ride){
+    if(!ride?.root||vehicleRoot||sitting||carrying)return{error:'Pehle current activity complete karo.'};
+    specialRide=ride;vehicle='sleigh';vehicleStyle='christmas';vehicleRoot=ride.root;vehicleRoot.userData.owned=false;if(vehicleRoot.parent)vehicleRoot.parent.remove(vehicleRoot);scene.add(vehicleRoot);
+    const spawn=ride.spawn();mountFrom=pos.clone();mountT=0;pos.set(spawn.x,spawn.y,spawn.z);heading=spawn.heading??heading;yaw=heading+Math.PI;vehiclePitch=0;driveSpeed=0;actualSpeed=0;avatar.root.visible=true;avatar.setBuild?.(.9);avatar.setActivity('sit');return{ok:true};
+  }
   function setVehicle(type,style){
+    if(specialRide&&type==='walk')return{ok:leaveSpecialRide()};
+    if(specialRide)return{error:'Pehle Santa ki sleigh se utro.'};
+    if(type==='sleigh')return{error:'Santa ki sleigh ko paas jaa kar board karo.'};
     if(eventSpot&&type!=='walk')return{error:'Leave your concert spot before choosing a vehicle.'};
     if(jumpHeight>0)return{error:'Pehle zameen par land hone do.'};
     if(crashed)return{error:'Accident ke baad pehle safe jagah recover karo.'};
@@ -167,7 +181,8 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
     if(!frozen&&(jumpHeight>0||jumpVelocity>0)){jumpVelocity-=9.8*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);if(jumpHeight===0)jumpVelocity=0;}
     mountT=Math.min(2,mountT+dt);gestureTime=Math.max(0,gestureTime-dt);
     const twoWheeler=['bike','scooter'].includes(vehicle);
-    if(vehicleRoot)avatar.setMotorcycle(mountT>.6,vehicleRoot.userData.rider);
+    if(vehicleRoot&&!specialRide)avatar.setMotorcycle(mountT>.6,vehicleRoot.userData.rider);
+    else if(specialRide)avatar.setMotorcycle(false);
     if(wreck){wreckAge+=dt;if(wreckAge>65){scene.remove(wreck.root);wreck.root.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});wreck=null;}}
     if(fall){
       fall.t+=dt;
@@ -184,7 +199,7 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
       if (keys.has("KeyA") || keys.has("ArrowLeft")) ix -= 1;
       if (keys.has("KeyD") || keys.has("ArrowRight")) ix += 1;
       ix += joy.x; iz += joy.y;
-      if(vehicleRoot){ix += driveInput.steer; iz += driveInput.brake-driveInput.throttle;}
+      if(vehicleRoot&&!specialRide){ix += driveInput.steer; iz += driveInput.brake-driveInput.throttle;}
     }
     if(sitting||payTime>0||eventSpot){ix=0;iz=0;speedNow=0;}
     const len = Math.hypot(ix, iz);
@@ -200,7 +215,13 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
     const speedResponse = cycling ? 1.1 : target > speedNow ? 8 : 12;
     speedNow += (target - speedNow) * Math.min(1, dt * speedResponse);
 
-    if(vehicleRoot){
+    if(specialRide){
+      const input={steer:THREE.MathUtils.clamp(ix,-1,1),throttle:THREE.MathUtils.clamp(-iz,-1,1),brake:keys.has('Space')||driveInput.brake>0};
+      const moved=specialRide.update(dt,input,{x:pos.x,y:pos.y,z:pos.z,yaw:heading});
+      if(moved){pos.set(moved.x,moved.y,moved.z);heading=moved.yaw??heading;vehiclePitch=moved.pitch||0;actualSpeed=moved.actualSpeed||0;driveSpeed=actualSpeed;}
+      vehicleRoot.position.copy(pos);vehicleRoot.rotation.set(vehiclePitch,heading,0,'YXZ');
+      avatar.root.rotation.set(0,heading,0,'YXZ');avatar.setActivity('sit');
+    } else if(vehicleRoot){
       const forward=driveInput.throttle>0||keys.has('KeyW')||keys.has('ArrowUp');
       const backward=driveInput.brake>0||keys.has('KeyS')||keys.has('ArrowDown');
       const braking=keys.has('Space')||(forward&&backward);
@@ -258,18 +279,36 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
       if (cycling) distanceCycled += moved;
       if (moved > 0) for (const fn of listeners.move) fn(moved, pos);
     }
-    avatar.root.position.copy(pos);
-    if(vehicleRoot)avatar.root.rotation.set(vehiclePitch+(twoWheeler?0:vehicleMotion.pitch),heading,vehicleMotion.roll,'YXZ');else avatar.root.rotation.x=0;
+    if(specialRide){
+      // Special rides can expose a local passenger seat. The Christmas
+      // sleigh keeps the player beside Santa instead of stacking both avatars
+      // in the driver's seat.
+      const seat=specialRide.passengerOffset||{x:0,y:1.02,z:-.42};
+      const seatX=pos.x+Math.cos(heading)*seat.x+Math.sin(heading)*seat.z;
+      const seatZ=pos.z-Math.sin(heading)*seat.x+Math.cos(heading)*seat.z;
+      avatar.root.position.set(seatX,pos.y+seat.y,seatZ);avatar.root.rotation.set(0,heading,0,'YXZ');
+    }else avatar.root.position.copy(pos);
+    if(vehicleRoot&&!specialRide)avatar.root.rotation.set(vehiclePitch+(twoWheeler?0:vehicleMotion.pitch),heading,vehicleMotion.roll,'YXZ');else if(!specialRide)avatar.root.rotation.x=0;
     if(cycling){const fx=Math.sin(heading)*.57,fz=Math.cos(heading)*.57,front=navigation?.surface(pos.x+fx,pos.z+fz,pos.y,.52,Infinity),rear=navigation?.surface(pos.x-fx,pos.z-fz,pos.y,.52,Infinity);if(front!==undefined&&rear!==undefined)avatar.root.rotation.set(-Math.atan2(front-rear,1.14),heading,0,'YXZ');}
     if(vehicleRoot)vehicleRoot.visible=true;
-    if(mountT<1.1&&mountFrom)avatar.root.position.lerpVectors(mountFrom,pos,Math.min(1,mountT/1.1));
+    if(!specialRide&&mountT<1.1&&mountFrom)avatar.root.position.lerpVectors(mountFrom,pos,Math.min(1,mountT/1.1));
     avatar.root.position.y+=jumpHeight;
     if(sitAnim){sitAnim.time+=dt;if(sitAnim.time<0.55)avatar.root.position.lerpVectors(sitAnim.from,pos,sitAnim.time/0.55);else sitAnim=null;}
     eatTime=Math.max(0,eatTime-dt);
     payTime=Math.max(0,payTime-dt);
-    networkActivity=jumpHeight>0?'jump':mountT<.6?'helmet':gestureTime>0?gesture:payTime>0?'pay':eatTime>0?(sitting?'eat':'eat-standing'):sitting&&!sitAnim?(sittingGround?'ground-sit':'sit'):carrying?'carry':null;
+    networkActivity=specialRide?'sit':jumpHeight>0?'jump':mountT<.6?'helmet':gestureTime>0?gesture:payTime>0?'pay':eatTime>0?(sitting?'eat':'eat-standing'):sitting&&!sitAnim?(sittingGround?'ground-sit':'sit'):carrying?'carry':null;
     avatar.setActivity(networkActivity);
     avatar.update(dt, sitAnim?1.4:actualSpeed);
+    if (specialRide?.passengerSeat) {
+      // Align the animated pelvis with the sleigh's actual cushion after the
+      // sit pose has been applied. This prevents the seat from looking like a
+      // floating platform below a standing rider.
+      avatar.root.updateWorldMatrix(true, true);
+      const hip=avatar.socket('Hips');
+      const seat=specialRide.passengerSeat;
+      const targetY=pos.y+seat.y;
+      avatar.root.position.y+=targetY-(avatar.root.position.y+hip.y);
+    }
     if(twoWheeler&&mountT>.55){if(!helmetMesh){helmetMesh=new THREE.Mesh(new THREE.SphereGeometry(.14,18,12,0,Math.PI*2,0,Math.PI*.65),new THREE.MeshStandardMaterial({color:0x252e30,roughness:.38}));avatar.root.add(helmetMesh);}helmetMesh.visible=viewMode!=='eyes';helmetMesh.position.copy(avatar.socket('Head')).add(new THREE.Vector3(0,.15,0));}else if(helmetMesh)helmetMesh.visible=false;
     if(foodProp){foodProp.visible=eatTime>0;foodProp.position.copy(avatar.socket('LeftHand'));}
     if(payProp){payProp.visible=payTime>0;payProp.position.copy(avatar.socket('RightHand'));}
@@ -281,7 +320,7 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
       yaw+=delta*Math.min(1,dt*(viewMode==='eyes'?7:3));
     }
     // Follow camera.
-    camTarget.set(pos.x, pos.y + jumpHeight + (vehicleRoot?1.0:1.6), pos.z);
+    camTarget.set(pos.x, pos.y + jumpHeight + (specialRide ? 1.8 : vehicleRoot ? 1.0 : 1.6), pos.z);
     if(viewMode==='eyes') {
       // Use the seated character's actual eye position, including right-hand
       // drive seat offset, steering pose, slope and lean. Keep the dashboard.
@@ -291,7 +330,10 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
       constrainCamera(camTarget,tmp);camera.position.copy(tmp);
       camera.lookAt(camera.position.x-Math.sin(yaw)*Math.cos(pitch),camera.position.y-Math.sin(pitch),camera.position.z-Math.cos(yaw)*Math.cos(pitch));return;
     }
-    const dist = Math.max(3,camDist + (vehicleRoot?(twoWheeler?-1:.4):cycling ? 1.5 : 0)),cameraYaw=viewMode==='front'?heading:yaw;
+    // The Christmas sleigh is a long, tall vehicle with a team behind it.
+    // Pull the follow camera back so the rider, sleigh and reindeer read as
+    // one believable composition instead of a red wall filling the viewport.
+    const dist = Math.max(3,camDist + (specialRide ? 5.2 : vehicleRoot ? (twoWheeler?-1:.4) : cycling ? 1.5 : 0)),cameraYaw=viewMode==='front'?heading:yaw;
     tmp.set(
       camTarget.x + Math.sin(cameraYaw) * Math.cos(pitch) * dist,
       camTarget.y + Math.sin(pitch) * dist,
@@ -325,7 +367,7 @@ export function createPlayer({ scene, camera, dom, joystickEl, bounds, navigatio
     get position() { airbornePosition.copy(pos);airbornePosition.y+=jumpHeight;return airbornePosition; },
     get heading() { return heading; },
     get cycling() { return cycling; },
-    get vehicle(){return vehicle;},get vehicleDesign(){return vehicleStyle;},get vehicleSpec(){return vehicleSpec(vehicle,vehicleStyle);},get motionState(){return {...vehicleMotion,design:vehicleStyle};},get driveDirection(){return driveSpeed<-.02?'R':driveSpeed>.02?'D':'STOP';},get speedKmh(){return actualSpeed*3.6;},get areaLocked(){return areaLocked;},setVehicle,
+    get vehicle(){return vehicle;},get vehicleDesign(){return vehicleStyle;},get vehicleSpec(){return vehicleSpec(vehicle,vehicleStyle);},get motionState(){return {...vehicleMotion,design:vehicleStyle};},get driveDirection(){return driveSpeed<-.02?'R':driveSpeed>.02?'D':'STOP';},get speedKmh(){return actualSpeed*3.6;},get areaLocked(){return areaLocked;},get specialRide(){return !!specialRide;},setVehicle,mountSpecialVehicle,
     get speedLimitKmh(){const max=VEHICLES[vehicle].maxKmh;return ['cycle','bike','scooter'].includes(vehicle)&&navigation?.zones.some(z=>z.id==='ldrp-campus'&&z.contains(pos.x,pos.z))?Math.min(max,CONTENT.gameplay.campusMaxKmh):max;},
     get soleHeight(){return avatar.soleHeight;},
     setNight(on){night=on;vehicleModel?.setNight(on);},

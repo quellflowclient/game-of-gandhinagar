@@ -6,6 +6,8 @@ export const defaultContent=()=>structuredClone(defaults);
 // Saved admin configurations may still contain the previous default position.
 // Migrate that one placement while retaining intentional custom coordinates.
 export function migrateSceneContent(config){
+ if(!config.christmas)config.christmas=structuredClone(defaults.christmas);
+ else for(const [key,value] of Object.entries(defaults.christmas))if(config.christmas[key]===undefined)config.christmas[key]=value;
  // Published content can still carry the old default name after a rebrand.
  if(config.labels&&/^(?:people of gandhinagar|game ?of ?gandhinagar|gog)$/i.test(config.labels.gameName?.trim()||''))config.labels.gameName=BRAND.name;
  const ajit=config.stalls?.find(s=>s.id==='ajit');
@@ -23,8 +25,11 @@ export function validateContent(c){
  for(const key of Object.keys(defaults))check(key in c,`Missing section: ${key}`);
  try{check(JSON.stringify(c).length<500000,'Configuration exceeds 500 KB.');JSON.stringify(c,(k,v)=>{if(forbidden.has(k))throw Error('Reserved property name.');if(typeof v==='string'&&v.length>5000)throw Error('A text field exceeds 5,000 characters.');return v;});}catch(e){errors.push(e.message);}
  if(errors.length)return errors;
- for(const key of ['labels','dialogues','voices','campus','gameplay','music','geometry','textOverrides'])check(c[key]&&typeof c[key]==='object'&&!Array.isArray(c[key]),`${key} must be an object.`);
+ for(const key of ['christmas','labels','dialogues','voices','campus','gameplay','music','geometry','textOverrides'])check(c[key]&&typeof c[key]==='object'&&!Array.isArray(c[key]),`${key} must be an object.`);
  if(errors.length)return errors;
+ check(typeof c.christmas.enabled==='boolean','christmas.enabled must be true/false.');
+ check(typeof c.christmas.title==='string'&&c.christmas.title.trim(),'christmas.title is required.');
+ check(typeof c.christmas.description==='string'&&c.christmas.description.trim(),'christmas.description is required.');
  for(const key of Object.keys(defaults.labels))check(typeof c.labels[key]==='string'&&c.labels[key].trim().length>0,`labels.${key} is required.`);
  check(Array.isArray(c.stalls)&&c.stalls.length===8,'Keep the eight stable stall IDs; use enabled to close a stall.');
  const ids=new Set();for(const s of c.stalls||[]){check(defaults.stalls.some(d=>d.id===s.id)&&!ids.has(s.id),'Unknown or repeated stall ID.');ids.add(s.id);check(['food','tea','lari','tempo'].includes(s.kind),`${s.id}: unsupported stall type.`);for(const key of ['name','gu','staff','caller','callText'])check(typeof s[key]==='string'&&s[key].trim().length>0,`${s.id}.${key} is required.`);check(typeof s.enabled==='boolean',`${s.id}: enabled must be true/false.`);check(number(s.u,-1000,1000)&&number(s.v,-1000,1000),`${s.id}: coordinates out of range.`);check(Number.isInteger(s.color)&&s.color>=0&&s.color<=0xffffff,`${s.id}: invalid colour integer.`);check(Array.isArray(s.items)&&s.items.length>0&&s.items.length<40,`${s.id}: include 1–39 menu items.`);const names=new Set();for(const i of s.items||[]){check(Array.isArray(i)&&typeof i[0]==='string'&&i[0].trim()&&!names.has(i[0])&&number(i[1],0,100000),`${s.id}: invalid/duplicate item or price.`);names.add(i[0]);}check(number(s.hours?.open,0,23.99)&&number(s.hours?.close,.01,24)&&s.hours.close>s.hours.open,`${s.id}: closing time must be after opening time.`);check(!s.hours?.closedDays||(Array.isArray(s.hours.closedDays)&&s.hours.closedDays.every(n=>Number.isInteger(n)&&n>=0&&n<=6)),`${s.id}: closed days must be 0 (Sun) to 6 (Sat).`);}

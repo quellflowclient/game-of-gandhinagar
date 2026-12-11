@@ -31,13 +31,21 @@ export function createTitleWorld({scene,renderer,follow,world,cityObj,metro,lowE
  const preference=()=>{paused=reduced.matches;sync();};reduced.addEventListener('change',preference);
  const pointer=e=>{if(e.pointerType!=='touch'&&!paused)tx=e.clientX/innerWidth*2-1;};const leave=()=>{tx=0;};
  root.addEventListener('pointermove',pointer);root.addEventListener('pointerleave',leave);
+ function syncViewport(){
+  const portrait=innerWidth<=700&&innerHeight>innerWidth;
+  camera.aspect=innerWidth/innerHeight;
+  // Portrait phones have a narrow horizontal field of view. A slightly
+  // wider vertical FOV keeps the live city from becoming a cropped strip.
+  camera.fov=portrait?68:55;
+  camera.updateProjectionMatrix();
+ }
  function setPlace(id){if(!placeById(id))return;selected=id;initialized=false;dirty=true;actors.forEach(a=>a.root.visible=id==='dandi');root.dataset.previewArea=id;}
  setPlace(selected);
  return{
   setPlace,
   render(dt){
    if(disposed)return;
-   const size=`${innerWidth}:${innerHeight}`;if(size!==lastSize){lastSize=size;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(innerWidth>700)camera.setViewOffset(innerWidth,innerHeight,-innerWidth*.18,0,innerWidth,innerHeight);else camera.clearViewOffset();dirty=true;}
+   const size=`${innerWidth}:${innerHeight}`;if(size!==lastSize){lastSize=size;syncViewport();if(innerWidth>700)camera.setViewOffset(innerWidth,innerHeight,-innerWidth*.18,0,innerWidth,innerHeight);else camera.clearViewOffset();dirty=true;}
    if(paused&&!dirty)return;
    if(!paused){elapsed+=dt;px+=(tx-px)*Math.min(1,dt*2);}
    const p=pose(selected),sway=paused?0:Math.sin(elapsed*.12);

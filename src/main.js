@@ -37,7 +37,8 @@ import {createDrivingSurface,VEHICLES} from './world/driving.js';
 import {openVehicles,chooseRide} from './ui/vehicles.js';
 import {buildMetroGarden} from './world/metro-garden.js';
 import {createMetroJourney} from './world/metro-journey.js';
-import {explorationAreaAt,explorationAreaForPlace,explorationAreaLabel,explorationBoundaryDistance,localPlaceAt} from './world/exploration-areas.js';
+import {explorationAreaAt,explorationAreaForPlace,explorationAreaLabel,explorationBoundaryDistance,localPlaceAt,districtFrame} from './world/exploration-areas.js';
+import {buildChristmasParty,createChristmasExperience} from './world/christmas.js';
 import {createLiveMap} from './world/live-map.js';
 import {alignMetroRoads,roadClearance,roadMedian} from './world/metro-road-clearance.js';
 import {createCollisionSystem} from './world/collision.js';
@@ -112,6 +113,8 @@ let siteStep=0;
 const world = await buildLandmarksAsync(scene, mapData, ()=>{setLoading(null,Math.min(44,22+(++siteStep)*1.5));return paintLoading();});
 const entertainmentWorld=buildEntertainment(scene);world.entertainment=entertainmentWorld;
 world.navigation.zones.unshift(entertainmentWorld.zone);world.clearings.push(entertainmentWorld.zone.clearing);world.cameraObstacles.push(...entertainmentWorld.cameraObstacles);
+const maxBuildingHeight=Math.max(3.4,...mapData.buildings.map((building)=>Number(building.h)||3.4));
+const christmasWorld=buildChristmasParty(scene,{frame:districtFrame('gift'),point:entertainmentPoint(-8,34),navigation:world.navigation,renderer,maxFlightHeight:maxBuildingHeight+4,enabled:CONTENT.christmas.enabled});world.christmas=christmasWorld;
 const updateLandmarks=world.update;world.update=(t,p)=>{updateLandmarks(t,p);entertainmentWorld.update(t,p);};
 await new Promise(resolve=>setTimeout(resolve,0));
 const metro = buildMetro(scene, mapData, { lowEnd });
@@ -133,6 +136,7 @@ world.navigation.zones.push({id:'metro-supports',contains:()=>false,heights:()=>
 world.cameraObstacles.push(...metro.cameraObstacles);
 waitingHumans=true;setLoading('Bringing people to the streets…',70+humanProgress*20);
 await humanAssets;
+christmasWorld.installSanta?.(createAvatar('adventurer',0xc58c63));
 setLoading('Placing residents, traffic and the metro…',93);
 await paintLoading();
 entertainmentWorld.clubInterior.initPeople();
@@ -251,6 +255,7 @@ const hud = createHud({ open: (n) => openNamed(n), act: (n) => act(n) });
 const areaContains=(x,z)=>explorationAreaAt(x,z,1.5);
 const player = createPlayer({ scene, camera, dom: renderer.domElement, joystickEl: hud.joystick, bounds, navigation: world.navigation, cameraObstacles: world.cameraObstacles,playArea:areaContains,driving:createDrivingSurface(mapData.roads,world.navigation.zones,(x,z)=>player.withinArea(x,z)) });
 app.player = player;
+const christmas=createChristmasExperience({world:christmasWorld,player,app,notify:(message)=>toast(message,'good',5000)});app.christmas=christmas;
 app.street=world.markets?.[0]?createStreetLife(app,world.markets[0]):null;
 app.campus=world.campuses?.[0]?createCampusLife(app,world.campuses[0],{scene,renderer,lowEnd}):null;
 app.garden=createGardenLife(app);
@@ -301,9 +306,15 @@ function openNamed(name) {
 // ---------- actions ----------
 function act(name) {
   sound.start();
+  if(name==='santa'){
+    const action=christmas?.action?.();
+    if(action?.fn)return action.fn();
+    if(!app.session)return toast('Santa ki sleigh ke liye pehle sign in karo.','info',4500);
+    return toast('Santa ki sleigh abhi available nahi hai.','info',4500);
+  }
   if(name.startsWith('ride:'))return chooseRide(app,hud,name.slice(5));
   if(name==='run')return player.toggleRun();
-  if(name==='jump')return player.jump();
+  if(name==='jump')return player.specialRide?christmasWorld.rideController.requestAltitude():player.jump();
   if (name === "cycle") {
     openVehicles(app,hud);
   } else if (name === "wave") {
@@ -313,11 +324,16 @@ function act(name) {
     const p = people.nearest(player.position, 12);
     if (p) p.data.ai?social.openAiChat(app,p):social.openCard(app, p);
   } else if(name==='chat-ai'){
-    const p=people.nearestAi(player.position,8);
+    const p=people.nearestAi(player.position,3.2);
     if(p)social.openAiChat(app,p);else social.openAiDirectory(app);
   } else if (name === "interact") {
-    if (nearStall) game.openStall(app, nearStall);
+    // A summoned sleigh owns the interaction while it is active. This keeps
+    // the boarding button visible even when the landing point is beside the
+    // GIFT stage or another nearby hotspot.
+    if (christmasAction && (christmasWorld.isActive?.() || player.specialRide)) christmasAction.fn();
+    else if (nearStall) game.openStall(app, nearStall);
     else if (nearStage) toast("🎤 Open mic: live voice is coming soon. For now, say something in 🌍 World chat!", "info", 5000, { label: "World chat", fn: () => openNamed("world") });
+    else if (christmasAction) christmasAction.fn();
   }
 }
 
@@ -507,7 +523,7 @@ window.addEventListener("keydown", (e) => {
   if (panelOpen()) return;
   if (e.code === "KeyQ") act("wave");
   if (e.code === "KeyC") act("cycle");
-  if (e.code === "KeyE" || e.code === "Enter") act(nearStall || nearStage ? "interact" : "nearest");
+  if (e.code === "KeyE" || e.code === "Enter") act(nearStall || nearStage || christmasAction ? "interact" : "nearest");
   if (e.code === "KeyL") openNamed("map");
   if (e.code === "KeyM") openNamed("travel");
   if (e.code === "KeyT") openNamed("ai");
@@ -520,7 +536,7 @@ panelObserver.observe(document.body, { childList: true,attributes:true,attribute
 syncInputLock();
 
 // ---------- place detection, hours, proximity ----------
-let nearStall = null, nearStage = false, lastPresence = 0, lastHourTick = -2, lastPlaceCheck = 0;
+let nearStall = null, nearStage = false, christmasAction = null, lastPresence = 0, lastHourTick = -2, lastPlaceCheck = 0;
 function checkPlace() {
   const p = player.position;
   let best = null, bd = Infinity;
@@ -551,10 +567,11 @@ function proximity() {
   const p = player.position;
   nearStall = world.stalls.find((s) => Math.hypot(p.x - s.x, p.z - s.z) < 5) || null;
   nearStage = !!world.stage && Math.hypot(p.x - world.stage.x, p.z - world.stage.z) < 9;
-  hud.setInteract(nearStall ? nearStall.street?null:`${nearStall.emoji} ${nearStall.name} · Order (E)` : nearStage ? "🎤 Open mic stage (E)" : null);
+  christmasAction = christmas?.action() || null;
+  hud.setInteract(christmasAction && (christmasWorld.isActive?.() || player.specialRide) ? christmasAction.label : nearStall ? (nearStall.street ? null : `${nearStall.emoji} ${nearStall.name} · Order (E)`) : nearStage ? "🎤 Open mic stage (E)" : christmasAction?.label || null);
   const n = people.nearest(p, 6);
   hud.setNearest(nearStall || nearStage || n?.data.ai ? null : n);
-  hud.setNearbyAi(people.nearestAi(p,8));
+  hud.setNearbyAi(people.nearestAi(p,3.2));
   // Story checkpoints.
   const active = progress.missionsEnabled && progress.state.activeStory;
   if (active) for (const c of world.checkpoints) {
@@ -628,7 +645,7 @@ async function enter() {
   if(!tourMode)locationSharing.begin();
   if (app.session) await app.refreshMe();
   backend.joinPresence(presenceState());
-  if (!app.session && !skipVisitorToast) toast("Exploring as a visitor. You can chat with AI assistants without signing in.", "info", 6000, { label: "AI chat", fn: () => openNamed("ai") });
+  if (!app.session && !skipVisitorToast) toast("Exploring as a visitor. Walk up to an AI resident to chat without signing in.", "info", 6000);
   else if (app.session&&!app.me?.name) prof.openQuickJoin(app);
   if(app.session&&app.me?.name){const inbox=new URLSearchParams(location.search).get('inbox');if(inbox==='world')social.openWorld(app);else if(inbox==='chats')social.openChats(app);}
 }
@@ -662,7 +679,7 @@ const collisions=createCollisionSystem(hit=>{impactEffects.burst(hit);if(hit.pla
 function collisionEntities(){
   const entities=traffic.vehicles.filter(v=>v.pose).map(v=>({id:`traffic-${v.id}`,trafficId:v.id,recovering:v.crashTime>0||v.departureSlow>0,...v.pose,width:v.width,length:v.length,motor:true,twoWheeler:['bike','scooter'].includes(v.type),
     stop:p=>traffic.stop(v.id,p)}));
-  if(entered){const p=player.position,spec=player.vehicleSpec,motor=!!spec.width;if(!player.crashed)entities.push({id:'player',x:p.x,y:p.y,z:p.z,yaw:player.heading,
+  if(entered&&!player.specialRide){const p=player.position,spec=player.vehicleSpec,motor=!!spec.width;if(!player.crashed)entities.push({id:'player',x:p.x,y:p.y,z:p.z,yaw:player.heading,
     width:spec.width||.55,length:spec.length||(player.cycling?1.8:.55),twoWheeler:['bike','scooter'].includes(player.vehicle),
     motor,player:true,recovering:performance.now()<recoveryUntil,stop:p=>player.stopAt(p),hit:info=>{if(player.carrying)app.street?.releaseCarried();player.hit(info);}});
     if(player.crashed&&motor)entities.push({id:'stopped-player-car',x:p.x,y:p.y,z:p.z,yaw:player.heading,width:spec.width,length:spec.length,motor:true,passive:true,stop:()=>{}});
@@ -677,7 +694,7 @@ function collisionEntities(){
 // Everything drivers must brake for: the player, residents, students and other visitors.
 function trafficObstacles(){
   const list=[],c=entered?player.position:showcase;
-  if(entered){const p=player.position,spec=VEHICLES[player.vehicle];list.push({x:p.x,y:p.y,z:p.z,r:spec.length?spec.length/2:player.cycling?.9:.45});if(player.wreck)list.push({x:player.wreck.x,y:player.wreck.y,z:player.wreck.z,r:2.3});}
+  if(entered&&!player.specialRide){const p=player.position,spec=VEHICLES[player.vehicle];list.push({x:p.x,y:p.y,z:p.z,r:spec.length?spec.length/2:player.cycling?.9:.45});if(player.wreck)list.push({x:player.wreck.x,y:player.wreck.y,z:player.wreck.z,r:2.3});}
   for(const p of people.all())if(Math.abs(p.x-c.x)<220&&Math.abs(p.z-c.z)<220)list.push({x:p.x,y:p.y,z:p.z,r:.45});
   for(const a of app.campus?.actors||[])if(a.avatar.root.visible){const q=a.avatar.root.position;list.push({x:q.x,y:q.y,z:q.z,r:.45});}
   if(crashScene.obstacle)list.push(crashScene.obstacle);
@@ -734,6 +751,7 @@ function frame(stamp=performance.now()) {
   if (player.cycling) { cycAcc += player.speed * dt; if (cycAcc >= 25) { progress.track("cycle_m", { m: cycAcc }); cycAcc = 0; } }
   if(t-lastPeopleManage>=.5){lastPeopleManage=t;people.manage(player.position,localPlaceAt(player.position.x,player.position.z)||player.areaId||app.currentPlace?.id);}
   people.update(dt, player.position);
+  christmas.update(dt, t);
   stage('people');
   for(const subject of tourSubjects)subject.update(dt,0);
   festival.update(dt, t);

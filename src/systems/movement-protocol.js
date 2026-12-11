@@ -1,6 +1,6 @@
 export const MOVEMENT_INTERVAL=100;
 export const MOVEMENT_PLACES=new Set(['ldrp','dandi','gift','swagat']);
-const vehicles=new Set(['walk','cycle','bike','scooter','car','auto']);
+const vehicles=new Set(['walk','cycle','bike','scooter','car','auto','sleigh']);
 const activities=new Set(['sit','ground-sit','carry','jump','eat','eat-standing','pay','helmet','yes','no']);
 export function movementPose(value){
  if(!value||!MOVEMENT_PLACES.has(value.place)||!vehicles.has(value.vehicle||'walk'))return null;

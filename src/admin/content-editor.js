@@ -1,7 +1,7 @@
 import {h} from '../ui/dom.js';
-import {defaultContent,validateContent} from '../systems/game-content.js';
+import {defaultContent,validateContent,migrateSceneContent} from '../systems/game-content.js';
 import setupSql from '../../supabase/game-content.sql?raw';
-const titles={labels:'Names & gate signs',stalls:'Stalls, menus & hours',dialogues:'All character dialogues',voices:'Voice settings',campus:'College ID & staff',gameplay:'Roads, limits & timing',music:'Music & popup',geometry:'Advanced 3D layout',textOverrides:'Screen & sign text'};
+const titles={christmas:'Christmas world event',labels:'Names & gate signs',stalls:'Stalls, menus & hours',dialogues:'All character dialogues',voices:'Voice settings',campus:'College ID & staff',gameplay:'Roads, limits & timing',music:'Music & popup',geometry:'Advanced 3D layout',textOverrides:'Screen & sign text'};
 const label=key=>key.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/_/g,' ').replace(/^./,s=>s.toUpperCase());
 function download(name,text,type='application/json'){const url=URL.createObjectURL(new Blob([text],{type})),a=h('a',{href:url,download:name});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 export function createContentEditor(sb,{mock=false}={}){
@@ -49,7 +49,7 @@ export function createContentEditor(sb,{mock=false}={}){
   busy=true;save.disabled=publish.disabled=true;status.textContent='Loading saved game content…';
   try{
    let data;if(mock)data=JSON.parse(localStorage.getItem('gog-admin-content-mock')||'{}');else{const r=await sb.rpc('admin_read_game_content');if(r.error)throw r.error;data=r.data;}
-   published=data.published||null;draft=data.draft||null;history=data.history||[];config=structuredClone(draft?.config||published?.config||defaultContent());
+   published=data.published||null;draft=data.draft||null;history=data.history||[];config=migrateSceneContent(structuredClone(draft?.config||published?.config||defaultContent()));
    cloudReady=true;dirty=false;status.textContent=mock?'Mock console · edits stay in this browser.':`Published revision ${published?.revision||0} · draft ${draft?.revision||0}. Changes apply when players reload the game.`;
   }catch(e){cloudReady=false;status.textContent=`Cloud editor not ready: ${e.message}. Run game-content.sql with your Supabase owner account, then Reload. You can edit/export locally in the meantime.`;}
   finally{busy=false;draw();}

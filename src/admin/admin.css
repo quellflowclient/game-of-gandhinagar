@@ -74,3 +74,4 @@ html,body,#admin{min-height:100%;height:auto}body{overflow-y:auto;touch-action:a
 
 .geo-map{width:100%;height:min(68vh,640px);background:#0e1519}
 .geo-map .leaflet-tooltip{background:#0e1519;color:#e7eeea;border:1px solid #2c3a43;font:600 12px Inter,sans-serif}
+.settings-body label:not(.check){display:grid;gap:7px;color:#c7d8d0;line-height:1.35}.settings-body .check{display:flex;align-items:center;gap:10px;min-height:28px}.settings-body .check input{flex:0 0 auto}.admin-warning{display:grid;gap:4px;padding:13px 15px;border:1px solid #d49a4a66;border-radius:13px;background:#4b321c55;color:#f0d29c;line-height:1.45}.admin-warning small{color:#d7c2a0}

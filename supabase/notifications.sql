@@ -10,6 +10,7 @@ create table if not exists public.notification_settings (
  push_enabled boolean not null default true,
  call_enabled boolean not null default true,
  message_reminder_minutes integer not null default 120,
+ message_second_reminder_minutes integer not null default 300 check(message_second_reminder_minutes between 0 and 10080),
  email_enabled boolean not null default true,
  email_delay_minutes integer not null default 300,
  updated_at timestamptz not null default now()
@@ -19,11 +20,14 @@ alter table public.notification_settings enable row level security;
 revoke all on public.notification_settings from public, anon, authenticated;
 
 alter table public.messages add column if not exists read_at timestamptz;
+alter table public.notification_settings add column if not exists message_second_reminder_minutes integer not null default 300;
+alter table public.notification_settings drop constraint if exists notification_settings_message_second_reminder_minutes_check;
+alter table public.notification_settings add constraint notification_settings_message_second_reminder_minutes_check check(message_second_reminder_minutes between 0 and 10080);
 create table if not exists public.notification_jobs (
  id bigint generated always as identity primary key,
  event_key text not null unique,
  kind text not null check(kind in ('message','call')),
- stage text not null check(stage in ('immediate','reminder','email')),
+ stage text not null check(stage in ('immediate','reminder','reminder_2','email')),
  recipient uuid not null references public.profiles(id) on delete cascade,
  message_id bigint references public.messages(id) on delete cascade,
  call_id uuid references public.voice_calls(id) on delete cascade,
@@ -36,6 +40,10 @@ create table if not exists public.notification_jobs (
 );
 create index if not exists notification_jobs_due on public.notification_jobs(due_at) where status in ('pending','processing');
 create index if not exists notification_jobs_message on public.notification_jobs(message_id) where status in ('pending','processing');
+alter table public.notification_jobs drop constraint if exists notification_jobs_stage_check;
+alter table public.notification_jobs add constraint notification_jobs_stage_check check(stage in ('immediate','reminder','reminder_2','email'));
+update public.notification_jobs set status='cancelled',lease_token=null,lease_until=null
+ where stage='email' and status in ('pending','processing');
 alter table public.notification_jobs enable row level security;
 revoke all on public.notification_jobs from anon,authenticated;
 grant all on public.notification_jobs to service_role;
@@ -48,8 +56,9 @@ language sql stable security definer set search_path='' as $$
   join public.profiles p on p.id=j.recipient join auth.users u on u.id=p.id
    where m.id=j.message_id and m.read_at is null and j.recipient in(t.a,t.b) and m.sender<>j.recipient
    and not public.is_blocked(m.sender,j.recipient)
+   and j.stage in ('immediate','reminder','reminder_2')
    and (j.stage<>'reminder' or (select push_enabled and message_reminder_minutes>0 from public.notification_settings where id=true))
-   and (j.stage<>'email' or ((select email_enabled and email_delay_minutes>0 from public.notification_settings where id=true) and p.email_alerts and u.email_confirmed_at is not null and u.email is not null))
+   and (j.stage<>'reminder_2' or (select push_enabled and message_second_reminder_minutes>0 from public.notification_settings where id=true))
  ) else exists(
   select 1 from public.voice_calls c where c.id=j.call_id and c.callee=j.recipient
    and c.status='ringing' and c.created_at>now()-interval '45 seconds' and not public.is_blocked(c.caller,c.callee)
@@ -88,9 +97,9 @@ begin
     insert into public.notification_jobs(event_key,kind,stage,recipient,message_id,due_at)
     values ('message:'||new.id||':reminder','message','reminder',recipient_id,new.id,new.created_at+make_interval(mins=>(select message_reminder_minutes from public.notification_settings where id=true))) on conflict(event_key) do nothing;
   end if;
-  if (select email_enabled and email_delay_minutes>0 from public.notification_settings where id=true) then
+  if (select push_enabled and message_second_reminder_minutes>0 from public.notification_settings where id=true) then
     insert into public.notification_jobs(event_key,kind,stage,recipient,message_id,due_at)
-    values ('message:'||new.id||':email','message','email',recipient_id,new.id,new.created_at+make_interval(mins=>(select email_delay_minutes from public.notification_settings where id=true))) on conflict(event_key) do nothing;
+    values ('message:'||new.id||':reminder_2','message','reminder_2',recipient_id,new.id,new.created_at+make_interval(mins=>(select message_second_reminder_minutes from public.notification_settings where id=true))) on conflict(event_key) do nothing;
   end if;
  else
   if new.status<>'ringing' then
@@ -139,9 +148,7 @@ create or replace function public.notification_job_payload(job_id bigint,lease u
 language sql stable security definer set search_path='' as $$
  select jsonb_build_object('id',j.id,'event_key',j.event_key,'kind',j.kind,'stage',j.stage,'recipient',j.recipient,
   'message_id',j.message_id,'call_id',j.call_id,'thread',m.thread,'created_at',coalesce(m.created_at,c.created_at),
-  'email',case when j.stage='email' then u.email else null end,
-  'sender_name',coalesce(case when j.kind='message' then sp.name else cp.name end,'Someone'),
-  'email_delay_minutes',(select email_delay_minutes from public.notification_settings where id=true))
+  'sender_name',coalesce(case when j.kind='message' then sp.name else cp.name end,'Someone'))
  from public.notification_jobs j left join public.messages m on m.id=j.message_id left join public.voice_calls c on c.id=j.call_id
  join auth.users u on u.id=j.recipient
  left join public.profiles sp on sp.id=m.sender

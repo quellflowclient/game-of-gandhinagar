@@ -2,7 +2,7 @@ import {roadElevation} from './swarnim-layout.js';
 import {CAR_PHYSICS} from './car-assets.js';
 // Driving uses metres and seconds. Public-road footprint checks prevent grass,
 // footpath, median and campus shortcuts, including at maximum speed.
-export const VEHICLES={walk:{maxKmh:0},cycle:{maxKmh:20},bike:{maxKmh:45,width:.75,length:2.05,accel:2.8,brake:8},scooter:{maxKmh:35,width:.72,length:1.85,accel:2.5,brake:8},auto:{maxKmh:35,width:1.45,length:2.7,accel:2.2,brake:7},car:{maxKmh:80,width:1.84,length:4.5,accel:3.6,brake:9}};
+export const VEHICLES={walk:{maxKmh:0},cycle:{maxKmh:20},bike:{maxKmh:45,width:.75,length:2.05,accel:2.8,brake:8},scooter:{maxKmh:35,width:.72,length:1.85,accel:2.5,brake:8},auto:{maxKmh:35,width:1.45,length:2.7,accel:2.2,brake:7},car:{maxKmh:80,width:1.84,length:4.5,accel:3.6,brake:9},sleigh:{maxKmh:36,width:3.8,length:8.2,accel:4,brake:4}};
 export function vehicleSpec(type,design){return type==='car'?{...VEHICLES.car,...CAR_PHYSICS[design||'premium']}:VEHICLES[type];}
 // The player and speed tests use this same swept movement. Distance is the
 // actual signed path travelled, including partial moves before a road edge.

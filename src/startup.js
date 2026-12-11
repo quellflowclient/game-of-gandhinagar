@@ -61,9 +61,9 @@ const problem=accountEntry?null:browserProblem(window);
 if(accountEntry)import('./account-entry.js').then(m=>m.startAccount()).catch(()=>showFailure('Account access could not load. Check your connection and retry.',navigator.onLine===false?'offline':'error'));
 else if(problem)showFailure(problem,'error');
 else{
- // Let the worker claim this page before the heavy city requests begin. That
- // way the first complete online session can populate the offline cache too.
- await appWorker;
+ // Notifications and offline caching initialize in the background. They must
+ // never hold the first online city load behind a service-worker handshake.
+ void appWorker.catch(()=>{});
  // Start only after the compatibility check; do not waste model downloads on
  // a browser that cannot create this game. These requests overlap the JS bundle.
  for(const gender of ['male','female']){

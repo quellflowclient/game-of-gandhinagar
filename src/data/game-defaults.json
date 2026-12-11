@@ -1,5 +1,10 @@
 {
   "version": 1,
+  "christmas": {
+    "enabled": true,
+    "title": "GIFT City Christmas Night",
+    "description": "Call Santa, ride the reindeer sleigh and fly over the city."
+  },
   "labels": {
     "gameName": "BRO — Beyond Reality Online",
     "campusName": "LDRP-ITR",

@@ -17,5 +17,10 @@ export function createSoleContact(root,model){
   }
  });
  function minimum(){matrices();let y=Infinity;for(const p of probes){p.mesh.getVertexPosition(p.index,point);p.mesh.localToWorld(point);root.worldToLocal(point);y=Math.min(y,point.y);}return y;}
- return{minimum,count:probes.length,plant(){if(!probes.length)return;const y=minimum();model.position.y+=THREE.MathUtils.clamp(.006-y,-.2,.3);}};
+ return{minimum,count:probes.length,plant(){if(!probes.length)return;const y=minimum();
+   // Some captured idle clips leave the shoe mesh several centimetres below
+   // the navigation plane. Allow enough lift to expose the full shoe without
+   // ever pushing a character below the surface again.
+   model.position.y+=THREE.MathUtils.clamp(.006-y,-.2,.55);
+ }};
 }

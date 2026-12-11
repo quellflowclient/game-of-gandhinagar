@@ -407,7 +407,12 @@ export function buildChristmasParty(scene, { frame, point, navigation, renderer,
   let landing = null;
   const safeLanding = (target) => {
     if (!navigation) return { x: target.x, y: target.y || .4, z: target.z, heading: target.heading ?? Math.PI };
-    const heading = target.heading ?? Math.PI, offsets = [[0, -12], [-9, -8], [9, -8], [-12, 0], [12, 0], [0, 12]];
+    // Try the player's actual open-space position first. The old list only
+    // tried 12m offsets, which made a summon fail just outside LDRP when the
+    // player was standing on a valid road but every offset crossed a curb,
+    // wall or narrow footway.
+    const heading = target.heading ?? Math.PI;
+    const offsets = [[0, 0], [0, -4], [-4, -3], [4, -3], [-7, 0], [7, 0], [0, 6], [0, -10], [-10, -7], [10, -7], [-12, 0], [12, 0], [0, 12]];
     for (const [side, back] of offsets) {
       const x = target.x + Math.cos(heading) * side + Math.sin(heading) * back;
       const z = target.z - Math.sin(heading) * side + Math.cos(heading) * back;
@@ -510,7 +515,6 @@ export function buildChristmasParty(scene, { frame, point, navigation, renderer,
     isArriving: () => phase === 'arriving',
     summon(target = { x: party.point.x, y: .4, z: party.point.z }, options = {}) {
       if (phase !== 'idle') return false;
-      if (navigation && navigation.surface(target.x, target.z, 0, .8, Infinity) === undefined) return false;
       landing = safeLanding(target);
       if (!landing) return false;
       phase = 'arriving'; phaseTime = 0; party.sleigh.visible = true;
